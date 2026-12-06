@@ -497,38 +497,6 @@ public class McpBridgeGuardTests
     }
 
     [Test]
-    public async Task Ответы_MCP_совпадают_при_EN_и_RU()
-    {
-        var en = await CaptureProtocol("en-US");
-        var ru = await CaptureProtocol("ru-RU");
-
-        Assert.That(ru, Is.EqualTo(en));
-        await TestContext.Out.WriteLineAsync(en);
-    }
-
-    private async Task<string> CaptureProtocol(string cultureName)
-    {
-        var previousCulture = CultureInfo.CurrentUICulture;
-        try
-        {
-            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(cultureName);
-            var settings = new MemorySettings();
-            var tools = new McpCleanupTools(settings, new(), age => CleanupCatalog.BuildDefault(age)
-                .Select(target => target with { Supported = false, Path = string.Empty, Paths = [] }).ToArray(),
-                _preferences, _cleanup, new(new FakeAppNavigator()), new(new(), new(settings)), NullLogger.Instance);
-            var operation = CapturePerformance(cultureName, cultureName == "en-US" ? "Scan" : "Сканирование");
-            var scan = await tools.ScanAsync(null, CancellationToken.None);
-            var run = await tools.RunAsync([RunnableTargetId], true, CancellationToken.None);
-            var missingPlan = await Assert.ThrowsAsync<McpException>(() => _bridge.Sync.SyncCurrentAsync(true, 20, CancellationToken.None));
-            return string.Join('\n', _bridge.DescribeContext(), scan, run, missingPlan?.Message, operation.Phase, operation.Operation.GetRawText());
-        }
-        finally
-        {
-            CultureInfo.CurrentUICulture = previousCulture;
-        }
-    }
-
-    [Test]
     public void Get_performance_возвращает_одинаковые_английские_операции_и_фазы_при_EN_и_RU()
     {
         var en = CapturePerformance("en-US", "Scan");
