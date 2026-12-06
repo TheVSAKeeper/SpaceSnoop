@@ -10,12 +10,12 @@
       },
       "KeepShell": {
         "type": "Direct",
-        "requested": "[0.1.379, )",
-        "resolved": "0.1.379",
-        "contentHash": "colPCoVGViwsKHMcmwYW+IYogWd17sw5hP+V/o0odhyVq/DzsyHds69F+s3ZQQBHS8Jf2Zfg9LxRPBiECkx5eg==",
+        "requested": "[0.1.412, )",
+        "resolved": "0.1.412",
+        "contentHash": "GMrzfN3nlyMqYXHG5s1R9MvRwxfrcAi4ZEFkpBppw9aHZZNOXij88puWhBchefz2fKtzbT9+Fiv2YTd1n6+5qA==",
         "dependencies": {
           "CommunityToolkit.Mvvm": "8.4.2",
-          "KeepShell.Localization": "0.1.379",
+          "KeepShell.Localization": "0.1.412",
           "MahApps.Metro.IconPacks.Lucide": "6.2.1",
           "Microsoft.Extensions.Logging": "10.0.15",
           "Serilog": "4.4.0",
@@ -27,43 +27,43 @@
       },
       "KeepShell.Agents": {
         "type": "Direct",
-        "requested": "[0.1.379, )",
-        "resolved": "0.1.379",
-        "contentHash": "oVd9cch4W/+Ib5wwOjTWcD1oSue4C3G01Xw6NAH2c1K+oXAjKwT/7cAf9vuHAAQKzzyHqQF8mY12K89JVtQz9A==",
+        "requested": "[0.1.412, )",
+        "resolved": "0.1.412",
+        "contentHash": "zD3NfeG4VjUo0nDRrXbEQmDXCu5mFuiZ6tPWvFWbe9gLzjMuu0C1MiTCKOgvD2TI0ObhHqSW8XJqUjecIMD03g==",
         "dependencies": {
-          "KeepShell.Localization": "0.1.379",
+          "KeepShell.Localization": "0.1.412",
           "Microsoft.Extensions.Logging.Abstractions": "10.0.15"
         }
       },
       "KeepShell.Automation": {
         "type": "Direct",
-        "requested": "[0.1.379, )",
-        "resolved": "0.1.379",
-        "contentHash": "mJZcuFmAeotCRnqB/oXFrP04JRMAQlzbPzFrHfLqyd3EFoidYUmXZ5Ysg2EqxfDK2dUNbsuLFqWtAta4yCheNA==",
+        "requested": "[0.1.412, )",
+        "resolved": "0.1.412",
+        "contentHash": "y/gOcRS9V+AyRbFxbSNAFyHhUe6YXgxhq3jDJL77bvsc5LXt9Fxs7rTDM6koNBiLwUItBqqSB3B6dn9xp5l9CA==",
         "dependencies": {
-          "KeepShell": "0.1.379"
+          "KeepShell": "0.1.412"
         }
       },
       "KeepShell.Updates": {
         "type": "Direct",
-        "requested": "[0.1.379, )",
-        "resolved": "0.1.379",
-        "contentHash": "Tdbhxxfe4/XWX4sDwO2dOT7gIsAW5YoVbWBtAnuTEE1Lwozdb4oipOVHVtNK7IRj/FIznOimr7XRnC+b9oKg8A==",
+        "requested": "[0.1.412, )",
+        "resolved": "0.1.412",
+        "contentHash": "9ONrj7mbbCBvfEmeHj/FEd6EcVWE5Qk7WZ8qhOq5D1GzRgF6/xyG6NkFZ8QzhmSE6rIVfSA4y3rPlavDOWoFRg==",
         "dependencies": {
-          "KeepShell.Localization": "0.1.379",
+          "KeepShell.Localization": "0.1.412",
           "Microsoft.Extensions.Http": "10.0.15",
           "Microsoft.Extensions.Logging.Abstractions": "10.0.15"
         }
       },
       "KeepShell.Updates.Wpf": {
         "type": "Direct",
-        "requested": "[0.1.379, )",
-        "resolved": "0.1.379",
-        "contentHash": "9DGlboJP4qsrz/tgt0p/VER8dNT+xy4f86sH094xVMvW2w++z/B0XZAHvx077N/8JmlVHCFJns1ill92fdo5yA==",
+        "requested": "[0.1.412, )",
+        "resolved": "0.1.412",
+        "contentHash": "YHvIo8+ihxEMsjEL7NvpWbF7kfNgzr0ALBOfrUzw7b8KUNBovj5bqDznP1im3BVGzKEQvN3Gg0+Cm4Bz7yKt+Q==",
         "dependencies": {
           "CommunityToolkit.Mvvm": "8.4.2",
-          "KeepShell": "0.1.379",
-          "KeepShell.Updates": "0.1.379"
+          "KeepShell": "0.1.412",
+          "KeepShell.Updates": "0.1.412"
         }
       },
       "Microsoft.Extensions.DependencyInjection": {
@@ -113,8 +113,8 @@
       },
       "KeepShell.Localization": {
         "type": "Transitive",
-        "resolved": "0.1.379",
-        "contentHash": "BK2tzG9VDy2Px63ZkJs9jv0U5UBu5Uq0FnXH5Hc1QQNvGV+QGzuax3r24OP9RvSKee/V3023Mrt1erxG75PHiA=="
+        "resolved": "0.1.412",
+        "contentHash": "kKYyQQqjrZ450El5PXzfa7v9QmcwLaO4LQjtgVcyGNQJYO/10zK0zHTMrj75v7Ip1H+9FIhzgmGrQtUFxjwGPg=="
       },
       "MahApps.Metro.IconPacks.Core": {
         "type": "Transitive",
@@ -313,7 +313,7 @@
       "spacesnoop.core": {
         "type": "Project",
         "dependencies": {
-          "KeepShell.Localization": "[0.1.379, )",
+          "KeepShell.Localization": "[0.1.412, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, )",
           "System.IO.Hashing": "[11.0.0, )"
         }
