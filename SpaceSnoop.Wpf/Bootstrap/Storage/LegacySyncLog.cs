@@ -7,7 +7,10 @@ internal static partial class LegacySyncLog
 {
     internal const string FileGlob = "sync-log*.txt";
 
+    // Russian markers are part of the format of sync logs already written to disk.
+#pragma warning disable KSL005
     [GeneratedRegex(@"^\[(?<timestamp>[^\]]+)\] (?<origin>Автосинхронизация|Обзор|Синхронизация \(запуск агентом через MCP\)|Синхронизация)(?: \[(?<name>.*)\])?: (?<success>\d+) успешно, (?<errors>\d+) ошибок(?:, расхождений: (?<completed>[\d\s.,]+)|, проверка прервана \(расхождений к тому моменту: (?<interrupted>[\d\s.,]+)\))?(?<cancelled>, отменено)?$")]
+#pragma warning restore KSL005
     private static partial Regex Header();
 
     internal static SyncLogRun? Parse(string line)
@@ -22,6 +25,8 @@ internal static partial class LegacySyncLog
             return null;
         }
 
+        // These origin markers are stored in the same legacy format.
+#pragma warning disable KSL005
         var origin = match.Groups["origin"].Value switch
         {
             "Автосинхронизация" => SyncLogOrigin.Scheduled,
@@ -29,6 +34,7 @@ internal static partial class LegacySyncLog
             "Синхронизация (запуск агентом через MCP)" => SyncLogOrigin.Mcp,
             _ => SyncLogOrigin.Manual,
         };
+#pragma warning restore KSL005
         var completed = match.Groups["completed"];
         var interrupted = match.Groups["interrupted"];
         var verify = completed.Success ? SyncVerifyState.Completed
