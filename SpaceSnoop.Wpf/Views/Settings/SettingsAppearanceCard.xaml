@@ -41,7 +41,15 @@
                          ItemsSource="{Binding LanguageOptions}"
                          SelectedItem="{Binding SelectedLanguage, Mode=TwoWay}"
                          HorizontalAlignment="Left"
-                         AutomationProperties.Name="{x:Static l:Strings.Settings_Appearance_Language_Label}" />
+                         AutomationProperties.Name="{x:Static l:Strings.Settings_Appearance_Language_Label}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Text}"
+                                       HorizontalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
                 <Button Grid.Column="1"
                         Style="{StaticResource Form.RowReset}"
                         DataContext="{Binding ResetFields[wpf.shell.language]}"
