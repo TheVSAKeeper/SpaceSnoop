@@ -77,7 +77,7 @@ public static class PerformanceText
 
         var parts = new List<string>(3)
         {
-            operation.Name,
+            english ? operation.EnglishName ?? operation.Name : operation.Name,
         };
 
         if (Rate(operation, english) is { } rate)

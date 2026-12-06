@@ -174,7 +174,11 @@ public sealed partial class CleanupProgressDialogViewModel : OperationDialogView
                 linked.Token.ThrowIfCancellationRequested();
 
                 IsStepIndivisible = target.IsIndivisible;
-                ReportOperation(Strings.Format_Dialog_Cleanup_CleaningTarget(target.Name), Deleted, FreedBytes);
+                ReportOperation(
+                    Strings.Format_Dialog_Cleanup_CleaningTarget(target.Name),
+                    Strings.English.Format_Dialog_Cleanup_CleaningTarget(target.Id),
+                    Deleted,
+                    FreedBytes);
 
                 var progress = new OffsetProgress(_progress, Deleted, FreedBytes);
                 var report = await Task.Run(() => _service.Clean(target, progress, linked.Token), linked.Token);
@@ -199,7 +203,7 @@ public sealed partial class CleanupProgressDialogViewModel : OperationDialogView
     {
         _started = Stopwatch.GetTimestamp();
         _startedAtUtc = DateTime.UtcNow;
-        ReportOperation(Strings.Dialog_Cleanup_Preparing, 0, 0);
+        ReportOperation(Strings.Dialog_Cleanup_Preparing, Strings.English.Dialog_Cleanup_Preparing, 0, 0);
         _logger.CleanupRunStarted(_request.Targets.Count, _request.EstimatedBytes);
     }
 
@@ -281,12 +285,19 @@ public sealed partial class CleanupProgressDialogViewModel : OperationDialogView
         CurrentPath = update.Current;
         CountText = total > 0 ? $"{done:N0} / {total:N0}" : done.ToString("N0");
         ProgressValue = total > 0 ? Math.Clamp((double)done / total, 0d, 1d) : 0d;
-        ReportOperation(_reported?.Name ?? Strings.Cleanup_Confirm_Title, done, update.Bytes);
+        ReportOperation(
+            _reported?.Name ?? Strings.Cleanup_Confirm_Title,
+            _reported?.EnglishName ?? Strings.English.Cleanup_Confirm_Title,
+            done,
+            update.Bytes);
     }
 
-    private void ReportOperation(string name, int completed, long bytes)
+    private void ReportOperation(string name, string englishName, int completed, long bytes)
     {
-        var operation = new PerformanceOperation(name, completed, bytes, Stopwatch.GetElapsedTime(_started), LogicalBytes: true);
+        var operation = new PerformanceOperation(name, completed, bytes, Stopwatch.GetElapsedTime(_started), LogicalBytes: true)
+        {
+            EnglishName = englishName,
+        };
         if (_operations.TryReport(operation, _reported))
         {
             _reported = operation;

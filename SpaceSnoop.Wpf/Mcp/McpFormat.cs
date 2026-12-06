@@ -45,10 +45,14 @@ internal static class McpFormat
             sampleCount);
     }
 
-    public static McpPerformanceHistory DescribeHistory(PerformanceHistory history, int requestedSeconds, int requestedPoints)
+    public static McpPerformanceHistory DescribeHistory(
+        PerformanceHistory history,
+        int requestedSeconds,
+        int requestedPoints,
+        PerformanceOperations operations)
     {
         var timeline = history.Points
-            .Select(static point => new McpPerformancePoint(
+            .Select(point => new McpPerformancePoint(
                 Math.Round(point.AgeMs, 1),
                 Math.Round(point.UiDelayMs, 1),
                 point.ManagedBytes,
@@ -56,7 +60,7 @@ internal static class McpFormat
                 point.Gen0Collections,
                 point.Gen1Collections,
                 point.Gen2Collections,
-                point.Phase))
+                operations.GetEnglishPhase(point.Phase)))
             .ToList();
 
         return new(
@@ -79,8 +83,9 @@ internal static class McpFormat
             return null;
         }
 
+        var name = operation.EnglishName ?? operation.Name;
         return new(
-            operation.Name,
+            name,
             operation.Items,
             operation.Bytes,
             SizeFormatter.FormatEnglish(operation.Bytes),
@@ -88,7 +93,7 @@ internal static class McpFormat
             operation.ItemsPerSecond is { } items ? Math.Round(items, 1) : null,
             !operation.LogicalBytes && operation.BytesPerSecond is { } bytes ? Math.Round(bytes, 1) : null,
             operation.Remaining() is { } remaining ? Math.Round(remaining.TotalSeconds, 1) : null,
-            PerformanceText.Operation(operation, english: true) ?? operation.Name);
+            PerformanceText.Operation(operation, english: true) ?? name);
     }
 
     public static McpDrive DescribeDrive(DriveInfo drive)

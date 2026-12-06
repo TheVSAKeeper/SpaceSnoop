@@ -109,6 +109,7 @@ public sealed partial class SyncOperationsViewModel
         string? automationError = null;
         var report = await _session.RunAsync(
             Strings.Sync_Op_SyncCaption,
+            Strings.English.Sync_Op_SyncCaption,
             (token, progress) => _sync.Execute(request, token, progress),
             planned.Total,
             external,

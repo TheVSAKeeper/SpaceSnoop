@@ -55,7 +55,7 @@ public sealed partial class ScanViewModel
 
         try
         {
-            Progress.ReportPhase(Strings.Scan_Presentation_StagePreparing);
+            Progress.ReportPhase(Strings.Scan_Presentation_StagePreparing, Strings.English.Scan_Presentation_StagePreparing);
 
             if (_networkDrives is not null)
             {
@@ -184,7 +184,7 @@ public sealed partial class ScanViewModel
                 : await ReadCapacityAsync(outcome.Root.AbsolutePath, token);
             var applied = Stopwatch.StartNew();
 
-            Progress.ReportPhase(Strings.Scan_Presentation_StageShowing);
+            Progress.ReportPhase(Strings.Scan_Presentation_StageShowing, Strings.English.Scan_Presentation_StageShowing);
             _uiDispatcher.Invoke(() =>
             {
                 var appliedResult = ApplyScanResultCore(outcome.Root, elapsed, Progress.Traversal, outcome.Notes, driveCapacity);

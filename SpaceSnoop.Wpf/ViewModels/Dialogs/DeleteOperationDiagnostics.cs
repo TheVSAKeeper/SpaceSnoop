@@ -105,7 +105,10 @@ internal sealed class DeleteOperationDiagnostics
             includeTotals ? _totalItems : null,
             includeTotals ? _totalBytes : null,
             includeTotals ? EtaBasis.Items : EtaBasis.None,
-            LogicalBytes: true);
+            LogicalBytes: true)
+        {
+            EnglishName = Strings.English.Settings_Section_Delete,
+        };
     }
 
     private string Describe(PerformanceOperation operation)
