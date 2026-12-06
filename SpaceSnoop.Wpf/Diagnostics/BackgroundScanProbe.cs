@@ -108,7 +108,7 @@ internal sealed class BackgroundScanProbe : IDisposable
             LogicalBytes: true,
             Notes: notes)
         {
-            EnglishName = Strings.English.Perf_AgentScan,
+            EnglishName = "Scan (agent)",
         };
     }
 

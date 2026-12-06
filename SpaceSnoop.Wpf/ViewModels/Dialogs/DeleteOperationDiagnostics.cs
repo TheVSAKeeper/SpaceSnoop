@@ -107,7 +107,7 @@ internal sealed class DeleteOperationDiagnostics
             includeTotals ? EtaBasis.Items : EtaBasis.None,
             LogicalBytes: true)
         {
-            EnglishName = Strings.English.Settings_Section_Delete,
+            EnglishName = "Delete",
         };
     }
 

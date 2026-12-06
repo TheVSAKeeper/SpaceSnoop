@@ -427,7 +427,7 @@ public sealed partial class ScanProgressViewModel : ObservableObject
             Traversal: Describe(snapshot),
             LogicalBytes: true)
         {
-            EnglishName = Strings.English.Shell_Nav_Scan,
+            EnglishName = "Scan",
         };
 
         ScanThroughputText = PerformanceText.Rate(operation) ?? "–";
