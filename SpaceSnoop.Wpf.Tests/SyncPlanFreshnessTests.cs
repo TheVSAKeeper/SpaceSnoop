@@ -581,6 +581,81 @@ public class SyncPlanFreshnessTests
         }
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Во_время_копирования_правка_действий_не_меняет_подтверждённый_набор_файлов(bool changeMode)
+    {
+        var left = Path.Combine(_root, "left");
+        var right = Path.Combine(_root, "right");
+        await File.WriteAllTextAsync(Path.Combine(left, "b.txt"), "данные");
+        await File.WriteAllTextAsync(Path.Combine(left, "c.txt"), "данные");
+        Directory.CreateDirectory(Path.Combine(left, "sub"));
+        await File.WriteAllTextAsync(Path.Combine(left, "sub", "d.txt"), "данные");
+
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim();
+        var logger = new SyncAppliedLogger(() =>
+        {
+            started.TrySetResult();
+            release.Wait();
+        });
+
+        var page = CreatePage(sync: new(logger, static _ => true));
+        var automation = (ISyncAutomation)page;
+        automation.LeftPath = left;
+        automation.RightPath = right;
+        automation.Mode = SyncMode.LeftToRight;
+        await automation.CompareFromAutomationAsync(CancellationToken.None);
+        await page.Rows.PendingRebuild;
+
+        var files = page.Operations.Result!.Root.Files;
+        var included = page.Rows.Rows.Single(x => x.Name == files[1].Name);
+        var excluded = page.Rows.Rows.Single(x => x.Name == files[2].Name);
+        var folder = page.Rows.Rows.Single(x => x.Name == "sub");
+        excluded.SkipCommand.Execute(null);
+        Assert.That(files[2].Action, Is.EqualTo(SyncAction.Skip));
+
+        List<bool> availability = [];
+        included.CycleActionCommand.CanExecuteChanged += (_, _) => availability.Add(included.CycleActionCommand.CanExecute(null));
+        var running = automation.SyncFromAutomationAsync(CancellationToken.None);
+
+        try
+        {
+            Assert.That(await Task.WhenAny(started.Task, running), Is.SameAs(started.Task));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(included.SkipCommand.CanExecute(null), Is.False);
+                Assert.That(excluded.CopyToRightCommand.CanExecute(null), Is.False);
+                Assert.That(folder.DirSkipCommand.CanExecute(null), Is.False);
+                Assert.That(page.Setup.CycleModeCommand.CanExecute(null), Is.False);
+                Assert.That(folder.ToggleExpandCommand.CanExecute(null), Is.True);
+                Assert.That(page.Session.CancelCommand.CanExecute(null), Is.True);
+            }
+
+            if (changeMode)
+            {
+                automation.Mode = SyncMode.RightToLeft;
+            }
+            else
+            {
+                included.SkipCommand.Execute(null);
+                excluded.CopyToRightCommand.Execute(null);
+                folder.DirSkipCommand.Execute(null);
+            }
+        }
+        finally
+        {
+            release.Set();
+            await running;
+        }
+
+        Assert.That(availability, Is.EqualTo(new[] { false, true }));
+        Assert.That(page.Setup.CycleModeCommand.CanExecute(null), Is.True);
+        Assert.That(Directory.EnumerateFiles(right, "*", SearchOption.AllDirectories)
+            .Select(path => Path.GetRelativePath(right, path)),
+            Is.EquivalentTo(new[] { files[0].Name, files[1].Name, Path.Combine("sub", "d.txt") }));
+    }
+
     private sealed class SyncAppliedLogger(Action onApplied) : ILogger<SyncEngine>
     {
         public IDisposable? BeginScope<TState>(TState state)

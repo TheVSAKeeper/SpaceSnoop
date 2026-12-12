@@ -86,6 +86,14 @@ public sealed class SyncRowList : ObservableObject, IReadOnlyList<SyncNodeViewMo
         }
     }
 
+    internal void RefreshPlanAccess()
+    {
+        foreach (var row in _realized.Values.ToArray())
+        {
+            row.RefreshPlanAccess();
+        }
+    }
+
     internal void RefreshActions()
     {
         foreach (var row in _realized.Values.ToArray())

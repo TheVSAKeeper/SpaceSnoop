@@ -266,74 +266,76 @@
                         Padding="12"
                         MinWidth="300">
                     <StackPanel>
-                        <TextBlock Text="{x:Static l:Strings.Overview_Row_Direction}"
-                                   Style="{StaticResource TextBlock.Subtle}"
-                                   Margin="0,0,0,4" />
-                        <ListBox ItemsSource="{Binding Setup.Modes}"
-                                 SelectedIndex="{Binding Setup.SelectedModeIndex}"
-                                 Style="{StaticResource ListBox.Segmented}"
-                                 HorizontalAlignment="Stretch"
-                                 AutomationProperties.Name="{x:Static l:Strings.Overview_Row_DirectionName}" />
-                        <StackPanel
-                            Visibility="{Binding Setup.IsBidirectional, Converter={StaticResource BoolToVisibility}}">
-                            <TextBlock Text="{x:Static l:Strings.Overview_Row_Winner}"
+                        <StackPanel IsEnabled="{Binding Session.CanEditPlan}">
+                            <TextBlock Text="{x:Static l:Strings.Overview_Row_Direction}"
                                        Style="{StaticResource TextBlock.Subtle}"
-                                       Margin="0,12,0,4" />
-                            <ListBox ItemsSource="{Binding Setup.Winners}"
-                                     SelectedIndex="{Binding Setup.SelectedWinnerIndex}"
+                                       Margin="0,0,0,4" />
+                            <ListBox ItemsSource="{Binding Setup.Modes}"
+                                     SelectedIndex="{Binding Setup.SelectedModeIndex}"
                                      Style="{StaticResource ListBox.Segmented}"
                                      HorizontalAlignment="Stretch"
-                                     ToolTip="{Binding Setup.WinnerHint}"
-                                     AutomationProperties.Name="{x:Static l:Strings.Overview_Row_WinnerName}" />
+                                     AutomationProperties.Name="{x:Static l:Strings.Overview_Row_DirectionName}" />
+                            <StackPanel
+                                Visibility="{Binding Setup.IsBidirectional, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="{x:Static l:Strings.Overview_Row_Winner}"
+                                           Style="{StaticResource TextBlock.Subtle}"
+                                           Margin="0,12,0,4" />
+                                <ListBox ItemsSource="{Binding Setup.Winners}"
+                                         SelectedIndex="{Binding Setup.SelectedWinnerIndex}"
+                                         Style="{StaticResource ListBox.Segmented}"
+                                         HorizontalAlignment="Stretch"
+                                         ToolTip="{Binding Setup.WinnerHint}"
+                                         AutomationProperties.Name="{x:Static l:Strings.Overview_Row_WinnerName}" />
+                            </StackPanel>
+                            <ToggleButton x:Name="MirrorButton"
+                                          Style="{StaticResource MirrorToggle}"
+                                          IsChecked="{Binding Setup.Mirror}"
+                                          IsEnabled="{Binding Setup.MirrorApplicable}"
+                                          MinWidth="0"
+                                          Padding="9,0"
+                                          HorizontalAlignment="Stretch"
+                                          VerticalAlignment="Center"
+                                          Margin="0,12,0,0"
+                                          ToolTip="{Binding Setup.MirrorHint}"
+                                          AutomationProperties.Name="{Binding Setup.MirrorHint}">
+                                <StackPanel Orientation="Horizontal">
+                                    <icons:VectorIcon
+                                        Glyph="{x:Static icons:IconKind.FlipHorizontal2}"
+                                        Width="14"
+                                        Height="14"
+                                        VerticalAlignment="Center"
+                                        Margin="0,0,6,0" />
+                                    <TextBlock Text="{x:Static l:Strings.Schedule_Bulk_Mirror}"
+                                               VerticalAlignment="Center" />
+                                    <icons:VectorIcon Glyph="{x:Static icons:IconKind.TriangleAlert}"
+                                                              Width="13"
+                                                              Height="13"
+                                                              VerticalAlignment="Center"
+                                                              Margin="7,0,0,0"
+                                                              Foreground="{DynamicResource State.ErrorText}"
+                                                              Visibility="{Binding Setup.MirrorDeletes, Converter={StaticResource BoolToVisibility}}" />
+                                </StackPanel>
+                            </ToggleButton>
+                            <ToggleButton Style="{StaticResource ToggleButton.Toolbar}"
+                                          IsChecked="{Binding Setup.Verify}"
+                                          MinWidth="0"
+                                          Padding="9,0"
+                                          HorizontalAlignment="Stretch"
+                                          VerticalAlignment="Center"
+                                          Margin="0,8,0,0"
+                                          ToolTip="{x:Static l:Strings.Sync_Toolbar_VerifyTip}"
+                                          AutomationProperties.Name="{x:Static l:Strings.Sync_Toolbar_VerifyName}">
+                                <StackPanel Orientation="Horizontal">
+                                    <icons:VectorIcon Glyph="{x:Static icons:IconKind.ShieldCheck}"
+                                                              Width="14"
+                                                              Height="14"
+                                                              VerticalAlignment="Center"
+                                                              Margin="0,0,6,0" />
+                                    <TextBlock Text="{x:Static l:Strings.Sync_Toolbar_Verify}"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                            </ToggleButton>
                         </StackPanel>
-                        <ToggleButton x:Name="MirrorButton"
-                                      Style="{StaticResource MirrorToggle}"
-                                      IsChecked="{Binding Setup.Mirror}"
-                                      IsEnabled="{Binding Setup.MirrorApplicable}"
-                                      MinWidth="0"
-                                      Padding="9,0"
-                                      HorizontalAlignment="Stretch"
-                                      VerticalAlignment="Center"
-                                      Margin="0,12,0,0"
-                                      ToolTip="{Binding Setup.MirrorHint}"
-                                      AutomationProperties.Name="{Binding Setup.MirrorHint}">
-                            <StackPanel Orientation="Horizontal">
-                                <icons:VectorIcon
-                                    Glyph="{x:Static icons:IconKind.FlipHorizontal2}"
-                                    Width="14"
-                                    Height="14"
-                                    VerticalAlignment="Center"
-                                    Margin="0,0,6,0" />
-                                <TextBlock Text="{x:Static l:Strings.Schedule_Bulk_Mirror}"
-                                           VerticalAlignment="Center" />
-                                <icons:VectorIcon Glyph="{x:Static icons:IconKind.TriangleAlert}"
-                                                          Width="13"
-                                                          Height="13"
-                                                          VerticalAlignment="Center"
-                                                          Margin="7,0,0,0"
-                                                          Foreground="{DynamicResource State.ErrorText}"
-                                                          Visibility="{Binding Setup.MirrorDeletes, Converter={StaticResource BoolToVisibility}}" />
-                            </StackPanel>
-                        </ToggleButton>
-                        <ToggleButton Style="{StaticResource ToggleButton.Toolbar}"
-                                      IsChecked="{Binding Setup.Verify}"
-                                      MinWidth="0"
-                                      Padding="9,0"
-                                      HorizontalAlignment="Stretch"
-                                      VerticalAlignment="Center"
-                                      Margin="0,8,0,0"
-                                      ToolTip="{x:Static l:Strings.Sync_Toolbar_VerifyTip}"
-                                      AutomationProperties.Name="{x:Static l:Strings.Sync_Toolbar_VerifyName}">
-                            <StackPanel Orientation="Horizontal">
-                                <icons:VectorIcon Glyph="{x:Static icons:IconKind.ShieldCheck}"
-                                                          Width="14"
-                                                          Height="14"
-                                                          VerticalAlignment="Center"
-                                                          Margin="0,0,6,0" />
-                                <TextBlock Text="{x:Static l:Strings.Sync_Toolbar_Verify}"
-                                           VerticalAlignment="Center" />
-                            </StackPanel>
-                        </ToggleButton>
                         <TextBlock Text="{x:Static l:Strings.Sync_Toolbar_GitCommits}"
                                    Style="{StaticResource TextBlock.Subtle}"
                                    Margin="0,12,0,4" />

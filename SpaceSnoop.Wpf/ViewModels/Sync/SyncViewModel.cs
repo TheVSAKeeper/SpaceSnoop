@@ -125,6 +125,11 @@ public sealed partial class SyncViewModel : ObservableObject, IPageHeader, IPage
 
     public void ApplyProfile(SyncProfile profile, ComparisonResult? comparison)
     {
+        if (comparison is not null && ReferenceEquals(comparison.Root, Session.ExecutingPlan?.Root))
+        {
+            return;
+        }
+
         Operations.ClearComparison();
         Setup.Apply(profile);
 
@@ -205,8 +210,9 @@ public sealed partial class SyncViewModel : ObservableObject, IPageHeader, IPage
                     Export.ExportComparisonCommand.Cancel();
                 }
 
+                Rows.SetPlanEditable(Session.CanEditPlan);
                 OnPropertyChanged(nameof(IsBusy));
-                Setup.NotifyBusyChanged();
+                Setup.NotifyBusyChanged(Session.CanEditPlan);
                 Operations.NotifyBusyChanged();
                 Export.ExportComparisonCommand.NotifyCanExecuteChanged();
                 break;

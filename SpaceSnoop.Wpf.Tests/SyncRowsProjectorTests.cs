@@ -495,6 +495,8 @@ public class SyncRowsProjectorTests
     {
         public bool BlankAbsent => false;
 
+        public bool CanEditPlan => true;
+
         public bool ChatEnabled => false;
 
         public void ToggleExpand(DirectoryComparison dir)

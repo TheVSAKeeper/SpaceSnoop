@@ -307,7 +307,22 @@ public sealed partial class SyncNodeViewModel : ObservableObject
         _owner.AskAgentAbout(this);
     }
 
-    [RelayCommand]
+    private bool CanEditPlan => _owner.CanEditPlan;
+
+    internal void RefreshPlanAccess()
+    {
+        cycleActionCommand?.NotifyCanExecuteChanged();
+        copyToRightCommand?.NotifyCanExecuteChanged();
+        copyToLeftCommand?.NotifyCanExecuteChanged();
+        skipCommand?.NotifyCanExecuteChanged();
+        deleteCommand?.NotifyCanExecuteChanged();
+        dirCopyToRightCommand?.NotifyCanExecuteChanged();
+        dirCopyToLeftCommand?.NotifyCanExecuteChanged();
+        dirSkipCommand?.NotifyCanExecuteChanged();
+        dirDeleteCommand?.NotifyCanExecuteChanged();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanEditPlan))]
     private void CycleAction()
     {
         if (_file is not null)
@@ -348,25 +363,25 @@ public sealed partial class SyncNodeViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanEditPlan))]
     private void CopyToRight()
     {
         SetAction(SyncAction.CopyToRight);
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanEditPlan))]
     private void CopyToLeft()
     {
         SetAction(SyncAction.CopyToLeft);
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanEditPlan))]
     private void Skip()
     {
         SetAction(SyncAction.Skip);
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanEditPlan))]
     private void Delete()
     {
         if (_file is null)
@@ -377,25 +392,25 @@ public sealed partial class SyncNodeViewModel : ObservableObject
         SetAction(Status == ComparisonStatus.LeftOnly ? SyncAction.DeleteLeft : SyncAction.DeleteRight);
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanEditPlan))]
     private void DirCopyToRight()
     {
         ApplyToSubtree(SyncAction.CopyToRight);
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanEditPlan))]
     private void DirCopyToLeft()
     {
         ApplyToSubtree(SyncAction.CopyToLeft);
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanEditPlan))]
     private void DirSkip()
     {
         ApplyToSubtree(SyncAction.Skip);
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanEditPlan))]
     private void DirDelete()
     {
         ApplyToSubtree(Status == ComparisonStatus.RightOnly ? SyncAction.DeleteRight : SyncAction.DeleteLeft);
@@ -403,7 +418,7 @@ public sealed partial class SyncNodeViewModel : ObservableObject
 
     private void ApplyToSubtree(SyncAction action)
     {
-        if (DeleteBlocked(action))
+        if (!CanEditPlan || DeleteBlocked(action))
         {
             return;
         }
@@ -426,7 +441,7 @@ public sealed partial class SyncNodeViewModel : ObservableObject
 
     private void SetAction(SyncAction action)
     {
-        if (_file is null || Status == ComparisonStatus.Identical || DeleteBlocked(action))
+        if (!CanEditPlan || _file is null || Status == ComparisonStatus.Identical || DeleteBlocked(action))
         {
             return;
         }

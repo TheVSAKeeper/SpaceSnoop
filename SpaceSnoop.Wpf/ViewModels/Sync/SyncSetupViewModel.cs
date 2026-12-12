@@ -153,8 +153,15 @@ public sealed partial class SyncSetupViewModel : ObservableObject
         ActiveProfileId = profile.Id;
     }
 
-    public void NotifyBusyChanged()
+    internal void NotifyBusyChanged(bool canEditPlan)
     {
+        if (CanEditPlan != canEditPlan)
+        {
+            CanEditPlan = canEditPlan;
+            CycleModeCommand.NotifyCanExecuteChanged();
+            SwapPathsCommand.NotifyCanExecuteChanged();
+        }
+
         Profiles.NotifyCanSaveChanged();
         BrowseLeftCommand.NotifyCanExecuteChanged();
         BrowseRightCommand.NotifyCanExecuteChanged();
@@ -300,6 +307,8 @@ public sealed partial class SyncSetupViewModel : ObservableObject
         }
     }
 
+    private bool CanEditPlan { get; set; } = true;
+
     private bool CanRun()
     {
         return _canRun();
@@ -317,15 +326,25 @@ public sealed partial class SyncSetupViewModel : ObservableObject
         Browse(path => RightPath = path);
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanEditPlan))]
     private void CycleMode()
     {
+        if (!CanEditPlan)
+        {
+            return;
+        }
+
         SelectedModeIndex = (SelectedModeIndex + 1) % ModeOrder.Length;
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanEditPlan))]
     private void SwapPaths()
     {
+        if (!CanEditPlan)
+        {
+            return;
+        }
+
         (LeftPath, RightPath) = (RightPath, LeftPath);
     }
 

@@ -4,6 +4,8 @@ internal interface ISyncRowHost
 {
     bool BlankAbsent { get; }
 
+    bool CanEditPlan { get; }
+
     bool ChatEnabled { get; }
 
     void ToggleExpand(DirectoryComparison dir);

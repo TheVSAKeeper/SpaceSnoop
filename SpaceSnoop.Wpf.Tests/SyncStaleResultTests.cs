@@ -124,6 +124,40 @@ public class SyncStaleResultTests
         Assert.That(git.HasGit, Is.False);
     }
 
+    [Test]
+    public async Task Переключение_на_другой_профиль_не_переносит_на_него_отчёт_запущенной_синхронизации()
+    {
+        var page = CreatePage();
+        var automation = (ISyncAutomation)page;
+        page.ApplyProfile(new() { Id = "original", Left = _left, Right = _right });
+        await automation.CompareFromAutomationAsync(CancellationToken.None);
+        var otherLeft = Directory.CreateDirectory(Path.Combine(_root, "other-left")).FullName;
+        var otherRight = Directory.CreateDirectory(Path.Combine(_root, "other-right")).FullName;
+        var other = new ComparisonResult(otherLeft, otherRight, new(string.Empty, string.Empty));
+        SyncProfileRun? completed = null;
+        page.ProfileRunCompleted += run => completed = run;
+
+        page.Session.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SyncSessionViewModel.IsBusy) && page.Session.IsBusy)
+            {
+                page.ApplyProfile(new() { Id = "other", Left = otherLeft, Right = otherRight }, other);
+            }
+        };
+
+        var applied = await automation.SyncFromAutomationAsync(CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(page.Operations.Result, Is.SameAs(other));
+            Assert.That(page.Setup.ActiveProfileId, Is.EqualTo("other"));
+            Assert.That(page.Operations.LastReport, Is.Null);
+            Assert.That(applied?.Report.SuccessCount, Is.EqualTo(1));
+            Assert.That(completed?.ProfileId, Is.EqualTo("original"));
+            Assert.That(completed?.Report, Is.SameAs(applied!.Report));
+        }
+    }
+
     [TestCase(true, SyncPlanFreshness.Applied)]
     [TestCase(false, SyncPlanFreshness.Fresh)]
     public async Task Синхронизация_во_время_переноса_сравнения_трогает_его_план_только_при_общем_корне(bool sameRoots, SyncPlanFreshness expected)

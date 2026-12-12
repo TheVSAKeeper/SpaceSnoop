@@ -9,7 +9,7 @@ public sealed partial class SyncOperationsViewModel
     [RelayCommand(CanExecute = nameof(CanSync))]
     private async Task SyncAsync()
     {
-        if (Result is null)
+        if (_session.IsBusy || Result is null)
         {
             return;
         }
@@ -79,7 +79,7 @@ public sealed partial class SyncOperationsViewModel
         bool allowPermanentNetworkDelete,
         CancellationToken external)
     {
-        if (Result is null)
+        if (_session.IsBusy || Result is null)
         {
             return null;
         }
@@ -96,6 +96,7 @@ public sealed partial class SyncOperationsViewModel
         }
 
         var result = Result;
+        var profileId = _setup.ActiveProfileId;
         var planned = _ledger.CurrentPlan;
         var stopwatch = Stopwatch.StartNew();
 
@@ -120,7 +121,8 @@ public sealed partial class SyncOperationsViewModel
             external,
             planned.CopyBytes,
             ex => FormatUncError(ex, result.LeftPath, result.RightPath),
-            onError: interactive ? null : message => automationError = message);
+            onError: interactive ? null : message => automationError = message,
+            executingPlan: result);
 
         stopwatch.Stop();
 
@@ -183,7 +185,7 @@ public sealed partial class SyncOperationsViewModel
             RaiseComparisonChanged(SyncComparisonChange.Applied);
         }
 
-        RaiseProfileRun(null, report, (long)stopwatch.Elapsed.TotalMilliseconds, verifyState);
+        RaiseProfileRun(profileId, null, report, (long)stopwatch.Elapsed.TotalMilliseconds, verifyState);
         await ReadGitStateAsync();
 
         var verifyText = SyncPlanNarrative.DescribeVerify(verifyState, report.Mismatches.Count);

@@ -26,6 +26,7 @@ public sealed partial class SyncSessionViewModel : ObservableObject
     private PerformanceOperation? _reported;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEditPlan))]
     private bool _isBusy;
 
     [ObservableProperty]
@@ -62,6 +63,10 @@ public sealed partial class SyncSessionViewModel : ObservableObject
     }
 
     public ICommand CancelCommand => CancelOperationCommand;
+
+    public bool CanEditPlan => ExecutingPlan is null;
+
+    internal ComparisonResult? ExecutingPlan { get; private set; }
 
     internal bool LastOperationCancelled { get; private set; }
 
@@ -131,7 +136,8 @@ public sealed partial class SyncSessionViewModel : ObservableObject
         CancellationToken external = default,
         long totalBytes = 0,
         Func<Exception, string>? formatError = null,
-        Action<string>? onError = null)
+        Action<string>? onError = null,
+        ComparisonResult? executingPlan = null)
         where T : class
     {
         _cts = CancellationTokenSource.CreateLinkedTokenSource(external);
@@ -141,6 +147,7 @@ public sealed partial class SyncSessionViewModel : ObservableObject
         ProgressRateText = string.Empty;
         ProgressRemainingText = string.Empty;
         HasProgressRate = false;
+        ExecutingPlan = executingPlan;
 
         IsBusy = true;
 
@@ -208,6 +215,7 @@ public sealed partial class SyncSessionViewModel : ObservableObject
         }
         finally
         {
+            ExecutingPlan = null;
             IsBusy = false;
             IsIndeterminate = false;
             ProgressValue = 0;

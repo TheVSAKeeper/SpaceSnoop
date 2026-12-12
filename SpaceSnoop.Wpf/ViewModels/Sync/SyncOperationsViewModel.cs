@@ -91,7 +91,7 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
 
     public void ReapplyMode()
     {
-        if (Result is null)
+        if (Result is null || ReferenceEquals(Result.Root, _session.ExecutingPlan?.Root))
         {
             return;
         }
@@ -128,6 +128,11 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
 
     internal void AdoptComparison(ComparisonResult comparison)
     {
+        if (ReferenceEquals(comparison.Root, _session.ExecutingPlan?.Root))
+        {
+            return;
+        }
+
         comparison.ApplyMode(_setup.CurrentMode, _setup.Mirror, _setup.CurrentWinner);
         PublishAdopted(comparison, null);
     }
@@ -185,6 +190,11 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
 
     private async Task ExecuteCompareAsync(CancellationToken external)
     {
+        if (_session.IsBusy)
+        {
+            return;
+        }
+
         _statusVersion++;
         var left = _setup.LeftPath.Trim();
         var right = _setup.RightPath.Trim();
@@ -283,7 +293,7 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
         ReportSkippedLinks(prepared.SkippedLinks);
 
         _logger.CompareFinished(_ledger.Total, (long)stopwatch.Elapsed.TotalMilliseconds);
-        RaiseProfileRun(Result, null, (long)stopwatch.Elapsed.TotalMilliseconds, summary: summary);
+        RaiseProfileRun(_setup.ActiveProfileId, Result, null, (long)stopwatch.Elapsed.TotalMilliseconds, summary: summary);
 
         var compared = Result;
 
@@ -322,7 +332,7 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanHash))]
     private async Task HashAsync()
     {
-        if (Result is null)
+        if (_session.IsBusy || Result is null)
         {
             return;
         }
@@ -397,7 +407,7 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
 
     private void ResolveAll(SyncAction action)
     {
-        if (Result is null)
+        if (!_session.CanEditPlan || Result is null)
         {
             return;
         }
@@ -408,15 +418,16 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
     }
 
     private void RaiseProfileRun(
+        string? profileId,
         ComparisonResult? comparison,
         SyncReport? report,
         long elapsedMs,
         SyncVerifyState verify = SyncVerifyState.None,
         SyncComparisonSummary? summary = null)
     {
-        if (_setup.ActiveProfileId is { } id)
+        if (profileId is not null)
         {
-            ProfileRunCompleted?.Invoke(new(id, comparison, report, elapsedMs, verify) { Summary = summary });
+            ProfileRunCompleted?.Invoke(new(profileId, comparison, report, elapsedMs, verify) { Summary = summary });
         }
     }
 
