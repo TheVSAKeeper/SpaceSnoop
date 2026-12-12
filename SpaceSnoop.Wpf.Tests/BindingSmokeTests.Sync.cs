@@ -97,7 +97,7 @@ public partial class BindingSmokeTests
                         cleared = list.Items.Count == 0 && !Descendants<ListBoxItem>(list).Any();
                     }
                 };
-                page.Rows.Update(new ComparisonResult(_fixture.Left, _fixture.Right, DiffRoot("next-")), [], null);
+                page.Rows.Update(new ComparisonResult(_fixture.Left, _fixture.Right, DiffRoot("next-")), []);
                 Assert.That(cleared, Is.True);
             }
             else
@@ -158,7 +158,7 @@ public partial class BindingSmokeTests
         var result = new ComparisonResult(_fixture.Left, _fixture.Right, root);
         page.Ledger.Update(result, false);
         page.Rows.FlatView = true;
-        page.Rows.Update(result, [], null);
+        page.Rows.Update(result, []);
         VisualTestHost.Run(() => page.Rows.PendingRebuild);
         return (page, root);
     }

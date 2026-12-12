@@ -171,13 +171,13 @@ public sealed partial class SyncViewModel : ObservableObject, IPageHeader, IPage
         switch (change)
         {
             case SyncComparisonChange.Reloaded:
-                Rows.Update(Operations.Result, Operations.Outcomes, Operations.DirSizeCache, true);
+                Rows.Update(Operations.Result, Operations.Outcomes, true);
                 UpdateSummary(summary);
                 break;
 
             case SyncComparisonChange.Recomputed:
-                Rows.Update(Operations.Result, Operations.Outcomes, Operations.DirSizeCache);
-                UpdateSummary();
+                Rows.Update(Operations.Result, Operations.Outcomes);
+                UpdateSummary(summary);
                 break;
 
             case SyncComparisonChange.Rebuilt:
@@ -190,7 +190,7 @@ public sealed partial class SyncViewModel : ObservableObject, IPageHeader, IPage
                 break;
 
             case SyncComparisonChange.Applied:
-                Rows.Update(Operations.Result, Operations.Outcomes, Operations.DirSizeCache);
+                Rows.Update(Operations.Result, Operations.Outcomes);
                 Ledger.RefreshAfterSync(Operations.Outcomes);
                 UpdateSummaryText();
                 break;

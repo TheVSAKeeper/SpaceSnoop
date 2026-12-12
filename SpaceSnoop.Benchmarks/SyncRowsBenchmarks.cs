@@ -43,6 +43,6 @@ public class SyncRowsBenchmarks
             GroupFolders = AppDefaults.SyncGroupFoldersDefault,
         };
 
-        return SyncRowsProjector.Build(request, _host).Count;
+        return SyncRowsProjector.Build(request, _host).Items.Count;
     }
 }

@@ -214,11 +214,7 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
         ActionsChanged?.Invoke();
     }
 
-    internal void Update(
-        ComparisonResult? result,
-        Dictionary<object, SyncOutcome> outcomes,
-        Dictionary<DirectoryComparison, (long Left, long Right)>? dirSizeCache,
-        bool collapseAll = false)
+    internal void Update(ComparisonResult? result, Dictionary<object, SyncOutcome> outcomes, bool collapseAll = false)
     {
         if (Rows.Count > 0 && result is not null)
         {
@@ -229,11 +225,11 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
         {
             _expandedByDefault = !collapseAll;
             _expansionOverrides = [];
+            _dirSizeCache = null;
         }
 
         _result = result;
         _outcomes = outcomes;
-        _dirSizeCache = dirSizeCache;
         HasResult = result is not null;
 
         Rebuild();
@@ -287,11 +283,11 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
             return;
         }
 
-        List<SyncRowItem> items;
+        (SyncRowsRequest Prepared, List<SyncRowItem> Items) projection;
 
         try
         {
-            items = await Task.Run(() => SyncRowsProjector.Build(request, this)).ConfigureAwait(false);
+            projection = await Task.Run(() => SyncRowsProjector.Build(request, this)).ConfigureAwait(false);
         }
         catch (Exception exception)
         {
@@ -316,7 +312,8 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
             if (ReferenceEquals(request, _latest))
             {
                 SelectedRow = null;
-                Rows.Replace(request, items);
+                _dirSizeCache = projection.Prepared.DirSizeCache;
+                Rows.Replace(projection.Prepared, projection.Items);
             }
         }).ConfigureAwait(false);
     }

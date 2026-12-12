@@ -14,7 +14,7 @@ public class SyncRowsProjectorTests
     public async Task Повторный_поиск_без_совпадений_не_сбрасывает_пустой_список()
     {
         var vm = CreateRows(new FakeUiDispatcher());
-        vm.Update(Comparison(BuildRoot()), [], null);
+        vm.Update(Comparison(BuildRoot()), []);
         await vm.PendingRebuild;
         var counts = new List<int>();
         vm.Rows.CollectionChanged += (_, _) => counts.Add(vm.Rows.Count);
@@ -39,7 +39,7 @@ public class SyncRowsProjectorTests
         var vm = CreateRows(new FakeUiDispatcher());
         vm.RowSort = SyncSortField.Path;
 
-        vm.Update(Comparison(root), [], null);
+        vm.Update(Comparison(root), []);
         await vm.PendingRebuild;
         var orders = new List<string>();
         vm.Rows.CollectionChanged += (_, _) => orders.Add(string.Concat(vm.Rows.Select(row => row.Name)));
@@ -64,7 +64,7 @@ public class SyncRowsProjectorTests
         var vm = CreateRows(new FakeUiDispatcher());
         vm.HideApplied = true;
         var comparison = Comparison(BuildRoot());
-        vm.Update(comparison, [], null);
+        vm.Update(comparison, []);
         await vm.PendingRebuild;
         var previous = vm.Rows[0];
         vm.SelectedRow = previous;
@@ -74,7 +74,7 @@ public class SyncRowsProjectorTests
         Exception? reported = null;
         vm.RebuildFailed += ex => reported = ex;
 
-        vm.Update(comparison, outcomes, null);
+        vm.Update(comparison, outcomes);
         await vm.PendingRebuild;
 
         using (Assert.EnterMultipleScope())
@@ -85,7 +85,7 @@ public class SyncRowsProjectorTests
             Assert.That(vm.Rows.IsAwaitingReplacement, Is.False);
         }
 
-        vm.Update(comparison, [], null);
+        vm.Update(comparison, []);
         await vm.PendingRebuild;
         Assert.That(vm.Rows[0], Is.Not.SameAs(previous));
     }
@@ -101,7 +101,7 @@ public class SyncRowsProjectorTests
 
         if (repeat)
         {
-            vm.Update(Comparison(BuildRoot()), [], null);
+            vm.Update(Comparison(BuildRoot()), []);
             await vm.PendingRebuild;
             vm.SelectedRow = vm.Rows[0];
             dispatcher.Hold = true;
@@ -116,7 +116,7 @@ public class SyncRowsProjectorTests
             }
         };
 
-        vm.Update(Comparison(BuildRoot()), [], null);
+        vm.Update(Comparison(BuildRoot()), []);
         var publishFirst = await dispatcher.First.Task;
         Assert.That(vm.Rows.IsAwaitingReplacement, Is.EqualTo(repeat));
         Assert.That(vm.Rows, Is.Empty);
@@ -127,7 +127,7 @@ public class SyncRowsProjectorTests
 
         if (clear)
         {
-            vm.Update(null, [], null);
+            vm.Update(null, []);
         }
 
         publishFirst();
@@ -138,6 +138,37 @@ public class SyncRowsProjectorTests
             Assert.That(published, Is.EqualTo(new[] { clear ? string.Empty : "src/main.cs" }));
             Assert.That(vm.HasResult, Is.EqualTo(!clear));
             Assert.That(vm.Rows.IsAwaitingReplacement, Is.False);
+        }
+    }
+
+    [Test]
+    public async Task Переход_из_плоского_вида_в_дерево_считает_размеры_текущего_сравнения_до_сортировки()
+    {
+        var vm = CreateRows(new FakeUiDispatcher());
+        vm.FlatView = true;
+        vm.RowSort = SyncSortField.Size;
+        vm.RowSortDescending = false;
+
+        foreach (var size in new[] { 70, 10 })
+        {
+            var root = Dir("", ComparisonStatus.Modified);
+            var a = File("a.txt", "a/a.txt", ComparisonStatus.LeftOnly);
+            var b = File("b.txt", "b/b.txt", ComparisonStatus.LeftOnly);
+            a.LeftSize = size;
+            b.LeftSize = 40;
+            root.SubDirectories.Add(Dir("a", ComparisonStatus.LeftOnly, a));
+            root.SubDirectories.Add(Dir("b", ComparisonStatus.LeftOnly, b));
+            vm.Update(Comparison(root), [], true);
+            await vm.PendingRebuild;
+            Assert.That(vm.Rows.Any(row => row.IsDirectory), Is.False);
+
+            vm.FlatView = false;
+            await vm.PendingRebuild;
+            var expected = size > 40 ? new[] { "b", "a" } : new[] { "a", "b" };
+            Assert.That(vm.Rows.Select(row => row.Name), Is.EqualTo(expected));
+            Assert.That(vm.Rows.Single(row => row.Name == "a").LeftSizeText, Is.EqualTo(SizeFormatter.Format(size)));
+            vm.FlatView = true;
+            await vm.PendingRebuild;
         }
     }
 
@@ -267,7 +298,7 @@ public class SyncRowsProjectorTests
         var nested = Dir("archive", ComparisonStatus.LeftOnly, File("old.txt", "docs/archive/old.txt", ComparisonStatus.LeftOnly));
         docs.SubDirectories.Add(nested);
         var vm = CreateRows(new FakeUiDispatcher());
-        vm.Update(Comparison(root), [], null, collapseAll);
+        vm.Update(Comparison(root), [], collapseAll);
         await vm.PendingRebuild;
 
         bool Has(string name) => vm.Rows.Any(item => item.Name == name);
@@ -421,7 +452,8 @@ public class SyncRowsProjectorTests
     {
         var host = new RowHost();
         var rows = new SyncRowList(host);
-        rows.Replace(request, SyncRowsProjector.Build(request, host));
+        var (prepared, items) = SyncRowsProjector.Build(request, host);
+        rows.Replace(prepared, items);
         return rows;
     }
 

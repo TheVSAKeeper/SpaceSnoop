@@ -33,11 +33,19 @@ internal sealed record SyncRowsRequest
 
 internal static partial class SyncRowsProjector
 {
-    public static List<SyncRowItem> Build(SyncRowsRequest request, ISyncRowHost host)
+    public static (SyncRowsRequest Prepared, List<SyncRowItem> Items) Build(SyncRowsRequest request, ISyncRowHost host)
     {
-        return request.FlatView
-            ? BuildFlatRows(request, host)
-            : BuildTreeRows(request);
+        if (request.FlatView)
+        {
+            return (request, BuildFlatRows(request, host));
+        }
+
+        if (request.DirSizeCache is null)
+        {
+            request = request with { DirSizeCache = BuildDirSizeCache(request.Result.Root) };
+        }
+
+        return (request, BuildTreeRows(request));
     }
 
     internal static IEnumerable<FileComparison> SortFiles(IEnumerable<FileComparison> files, SyncSortField field, bool descending)

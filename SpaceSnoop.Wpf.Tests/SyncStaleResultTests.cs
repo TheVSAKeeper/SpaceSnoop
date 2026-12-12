@@ -61,9 +61,7 @@ public class SyncStaleResultTests
     [TestCase(true, ComparisonStatus.Conflict)]
     public async Task Профиль_и_сводка_получают_итоговые_статусы_после_сравнения(bool changeMode, ComparisonStatus expected)
     {
-        var stamp = new DateTime(2026, 1, 21, 12, 0, 0, DateTimeKind.Utc);
-        File.SetLastWriteTimeUtc(Path.Combine(_left, "a.txt"), stamp);
-        File.SetLastWriteTimeUtc(Path.Combine(_right, "a.txt"), stamp);
+        AlignTimestamps();
         var page = CreatePage();
         var automation = (ISyncAutomation)page;
         page.ApplyProfile(new() { Id = "checked", Left = _left, Right = _right });
@@ -184,6 +182,32 @@ public class SyncStaleResultTests
     }
 
     [Test]
+    public async Task Переключение_направления_перед_публикацией_хешей_сохраняет_новый_статус()
+    {
+        AlignTimestamps();
+        var page = await ComparedPageAsync(SyncMode.LeftToRight);
+        Assert.That(page.Ledger.ModifiedCount, Is.EqualTo(1));
+        page.Session.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SyncSessionViewModel.IsBusy) && !page.Session.IsBusy)
+            {
+                ((ISyncAutomation)page).Mode = SyncMode.Bidirectional;
+            }
+        };
+
+        await page.Operations.HashCommand.ExecuteAsync(null);
+        await page.Rows.PendingRebuild;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(page.Operations.HashesCompared, Is.True);
+            Assert.That(page.Rows.Rows.Single().Status, Is.EqualTo(ComparisonStatus.Conflict));
+            Assert.That(page.Ledger.ConflictCount, Is.EqualTo(1));
+            Assert.That(page.Ledger.ModifiedCount, Is.Zero);
+        }
+    }
+
+    [Test]
     public async Task Хеши_прежнего_сравнения_не_применяются_к_перенесённому_во_время_хеширования()
     {
         var page = await ComparedPageAsync();
@@ -220,6 +244,13 @@ public class SyncStaleResultTests
                 page.Operations.AdoptComparison(adopted);
             }
         };
+    }
+
+    private void AlignTimestamps()
+    {
+        var stamp = new DateTime(2026, 1, 21, 12, 0, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(Path.Combine(_left, "a.txt"), stamp);
+        File.SetLastWriteTimeUtc(Path.Combine(_right, "a.txt"), stamp);
     }
 
     private async Task<SyncViewModel> ComparedPageAsync(SyncMode? mode = null)

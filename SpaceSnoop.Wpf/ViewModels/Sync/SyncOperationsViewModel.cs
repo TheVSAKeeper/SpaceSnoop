@@ -21,6 +21,7 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
     private readonly Action<string> _reportSummary;
 
     private string _comparedExclusions = string.Empty;
+    private int _statusVersion;
 
     private SyncPlanFreshnessState _planState = new(SyncPlanFreshness.Fresh);
 
@@ -39,8 +40,6 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
     internal SyncReport? LastReport { get; private set; }
 
     internal Dictionary<object, SyncOutcome> Outcomes { get; private set; } = [];
-
-    internal Dictionary<DirectoryComparison, (long Left, long Right)>? DirSizeCache { get; private set; }
 
     internal bool HashesCompared { get; private set; }
 
@@ -120,7 +119,6 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
     {
         Result = null;
         LastReport = null;
-        DirSizeCache = null;
         Outcomes = [];
         HashesCompared = false;
         ApplyPlanState(_planState.AfterComparison());
@@ -133,7 +131,6 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
         Result = comparison;
         LastReport = null;
         _comparedExclusions = _setup.Exclusions.Trim();
-        DirSizeCache = SyncRowsProjector.BuildDirSizeCache(comparison.Root);
         Outcomes = [];
         HashesCompared = false;
         ApplyPlanState(_planState.AfterComparison());
@@ -230,7 +227,6 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
                 var compared = _compare.Execute(request, token, progress);
                 return new ComparePreparation(
                     compared,
-                    SyncRowsProjector.BuildDirSizeCache(compared.Root),
                     SyncComparisonSummary.Capture(compared),
                     compared.IncompleteDirectories(),
                     compared.SkippedLinks());
@@ -277,7 +273,6 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
 
         Result = prepared.Result;
         _comparedExclusions = request.Exclusions.Trim();
-        DirSizeCache = prepared.Sizes;
         Outcomes = [];
         HashesCompared = false;
         ApplyPlanState(_planState.AfterComparison());
@@ -340,25 +335,26 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
         }
 
         var result = Result;
+        var statusVersion = _statusVersion;
         var stopwatch = Stopwatch.StartNew();
 
         _logger.HashStarted();
 
-        var sizes = await _session.RunAsync(
+        var summary = await _session.RunAsync(
             Strings.Sync_Op_HashCaption,
             "Computing hashes:",
             (token, progress) =>
             {
                 var done = 0;
                 SyncHasher.HashModified(result.Root, result.LeftPath, result.RightPath, progress, ref done, token, _logger);
-                return SyncRowsProjector.BuildDirSizeCache(result.Root);
+                return SyncComparisonSummary.Capture(result);
             },
             _ledger.ModifiedCount,
             CancellationToken.None);
 
         stopwatch.Stop();
 
-        if (sizes is null)
+        if (summary is null)
         {
             DiscardComparisonIfInputChanged();
             return;
@@ -370,10 +366,9 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
             return;
         }
 
-        DirSizeCache = sizes;
         Outcomes = [];
         HashesCompared = true;
-        RaiseComparisonChanged(SyncComparisonChange.Recomputed);
+        RaiseComparisonChanged(SyncComparisonChange.Recomputed, statusVersion == _statusVersion ? summary : null);
         Report(Strings.Format_Sync_Op_HashesFinished(stopwatch.Elapsed.TotalSeconds.ToString("F2")));
 
         _logger.HashFinished((long)stopwatch.Elapsed.TotalMilliseconds);
@@ -434,6 +429,11 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
 
     private void RaiseComparisonChanged(SyncComparisonChange change, SyncComparisonSummary? summary = null)
     {
+        if (change is SyncComparisonChange.Reloaded or SyncComparisonChange.Rebuilt or SyncComparisonChange.Recomputed)
+        {
+            _statusVersion++;
+        }
+
         ComparisonChanged?.Invoke(change, summary);
     }
 
@@ -458,7 +458,6 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
 
     private sealed record ComparePreparation(
         ComparisonResult Result,
-        Dictionary<DirectoryComparison, (long Left, long Right)> Sizes,
         SyncComparisonSummary Summary,
         IReadOnlyList<string> Unreadable,
         IReadOnlyList<string> SkippedLinks);

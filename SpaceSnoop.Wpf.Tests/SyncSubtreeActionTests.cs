@@ -20,7 +20,7 @@ public class SyncSubtreeActionTests
         dir.Files.Add(new("one", @"dir\one") { Status = ComparisonStatus.Modified, Action = SyncAction.Skip });
         nested.Files.Add(new("two", @"dir\sub\two") { Status = ComparisonStatus.Modified, Action = SyncAction.Skip });
         var rows = Rows();
-        rows.Update(new("left", "right", root), [], null);
+        rows.Update(new("left", "right", root), []);
         await rows.PendingRebuild;
         var parent = rows.Rows[0];
         var changes = new List<SyncAction?>();
@@ -54,7 +54,7 @@ public class SyncSubtreeActionTests
         dir.Files.Add(new("one", @"dir\one") { Status = ComparisonStatus.LeftOnly, Action = SyncAction.Skip });
         root.SubDirectories.Add(dir);
         var rows = Rows();
-        rows.Update(new("left", "right", root), [], null);
+        rows.Update(new("left", "right", root), []);
         await rows.PendingRebuild;
         var parent = rows.Rows[0];
         var child = rows.Rows[1];
