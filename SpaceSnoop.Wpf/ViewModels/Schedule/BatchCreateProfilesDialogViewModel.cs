@@ -382,7 +382,7 @@ public sealed partial class BatchCreateProfilesDialogViewModel : ObservableObjec
             return;
         }
 
-        _uiDispatcher.Invoke(() =>
+        await _uiDispatcher.InvokeAsync(() =>
         {
             if (IsStale(generation))
             {
@@ -391,7 +391,7 @@ public sealed partial class BatchCreateProfilesDialogViewModel : ObservableObjec
 
             _isRebuilding = false;
             ApplyRows(pairs);
-        });
+        }).ConfigureAwait(false);
     }
 
     private void ApplyRows(IReadOnlyList<BatchPairRow> pairs)

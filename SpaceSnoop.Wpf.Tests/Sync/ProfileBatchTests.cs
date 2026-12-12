@@ -145,6 +145,41 @@ public class ProfileBatchTests
         }
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Сборка_пар_завершается_после_обработки_результата_на_потоке_интерфейса(bool cancel)
+    {
+        var queued = new TaskCompletionSource<Action>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var dispatcher = new TrackingUiDispatcher(queued.SetResult);
+        using var dialog = new BatchCreateProfilesDialogViewModel(new MemorySettings(), new FakeFilePicker(), dispatcher)
+        {
+            DestParent = Path.Combine(_root, "dst"),
+            SourceParent = Make("src", "A"),
+        };
+
+        var pending = dialog.PendingRebuild;
+        var apply = await queued.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(pending.IsCompleted, Is.False);
+            Assert.That(dialog.HasRows, Is.False);
+            Assert.That(dialog.CreateCommand.CanExecute(null), Is.False);
+        }
+
+        if (cancel)
+        {
+            dialog.CancelCommand.Execute(null);
+        }
+
+        apply();
+        await pending.WaitAsync(TimeSpan.FromSeconds(5));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(dialog.HasRows, Is.EqualTo(!cancel));
+            Assert.That(dialog.CreateCommand.CanExecute(null), Is.EqualTo(!cancel));
+        }
+    }
+
     [Test]
     public async Task Ошибка_сборки_пар_не_замораживает_диалог_и_применяет_результат_через_диспетчер()
     {
@@ -465,18 +500,19 @@ public class ProfileBatchTests
         return parent;
     }
 
-    private sealed class TrackingUiDispatcher : IUiDispatcher
+    private sealed class TrackingUiDispatcher(Action<Action>? post = null) : IUiDispatcher
     {
+        private readonly Action<Action> _post = post ?? (static action => action());
         private int _invokeCount;
 
         public int InvokeCount => Volatile.Read(ref _invokeCount);
 
-        public bool HasAccess => true;
+        public bool HasAccess => false;
 
         public void Invoke(Action action)
         {
             Interlocked.Increment(ref _invokeCount);
-            action();
+            _post(action);
         }
 
         public IUiTimer CreateTimer(TimeSpan interval, Action tick)
