@@ -116,7 +116,6 @@ public sealed partial class SyncOperationsViewModel
             planned.Total,
             external,
             planned.CopyBytes,
-            true,
             ex => FormatUncError(ex, result.LeftPath, result.RightPath),
             onError: interactive ? null : message => automationError = message);
 

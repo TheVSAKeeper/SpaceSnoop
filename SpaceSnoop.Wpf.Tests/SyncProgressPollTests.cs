@@ -44,7 +44,7 @@ public class SyncProgressPollTests
     }
 
     [Test]
-    public async Task Перенос_файлов_опросом_не_накрывается()
+    public async Task Перенос_мелких_файлов_объединяет_отчёты_и_доставляет_последний()
     {
         var dispatcher = new FakeUiDispatcher();
         var page = CreatePage(dispatcher);
@@ -53,13 +53,25 @@ public class SyncProgressPollTests
         await CompareAsync(page);
 
         var afterCompare = dispatcher.Timers[0].Starts;
+        var updates = 0;
+        page.Session.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(page.Session.ProgressDetail))
+            {
+                updates++;
+            }
+        };
 
         await automation.SyncFromAutomationAsync(CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(afterCompare, Is.EqualTo(1), "Сравнение не завело опрос.");
-            Assert.That(dispatcher.Timers[0].Starts, Is.EqualTo(1), "Перенос коалесцирует отчёты сам – второго дросселя ему не надо.");
+            Assert.That(dispatcher.Timers[0].Starts, Is.EqualTo(2));
+            Assert.That(dispatcher.Timers[0].IsRunning, Is.False);
+            Assert.That(updates, Is.EqualTo(2), "Без промежуточных тиков видны только начало и конец переноса.");
+            Assert.That(page.Session.ProgressDetail, Does.Contain("100 %"));
+            Assert.That(page.Session.ProgressDetail, Does.Contain("файл.txt"));
             Assert.That(File.Exists(Path.Combine(_root, "right", "каталог-000", "файл.txt")), Is.True);
         }
     }

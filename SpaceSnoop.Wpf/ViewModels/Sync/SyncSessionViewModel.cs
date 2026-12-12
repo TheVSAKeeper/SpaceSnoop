@@ -130,7 +130,6 @@ public sealed partial class SyncSessionViewModel : ObservableObject
         int total = 0,
         CancellationToken external = default,
         long totalBytes = 0,
-        bool selfThrottled = false,
         Func<Exception, string>? formatError = null,
         Action<string>? onError = null)
         where T : class
@@ -168,28 +167,13 @@ public sealed partial class SyncSessionViewModel : ObservableObject
         _reported = null;
         _progress.Reset();
 
-        IProgress<OperationProgress> progress = _progress;
-
-        if (selfThrottled)
-        {
-            progress = new Progress<OperationProgress>(Observe);
-        }
-        else
-        {
-            _progressPoller.Start();
-        }
-
         try
         {
             T result;
 
-            try
+            await using (_progressPoller.StartScope())
             {
-                result = await Task.Run(() => work(token, progress), token);
-            }
-            finally
-            {
-                await _progressPoller.StopAsync();
+                result = await Task.Run(() => work(token, _progress), token);
             }
 
             LastOperationCancelled = token.IsCancellationRequested;
@@ -235,12 +219,7 @@ public sealed partial class SyncSessionViewModel : ObservableObject
 
     private void OnProgressTick()
     {
-        Observe(_progress.CreateSnapshot());
-    }
-
-    private void Observe(OperationProgress update)
-    {
-        var current = Advance(_shape, update, _clock.Elapsed);
+        var current = Advance(_shape, _progress.CreateSnapshot(), _clock.Elapsed);
 
         _measured = current;
 
