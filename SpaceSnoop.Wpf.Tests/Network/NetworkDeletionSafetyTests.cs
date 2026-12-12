@@ -21,14 +21,14 @@ namespace SpaceSnoop.Wpf.Tests;
 
 [TestFixture]
 [NonParallelizable]
-public class NetworkStage3OperationsTests
+public class NetworkDeletionSafetyTests
 {
     private string _root = string.Empty;
 
     [SetUp]
     public void SetUp()
     {
-        _root = Path.Combine(Path.GetTempPath(), "spacesnoop-stage3-ops-" + Guid.NewGuid().ToString("N"));
+        _root = Path.Combine(Path.GetTempPath(), "spacesnoop-network-delete-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_root);
     }
 

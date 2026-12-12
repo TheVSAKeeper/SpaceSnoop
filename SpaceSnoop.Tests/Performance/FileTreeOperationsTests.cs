@@ -11,7 +11,7 @@ using System.Text.Json;
 namespace SpaceSnoop.Tests;
 
 [TestFixture]
-public class Wave2CoreOptimizationTests
+public class FileTreeOperationsTests
 {
     private readonly List<string> _junctions = [];
     private string _tempDir = null!;
@@ -19,7 +19,7 @@ public class Wave2CoreOptimizationTests
     [SetUp]
     public void SetUp()
     {
-        _tempDir = Path.Combine(Path.GetTempPath(), $"SpaceSnoopWave2_{Guid.NewGuid():N}");
+        _tempDir = Path.Combine(Path.GetTempPath(), $"SpaceSnoopFileTree_{Guid.NewGuid():N}");
         Directory.CreateDirectory(_tempDir);
     }
 

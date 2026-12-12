@@ -12,7 +12,7 @@ namespace SpaceSnoop.Wpf.Tests;
 
 [TestFixture]
 [NonParallelizable]
-public class Wave3HygieneTests
+public class ScanTargetAndTreeTests
 {
     private string _tempDir = null!;
     private ScanNodeFactory _factory = null!;
@@ -20,7 +20,7 @@ public class Wave3HygieneTests
     [SetUp]
     public void SetUp()
     {
-        _tempDir = Path.Combine(Path.GetTempPath(), $"SpaceSnoopWave3_{Guid.NewGuid():N}");
+        _tempDir = Path.Combine(Path.GetTempPath(), $"SpaceSnoopScanTarget_{Guid.NewGuid():N}");
         Directory.CreateDirectory(_tempDir);
 
         var settings = new MemorySettings();
@@ -52,7 +52,7 @@ public class Wave3HygieneTests
                 return "unexpected";
             };
 
-            var missing = await ScanTargetProbe.CheckForScanAsync(@"\\wave3-missing\share\dir", new(_tempDir), 500, CancellationToken.None);
+            var missing = await ScanTargetProbe.CheckForScanAsync(@"\\scan-probe-missing\share\dir", new(_tempDir), 500, CancellationToken.None);
 
             using (Assert.EnterMultipleScope())
             {
@@ -63,7 +63,7 @@ public class Wave3HygieneTests
 
             ScanTargetProbe.DirectoryExists = _ => true;
             ScanTargetProbe.RootRefusal = _ => "root-refused";
-            var refused = await ScanTargetProbe.CheckForScanAsync(@"\\wave3-refused\share\dir", new(_tempDir), 500, CancellationToken.None);
+            var refused = await ScanTargetProbe.CheckForScanAsync(@"\\scan-probe-refused\share\dir", new(_tempDir), 500, CancellationToken.None);
 
             using (Assert.EnterMultipleScope())
             {
@@ -78,7 +78,7 @@ public class Wave3HygieneTests
                 return null;
             };
 
-            var timedOut = await ScanTargetProbe.CheckForScanAsync(@"\\wave3-timeout\share\dir", new(_tempDir), 60, CancellationToken.None);
+            var timedOut = await ScanTargetProbe.CheckForScanAsync(@"\\scan-probe-timeout\share\dir", new(_tempDir), 60, CancellationToken.None);
             releaseTimeout.Set();
             Assert.That(timedOut.Status, Is.EqualTo(PathProbeStatus.TimedOut));
 
@@ -92,7 +92,7 @@ public class Wave3HygieneTests
                 return null;
             };
 
-            var cancelTask = ScanTargetProbe.CheckForScanAsync(@"\\wave3-cancel\share\dir", new(_tempDir), 5000, cts.Token);
+            var cancelTask = ScanTargetProbe.CheckForScanAsync(@"\\scan-probe-cancel\share\dir", new(_tempDir), 5000, cts.Token);
             Assert.That(entered.Wait(TimeSpan.FromSeconds(5)), Is.True);
             await cts.CancelAsync();
             var cancelled = await cancelTask;
