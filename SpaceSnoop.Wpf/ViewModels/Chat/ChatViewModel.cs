@@ -17,6 +17,7 @@ public sealed partial class ChatViewModel : ObservableObject, IPageHeader
     private readonly IDialogService _dialogs;
     private readonly IClipboardService _clipboard;
     private readonly IShellLauncher _shell;
+    private readonly IUiDispatcher _uiDispatcher;
     private readonly ILogger<ChatViewModel> _logger;
     private readonly IAppNavigator _navigator;
 
@@ -91,6 +92,7 @@ public sealed partial class ChatViewModel : ObservableObject, IPageHeader
         _dialogs = dialogs;
         _clipboard = clipboard;
         _shell = shell;
+        _uiDispatcher = uiDispatcher;
         _logger = logger;
         _navigator = navigator;
 
@@ -317,6 +319,7 @@ public sealed partial class ChatViewModel : ObservableObject, IPageHeader
         try
         {
             _backends.PrepareWorkspace(turn.Backend.Kind);
+            await using var updates = new UiProgressPoller(_uiDispatcher, turn.Assistant.FlushChunks).StartScope();
             await foreach (var turnEvent in turn.Backend.RunAsync(turn.Request, turn.Token).WithCancellation(turn.Token))
             {
                 ApplyTurnEvent(turn.Assistant, turnEvent);
@@ -423,7 +426,7 @@ public sealed partial class ChatViewModel : ObservableObject, IPageHeader
                 break;
 
             case AgentEventKind.Text:
-                assistant.Append(turnEvent.Text);
+                assistant.AppendChunk(turnEvent.Text);
                 break;
 
             case AgentEventKind.ToolCall:

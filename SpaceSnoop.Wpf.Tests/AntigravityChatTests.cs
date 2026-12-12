@@ -75,6 +75,20 @@ public class AntigravityChatTests
         var configDirectory = Directory.CreateDirectory(Path.Combine(_directory, "agents", "antigravity", ".agents"));
         File.WriteAllText(Path.Combine(configDirectory.FullName, "mcp_config.json"), "осиротевший конфиг");
         var chat = CreateChat();
+        var drafts = new List<string>();
+        chat.Messages.CollectionChanged += (_, change) =>
+        {
+            if (change.NewItems?[0] is ChatMessageViewModel { IsUser: false } assistant)
+            {
+                assistant.PropertyChanged += (_, property) =>
+                {
+                    if (property.PropertyName == nameof(assistant.Text) && assistant.Text.StartsWith("Часть", StringComparison.Ordinal))
+                    {
+                        drafts.Add(assistant.Text);
+                    }
+                };
+            }
+        };
         VisualTestHost.Run(async () =>
         {
             await ReadyAsync(chat);
@@ -87,6 +101,7 @@ public class AntigravityChatTests
         Assert.Multiple(() =>
         {
             Assert.That(answer.IsError, Is.False, answer.Text);
+            Assert.That(drafts, Is.EqualTo(new[] { "Часть" }));
             Assert.That(answer.Text, Is.EqualTo("Готово."));
             Assert.That(answer.ToolCalls.Single().Name, Is.EqualTo("mcp__spacesnoop__get_app_state"));
             Assert.That(answer.CostUsd, Is.Null);
@@ -252,7 +267,9 @@ public class AntigravityChatTests
             [Console]::WriteLine('{"event":"init","conversation_id":"fixture-session"}')
             [Console]::WriteLine('{"event":"text_delta","text":"Преамбула"}')
             [Console]::WriteLine('{"event":"step_update","step_update":{"step_type":"tool","tool_name":"mcp__spacesnoop__get_app_state","tool_info":{"parameters":{}}}}')
-            [Console]::WriteLine('{"event":"text_delta","text":"Часть ответа"}')
+            [Console]::WriteLine('{"event":"text_delta","text":"Часть"}')
+            [Console]::WriteLine('{"event":"text_delta","text":" о"}')
+            [Console]::WriteLine('{"event":"text_delta","text":"твета"}')
             [Console]::WriteLine('{"event":"result","status":"SUCCESS","conversation_id":"fixture-session","response":"Готово."}')
             """, new UTF8Encoding(true));
         return path;

@@ -6,11 +6,11 @@ namespace SpaceSnoop.Wpf.ViewModels.Chat;
 
 public sealed partial class ChatMessageViewModel : ObservableObject
 {
-    private readonly StringBuilder _builder = new();
+    private StringBuilder? _pending;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasText), nameof(LooksTruncated))]
-    private string _text = string.Empty;
+    private string _text;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusText), nameof(ShowStatus), nameof(CanRetry), nameof(LooksTruncated))]
@@ -73,12 +73,7 @@ public sealed partial class ChatMessageViewModel : ObservableObject
     public ChatMessageViewModel(ChatRole role, string text = "")
     {
         Role = role;
-
-        if (text.Length > 0)
-        {
-            _builder.Append(text);
-            _text = text;
-        }
+        _text = text;
 
         ToolCalls.CollectionChanged += OnToolCallsChanged;
     }
@@ -120,24 +115,34 @@ public sealed partial class ChatMessageViewModel : ObservableObject
 
     public void DropPreamble()
     {
-        if (_builder.Length == 0)
+        _pending = null;
+        Text = string.Empty;
+    }
+
+    internal void AppendChunk(string text)
+    {
+        if (!HasText)
         {
+            Text = text;
             return;
         }
 
-        _builder.Clear();
-        Text = string.Empty;
+        (_pending ??= new()).Append(text);
+    }
+
+    internal void FlushChunks()
+    {
+        if (_pending is not null)
+        {
+            Append(string.Empty);
+        }
     }
 
     public void Append(string text)
     {
-        if (text.Length == 0)
-        {
-            return;
-        }
-
-        _builder.Append(text);
-        Text = _builder.ToString();
+        var pending = _pending;
+        _pending = null;
+        Text = string.Concat(Text, pending?.ToString(), text);
     }
 
     private void OnToolCallsChanged(object? sender, NotifyCollectionChangedEventArgs e)

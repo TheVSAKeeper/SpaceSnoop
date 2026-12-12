@@ -181,6 +181,8 @@
                             <Condition Binding="{Binding HasText}"
                                        Value="True" />
                         </MultiDataTrigger.Conditions>
+                        <Setter Property="Text"
+                                Value="{Binding Text, Mode=OneWay}" />
                         <Setter Property="Visibility"
                                 Value="Visible" />
                     </MultiDataTrigger>
@@ -225,6 +227,8 @@
                             <Condition Binding="{Binding HasText}"
                                        Value="True" />
                         </MultiDataTrigger.Conditions>
+                        <Setter Property="behaviors:MarkdownText.Source"
+                                Value="{Binding Text}" />
                         <Setter Property="Visibility"
                                 Value="Visible" />
                     </MultiDataTrigger>
@@ -310,11 +314,8 @@
                                     </StackPanel>
                                 </Grid>
 
-                                <TextBox Style="{StaticResource Chat.BubbleText}"
-                                         Text="{Binding Text, Mode=OneWay}" />
-
-                                <RichTextBox Style="{StaticResource Chat.BubbleMarkdown}"
-                                             behaviors:MarkdownText.Source="{Binding Text}" />
+                                <TextBox Style="{StaticResource Chat.BubbleText}" />
+                                <RichTextBox Style="{StaticResource Chat.BubbleMarkdown}" />
 
                                 <StackPanel Orientation="Horizontal"
                                             Margin="0,6,0,0"

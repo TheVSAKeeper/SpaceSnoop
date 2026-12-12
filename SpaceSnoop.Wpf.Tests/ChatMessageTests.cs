@@ -83,12 +83,55 @@ public class ChatMessageTests
     }
 
     [Test]
+    public void Фрагменты_публикуются_вместе_и_последний_доходит_при_отмене()
+    {
+        var message = new ChatMessageViewModel(ChatRole.Assistant);
+        var dispatcher = new FakeUiDispatcher();
+        var poller = new KeepShell.ViewModels.UiProgressPoller(dispatcher, message.FlushChunks);
+        var published = new List<string>();
+        message.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(message.Text))
+            {
+                published.Add(message.Text);
+            }
+        };
+        using (poller.StartScope())
+        {
+            message.AppendChunk("Один");
+            message.AppendChunk(", ");
+            message.AppendChunk("два");
+            dispatcher.Timers.Single().Tick();
+            dispatcher.Timers.Single().Tick();
+            message.AppendChunk(", три.");
+        }
+
+        message.IsCancelled = true;
+        Assert.That(published, Is.EqualTo(new[] { "Один", "Один, два", "Один, два, три." }));
+        Assert.That(message.ToRecord().Text, Is.EqualTo("Один, два, три."));
+        Assert.That(poller.IsRunning, Is.False);
+    }
+
+    [Test]
+    public void Ошибка_сохраняет_неопубликованный_конец_ответа_в_правильном_порядке()
+    {
+        var message = new ChatMessageViewModel(ChatRole.Assistant);
+        message.AppendChunk("Всего ");
+        message.AppendChunk("пять файлов.");
+        message.Append("\n\nСвязь прервана.");
+        message.FlushChunks();
+        Assert.That(message.Text, Is.EqualTo("Всего пять файлов.\n\nСвязь прервана."));
+    }
+
+    [Test]
     public void Отброшенная_преамбула_гасит_пузырь_до_первых_слов_ответа()
     {
         var message = new ChatMessageViewModel(ChatRole.Assistant);
 
-        message.Append("Let me check the disk.");
+        message.AppendChunk("Let me check ");
+        message.AppendChunk("the disk.");
         message.DropPreamble();
+        message.FlushChunks();
 
         Assert.That(message.HasText, Is.False);
     }
