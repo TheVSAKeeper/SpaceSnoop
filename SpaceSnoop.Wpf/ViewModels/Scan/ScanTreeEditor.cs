@@ -116,26 +116,46 @@ internal static partial class ScanTreeEditor
         node.NotifyPropertiesChanged();
     }
 
-    internal static void RefreshNodeMarks(ScanNodeViewModel node, SpaceBase target)
+    internal static void RefreshNodeMarks(IEnumerable<ScanNodeViewModel> roots, IEnumerable<SpaceBase> targets)
     {
-        if (node.Space is null)
+        var markedScopes = targets.ToHashSet<SpaceBase>(ReferenceEqualityComparer.Instance);
+        var ancestors = new HashSet<SpaceBase>(ReferenceEqualityComparer.Instance);
+        foreach (var target in markedScopes)
         {
-            return;
+            var current = target;
+            while (current.Parent is { } parent && ancestors.Add(parent))
+            {
+                current = parent;
+            }
         }
 
-        if (ReferenceEquals(node.Space, target))
+        foreach (var root in roots)
         {
-            node.RefreshMarks();
-            return;
+            Refresh(root);
         }
 
-        if (IsAncestorOf(node.Space, target))
+        void Refresh(ScanNodeViewModel node)
         {
+            if (node.Space is not { } space)
+            {
+                return;
+            }
+
+            if (markedScopes.Contains(space))
+            {
+                node.RefreshMarks();
+                return;
+            }
+
+            if (!ancestors.Contains(space))
+            {
+                return;
+            }
+
             node.RefreshOwnMarks();
-
             foreach (var child in node.RealizedChildren)
             {
-                RefreshNodeMarks(child, target);
+                Refresh(child);
             }
         }
     }

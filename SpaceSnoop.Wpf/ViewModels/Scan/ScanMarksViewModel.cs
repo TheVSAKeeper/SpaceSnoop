@@ -191,12 +191,7 @@ public sealed partial class ScanMarksViewModel : ObservableObject
         }
 
         item.Restore();
-
-        foreach (var root in _roots)
-        {
-            ScanTreeEditor.RefreshNodeMarks(root, item);
-        }
-
+        ScanTreeEditor.RefreshNodeMarks(_roots, [item]);
         RecountMarked();
     }
 

@@ -197,15 +197,7 @@ public sealed partial class ScanViewModel
 
     private void RefreshScopesAndNotifyMarks(List<(SpaceBase Root, SpaceBase Scope)> scopes, ScanMarkSnapshot before)
     {
-        foreach (var (_, scope) in scopes)
-        {
-            foreach (var root in Roots)
-            {
-                ScanTreeEditor.RefreshNodeMarks(root, scope);
-            }
-        }
-
+        ScanTreeEditor.RefreshNodeMarks(Roots, scopes.Select(static item => item.Scope));
         _nodeFactory.RaiseMarksChanged(before);
-        RefreshSelectedNodesState();
     }
 }

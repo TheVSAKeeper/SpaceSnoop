@@ -351,6 +351,45 @@ public class ScanMultiSelectionTests
     }
 
     [Test]
+    public void Пометка_нескольких_файлов_и_отмена_обходят_общих_предков_один_раз()
+    {
+        var (_, root, branch, first, second, outside) = PopulateTree();
+        _scan.SelectSingle(first);
+        _scan.ToggleSelection(second);
+        _scan.ToggleSelection(outside);
+        var rootChanges = 0;
+        var branchChanges = 0;
+        root.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(root.CanMarkContentsDeleted))
+            {
+                rootChanges++;
+            }
+        };
+        branch.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(branch.CanMarkContentsDeleted))
+            {
+                branchChanges++;
+            }
+        };
+
+        _scan.MarkSelectedDeleted();
+        Assert.That((rootChanges, branchChanges), Is.EqualTo((1, 1)));
+        Assert.That(_scan.MarkedCount, Is.EqualTo(3));
+        Assert.That(_scan.Marks.MarkedSizeText, Is.EqualTo(SizeFormatter.Format(208)));
+        Assert.That(_scan.SelectedNodes.All(node => node.IsMarkedDeleted), Is.True);
+        Assert.That(branch.CanUnmarkContents, Is.True);
+        var undo = UndoToast();
+        undo.ActionCommand!.Execute(undo);
+        Assert.That((rootChanges, branchChanges), Is.EqualTo((2, 2)));
+        Assert.That(_scan.MarkedCount, Is.Zero);
+        Assert.That(_scan.SelectedNodes.Any(node => node.IsMarkedDeleted), Is.False);
+        Assert.That(branch.CanUnmarkContents, Is.False);
+        Assert.That(root.CanUnmarkContents, Is.False);
+    }
+
+    [Test]
     public void Групповая_пометка_фильтрует_вложенные_дубли_пересчитывает_разом_и_откатывается_тостом()
     {
         var (_, _, branchNode, firstFile, secondFile, outsideFile) = PopulateTree();
