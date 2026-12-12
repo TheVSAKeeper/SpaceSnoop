@@ -128,16 +128,8 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
 
     internal void AdoptComparison(ComparisonResult comparison)
     {
-        Result = comparison;
-        LastReport = null;
-        _comparedExclusions = _setup.Exclusions.Trim();
-        Outcomes = [];
-        HashesCompared = false;
-        ApplyPlanState(_planState.AfterComparison());
         comparison.ApplyMode(_setup.CurrentMode, _setup.Mirror, _setup.CurrentWinner);
-        RaiseComparisonChanged(SyncComparisonChange.Reloaded);
-        _reportSummary(Strings.Sync_Op_CarriedOver);
-        _ = ReadGitStateAsync();
+        PublishAdopted(comparison, null);
     }
 
     internal Task CompareFromAutomationAsync(CancellationToken cancellationToken)
@@ -193,6 +185,7 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
 
     private async Task ExecuteCompareAsync(CancellationToken external)
     {
+        _statusVersion++;
         var left = _setup.LeftPath.Trim();
         var right = _setup.RightPath.Trim();
 

@@ -1,6 +1,7 @@
 ﻿using KeepShell.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using SpaceSnoop.Core.Domain;
+using SpaceSnoop.Wpf.Bootstrap.Schedule;
 using SpaceSnoop.Wpf.ViewModels.Sync;
 using SpaceSnoop.Wpf.Views.Sync;
 using System.Windows;
@@ -10,6 +11,74 @@ namespace SpaceSnoop.Wpf.Tests;
 
 public partial class BindingSmokeTests
 {
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Готовое_сравнение_не_возвращается_после_смены_пути_или_профиля(bool editPath)
+    {
+        var page = ActivatorUtilities.CreateInstance<SyncViewModel>(_services, new MemorySettings());
+        var profile = new SyncProfile { Id = "one", Left = _fixture.Left, Right = _fixture.Right };
+        var comparison = new ComparisonResult(profile.Left, profile.Right, DiffRoot("first-"));
+
+        VisualTestHost.Run(async () =>
+        {
+            page.ApplyProfile(profile, comparison);
+            var pending = page.PendingProfile;
+
+            if (editPath)
+            {
+                page.Setup.RightPath += "2";
+            }
+            else
+            {
+                page.ApplyProfile(new() { Id = "two", Left = profile.Left, Right = profile.Right });
+            }
+
+            await pending;
+            await page.Rows.PendingRebuild;
+        });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(page.Operations.Result, Is.Null);
+            Assert.That(page.Ledger.HasResult, Is.False);
+            Assert.That(page.Operations.SyncCommand.CanExecute(null), Is.False);
+            Assert.That(page.Rows.Rows, Is.Empty);
+        }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Перенос_профиля_учитывает_последнее_направление_и_действия_строк(bool reverse)
+    {
+        var page = ActivatorUtilities.CreateInstance<SyncViewModel>(_services, new MemorySettings());
+        var profile = new SyncProfile { Id = "one", Left = _fixture.Left, Right = _fixture.Right };
+        var root = DiffRoot("file-");
+        root.Files[0].LeftSize = 42;
+        var comparison = new ComparisonResult(profile.Left, profile.Right, root);
+
+        VisualTestHost.Run(async () =>
+        {
+            page.ApplyProfile(profile, comparison);
+
+            if (reverse)
+            {
+                page.Setup.SelectedModeIndex = 1;
+            }
+
+            await page.PendingProfile;
+            await page.Rows.PendingRebuild;
+        });
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(page.Operations.Result, Is.SameAs(comparison));
+            Assert.That(page.Ledger.LeftOnlyCount, Is.EqualTo(root.Files.Count));
+            Assert.That(page.Ledger.HasPlanCopy, Is.EqualTo(!reverse));
+            Assert.That(page.Operations.SyncCommand.CanExecute(null), Is.EqualTo(!reverse));
+            Assert.That(page.Rows.Rows[0].Action, Is.EqualTo(reverse ? SyncAction.Skip : SyncAction.CopyToRight));
+        }
+    }
+
     [Test]
     public void Смена_представления_после_выделения_в_конце_списка_не_создаёт_все_строки()
     {

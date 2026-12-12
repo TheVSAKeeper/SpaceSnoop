@@ -165,7 +165,7 @@ public sealed class SyncLedgerViewModel : ObservableObject
             Total = _stats.Values.Sum();
         }
 
-        UpdatePlan();
+        UpdatePlan(summary);
         NotifyLedgerChanged();
     }
 
@@ -264,7 +264,7 @@ public sealed class SyncLedgerViewModel : ObservableObject
         _networkProbe = null;
     }
 
-    private void UpdatePlan()
+    private void UpdatePlan(SyncComparisonSummary? summary = null)
     {
         ResetPlanHints();
 
@@ -275,8 +275,17 @@ public sealed class SyncLedgerViewModel : ObservableObject
             return;
         }
 
-        _plan = _result.CountPlannedActions(out var pending);
-        HasPending = pending;
+        if (summary?.Plan is { } plan)
+        {
+            _plan = plan.Actions;
+            HasPending = plan.HasPending;
+        }
+        else
+        {
+            _plan = _result.CountPlannedActions(out var pending);
+            HasPending = pending;
+        }
+
         _permanentNetwork = SyncIsDestructive && SyncPlanNarrative.HasUncDeleteOrOverwrite(_result, false);
         RefreshFreeSpace(_result, _plan);
     }

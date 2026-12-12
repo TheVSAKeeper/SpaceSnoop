@@ -44,6 +44,8 @@ public sealed partial class SyncViewModel : ObservableObject, IPageHeader, IPage
 
     public ICommand CancelCommand => Session.CancelCommand;
 
+    internal Task PendingProfile { get; private set; } = Task.CompletedTask;
+
     public SyncViewModel(
         ISettingsStore settings,
         IDialogService dialogs,
@@ -126,14 +128,10 @@ public sealed partial class SyncViewModel : ObservableObject, IPageHeader, IPage
         Operations.ClearComparison();
         Setup.Apply(profile);
 
-        if (comparison is null)
-        {
-            Session.StatusCaption = Strings.Format_Sync_ProfileApplied(profile.Name);
-            return;
-        }
-
-        Operations.AdoptComparison(comparison);
-        Session.StatusCaption = Strings.Format_Sync_ProfileAppliedWithComparison(profile.Name);
+        Session.StatusCaption = Strings.Format_Sync_ProfileApplied(profile.Name);
+        PendingProfile = comparison is null
+            ? Task.CompletedTask
+            : Operations.AdoptProfileAsync(profile.Name, comparison, Rows.FlatView);
     }
 
     private void OnSettingsChanged(object? sender, string key)
@@ -171,7 +169,7 @@ public sealed partial class SyncViewModel : ObservableObject, IPageHeader, IPage
         switch (change)
         {
             case SyncComparisonChange.Reloaded:
-                Rows.Update(Operations.Result, Operations.Outcomes, true);
+                Rows.Update(Operations.Result, Operations.Outcomes, true, summary?.DirectorySizes);
                 UpdateSummary(summary);
                 break;
 

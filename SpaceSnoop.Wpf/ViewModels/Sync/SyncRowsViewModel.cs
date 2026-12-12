@@ -214,7 +214,11 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
         ActionsChanged?.Invoke();
     }
 
-    internal void Update(ComparisonResult? result, Dictionary<object, SyncOutcome> outcomes, bool collapseAll = false)
+    internal void Update(
+        ComparisonResult? result,
+        Dictionary<object, SyncOutcome> outcomes,
+        bool collapseAll = false,
+        Dictionary<DirectoryComparison, (long Left, long Right)>? directorySizes = null)
     {
         if (Rows.Count > 0 && result is not null)
         {
@@ -225,7 +229,7 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
         {
             _expandedByDefault = !collapseAll;
             _expansionOverrides = [];
-            _dirSizeCache = null;
+            _dirSizeCache = directorySizes;
         }
 
         _result = result;
