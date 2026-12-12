@@ -13,21 +13,7 @@ public partial class BindingSmokeTests
     [Test]
     public void Смена_представления_после_выделения_в_конце_списка_не_создаёт_все_строки()
     {
-        var page = ActivatorUtilities.CreateInstance<SyncViewModel>(_services, new MemorySettings());
-        var root = new DirectoryComparison("", "");
-
-        for (var index = 0; index < 1000; index++)
-        {
-            var name = $"file-{index:D4}";
-            root.Files.Add(new(name, name) { Status = ComparisonStatus.LeftOnly });
-        }
-
-        var result = new ComparisonResult(_fixture.Left, _fixture.Right, root);
-        page.Ledger.Update(result, false);
-        page.Rows.FlatView = true;
-        page.Rows.Update(result, [], null);
-        VisualTestHost.Run(() => page.Rows.PendingRebuild);
-
+        var (page, root) = PrepareDiffPage();
         var panel = new SyncDiffPanel { DataContext = page };
         using var host = VisualTestHost.Show(new Window { Content = panel }, 960, 480);
         host.Settle();
@@ -50,5 +36,52 @@ public partial class BindingSmokeTests
             Assert.That(Descendants<ListBoxItem>(list), Is.Not.Empty);
             Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
         }
+    }
+
+    [Test]
+    public void Контекстное_меню_сравнения_открывается_для_текущего_файла()
+    {
+        var page = PrepareDiffPage().Page;
+        var panel = new SyncDiffPanel { DataContext = page };
+        using var host = VisualTestHost.Show(new Window { Content = panel }, 960, 480);
+        var row = Descendants<ListBoxItem>(panel).First(static item => item.DataContext is SyncNodeViewModel);
+        var file = (SyncNodeViewModel)row.DataContext;
+        var menu = row.ContextMenu;
+        Assert.That(menu, Is.Not.Null);
+
+        try
+        {
+            menu.PlacementTarget = row;
+            menu.IsOpen = true;
+            host.Settle();
+
+            var compare = menu.Items.OfType<MenuItem>().Single(item => ReferenceEquals(item.Command, file.CompareContentCommand));
+            Assert.That(compare.IsVisible, Is.True);
+            Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+        }
+        finally
+        {
+            menu.IsOpen = false;
+            menu.ClearValue(ContextMenu.PlacementTargetProperty);
+        }
+    }
+
+    private (SyncViewModel Page, DirectoryComparison Root) PrepareDiffPage()
+    {
+        var page = ActivatorUtilities.CreateInstance<SyncViewModel>(_services, new MemorySettings());
+        var root = new DirectoryComparison("", "");
+
+        for (var index = 0; index < 1000; index++)
+        {
+            var name = $"file-{index:D4}";
+            root.Files.Add(new(name, name) { Status = ComparisonStatus.LeftOnly });
+        }
+
+        var result = new ComparisonResult(_fixture.Left, _fixture.Right, root);
+        page.Ledger.Update(result, false);
+        page.Rows.FlatView = true;
+        page.Rows.Update(result, [], null);
+        VisualTestHost.Run(() => page.Rows.PendingRebuild);
+        return (page, root);
     }
 }

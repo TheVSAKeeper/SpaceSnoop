@@ -16,8 +16,6 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary
-                    Source="pack://application:,,,/SpaceSnoop.Wpf;component/Views/Sync/SyncDiffRowContextMenu.xaml" />
-                <ResourceDictionary
                     Source="pack://application:,,,/SpaceSnoop.Wpf;component/Views/Sync/SyncDiffRowTemplate.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
