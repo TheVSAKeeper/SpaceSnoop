@@ -8,6 +8,7 @@ public sealed partial class ScheduleBulkViewModel : ObservableObject
     private readonly ScheduleViewModel _owner;
     private readonly IDialogService _dialogs;
     private readonly ILogger _logger;
+    private readonly SelectionNotifications _selection;
 
     [ObservableProperty]
     private int _modeIndex = -1;
@@ -70,9 +71,15 @@ public sealed partial class ScheduleBulkViewModel : ObservableObject
         _owner = owner;
         _dialogs = dialogs;
         _logger = logger;
+        _selection = new(RefreshSelection);
     }
 
     public void NotifySelectionChanged()
+    {
+        _selection.Changed();
+    }
+
+    private void RefreshSelection()
     {
         OnPropertyChanged(nameof(SelectedCount));
         OnPropertyChanged(nameof(HasSelection));
@@ -287,10 +294,7 @@ public sealed partial class ScheduleBulkViewModel : ObservableObject
 
     private void SetSelection(bool value)
     {
-        foreach (var profile in _owner.Profiles)
-        {
-            profile.IsSelected = value;
-        }
+        _selection.Apply(_owner.Profiles, profile => profile.IsSelected = value);
     }
 
     private bool ConfirmDirectionChange(int mode)

@@ -400,13 +400,24 @@ public class ScheduleBulkTests
     {
         var settings = Seed();
         var vm = Create(settings);
+        var totals = new List<int>();
+        vm.Bulk.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(vm.Bulk.SelectedCount))
+            {
+                totals.Add(vm.Bulk.SelectedCount);
+            }
+        };
 
         vm.Bulk.SelectAllCommand.Execute(null);
         vm.Bulk.ModeIndex = 2;
+        vm.Bulk.SelectAllCommand.Execute(null);
+        Assert.That(vm.Bulk.ModeIndex, Is.EqualTo(2));
         vm.Bulk.ClearSelectionCommand.Execute(null);
 
         using (Assert.EnterMultipleScope())
         {
+            Assert.That(totals, Is.EqualTo(new[] { 3, 0 }));
             Assert.That(vm.Bulk.HasSelection, Is.False);
             Assert.That(vm.Bulk.ModeIndex, Is.EqualTo(-1));
             Assert.That(vm.Bulk.Message, Is.Empty);

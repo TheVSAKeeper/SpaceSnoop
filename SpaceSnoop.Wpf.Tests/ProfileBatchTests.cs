@@ -83,6 +83,56 @@ public class ProfileBatchTests
     }
 
     [Test]
+    public async Task Пакетный_выбор_и_сортировка_обновляют_список_и_сводку_по_одному_разу()
+    {
+        var previous = BatchCreateProfilesDialogViewModel.PairBuilder;
+        var first = new BatchPairRow("A", "l", "r", false);
+        var second = new BatchPairRow("B", "l", "r", false);
+        var blocked = new BatchPairRow("C", "l", "l", false, SyncRoots.OverlapMessage);
+        BatchCreateProfilesDialogViewModel.PairBuilder = (_, _, _, _) => [first, second, blocked];
+
+        try
+        {
+            using var dialog = new BatchCreateProfilesDialogViewModel(new MemorySettings(), new FakeFilePicker(), new FakeUiDispatcher())
+            {
+                SourceParent = @"C:\src",
+            };
+
+            var changes = 0;
+            dialog.Rows.CollectionChanged += (_, _) => changes++;
+            dialog.DestParent = @"D:\dest";
+            await dialog.PendingRebuild;
+            var summaries = new List<int>();
+            dialog.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(dialog.SelectionSummary))
+                {
+                    summaries.Add(dialog.SelectedCount);
+                }
+            };
+
+            dialog.AllSelected = false;
+            dialog.SelectedSort = 1;
+            dialog.AllSelected = true;
+            first.Include = false;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(changes, Is.EqualTo(2));
+                Assert.That(dialog.Rows, Is.EqualTo(new[] { blocked, second, first }));
+                Assert.That(summaries, Is.EqualTo(new[] { 0, 2, 1 }));
+                Assert.That(dialog.AllSelected, Is.Null);
+                Assert.That(blocked.Include, Is.False);
+                Assert.That(dialog.CreateCommand.CanExecute(null), Is.True);
+            }
+        }
+        finally
+        {
+            BatchCreateProfilesDialogViewModel.PairBuilder = previous;
+        }
+    }
+
+    [Test]
     public void Снятие_выбора_сегмента_сортировки_игнорируется_и_восстанавливает_значение()
     {
         var dialog = new BatchCreateProfilesDialogViewModel(new MemorySettings(), new FakeFilePicker(), new FakeUiDispatcher());

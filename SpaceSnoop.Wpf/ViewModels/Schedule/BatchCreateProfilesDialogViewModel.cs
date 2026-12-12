@@ -1,6 +1,5 @@
 ﻿using KeepShell.Services.Modal;
 using MahApps.Metro.IconPacks;
-using System.Collections.ObjectModel;
 using System.ComponentModel;
 
 namespace SpaceSnoop.Wpf.ViewModels.Schedule;
@@ -13,6 +12,7 @@ public sealed partial class BatchCreateProfilesDialogViewModel : ObservableObjec
     private readonly IUiDispatcher _uiDispatcher;
     private readonly ILogger? _logger;
     private readonly Lock _rebuildGate = new();
+    private readonly SelectionNotifications _selection;
 
     private CancellationTokenSource? _rebuildCts;
     private int _rebuildGeneration;
@@ -76,17 +76,7 @@ public sealed partial class BatchCreateProfilesDialogViewModel : ObservableObjec
 
             _settings.SetInt(SettingsKeys.BatchSort, value);
 
-            var sorted = ProfileBatch.Sort(Rows, value);
-
-            for (var index = 0; index < sorted.Count; index++)
-            {
-                var current = Rows.IndexOf(sorted[index]);
-
-                if (current != index)
-                {
-                    Rows.Move(current, index);
-                }
-            }
+            Rows.ReplaceAll(ProfileBatch.Sort(Rows, value));
         }
     }
 
@@ -104,7 +94,7 @@ public sealed partial class BatchCreateProfilesDialogViewModel : ObservableObjec
         _ => Strings.Schedule_Batch_DirectionLeftToRight,
     };
 
-    public ObservableCollection<BatchPairRow> Rows { get; } = [];
+    public RangeObservableCollection<BatchPairRow> Rows { get; } = [];
 
     public IReadOnlyList<SyncProfile> CreatedProfiles { get; private set; } = [];
 
@@ -138,10 +128,7 @@ public sealed partial class BatchCreateProfilesDialogViewModel : ObservableObjec
                 return;
             }
 
-            foreach (var row in Rows.Where(static row => row.IsSelectable))
-            {
-                row.Include = target;
-            }
+            _selection.Apply(Rows.Where(static row => row.IsSelectable), row => row.Include = target);
         }
     }
 
@@ -163,6 +150,7 @@ public sealed partial class BatchCreateProfilesDialogViewModel : ObservableObjec
         _filePicker = filePicker;
         _uiDispatcher = uiDispatcher;
         _logger = logger;
+        _selection = new(NotifySelectionChanged);
         _existing = SyncProfileStore.Load(settings);
         PathSuggest = settings.GetBool(SettingsKeys.SyncPathSuggest, AppDefaults.SyncPathSuggestDefault);
 
@@ -184,7 +172,7 @@ public sealed partial class BatchCreateProfilesDialogViewModel : ObservableObjec
             return;
         }
 
-        NotifySelectionChanged();
+        _selection.Changed();
     }
 
     private static string FallbackExclusions(ISettingsStore settings)
@@ -407,13 +395,12 @@ public sealed partial class BatchCreateProfilesDialogViewModel : ObservableObjec
             row.PropertyChanged -= OnRowChanged;
         }
 
-        Rows.Clear();
-
-        foreach (var row in ProfileBatch.Sort(pairs, SelectedSort))
+        foreach (var row in pairs)
         {
             row.PropertyChanged += OnRowChanged;
-            Rows.Add(row);
         }
+
+        Rows.ReplaceAll(ProfileBatch.Sort(pairs, SelectedSort));
 
         OnPropertyChanged(nameof(HasRows));
         NotifySelectionChanged();
