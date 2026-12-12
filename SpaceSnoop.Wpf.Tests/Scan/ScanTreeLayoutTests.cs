@@ -85,6 +85,72 @@ public class ScanTreeLayoutTests
     }
 
     [Test]
+    public void Полосы_дерева_показывают_долю_папки_а_у_корня_долю_диска()
+    {
+        var root = new DirectorySpace(_directory, null, DateTime.Today, DateTime.Today);
+        foreach (var size in new[] { 680, 230, 55, 35 })
+        {
+            var path = Path.Combine(_directory, $"share-{size}.bin");
+            File.WriteAllBytes(path, new byte[size]);
+            root.AddFile(new(path));
+        }
+
+        _scan.ApplyScanResult(root, TimeSpan.Zero, null, ScanNotes.ForTraversal(1), new("C:", 10_000, 5_000));
+        var node = _scan.Roots.Single();
+        _host.Settle();
+        var order = _scan.Sort.State.Invert;
+        try
+        {
+            foreach (var invert in new[] { order, !order })
+            {
+                _scan.Sort.State.Invert = invert;
+                node.Resort();
+                _host.Settle();
+                foreach (var child in node.Children)
+                {
+                    AssertBar(child, child.Weight / 1_000);
+                }
+
+                AssertBar(node, 0.1, true);
+            }
+        }
+        finally
+        {
+            _scan.Sort.State.Invert = order;
+        }
+
+        var largest = node.Children.MaxBy(child => child.Weight)!;
+        largest.IgnoreCommand.Execute(null);
+        _host.Settle();
+        AssertBar(largest, 0);
+        AssertBar(node, 0.032, true);
+        foreach (var child in node.Children.Where(child => child != largest))
+        {
+            AssertBar(child, child.Weight / 320);
+        }
+
+        var replacement = _factory.CreateRoot(Build(2), new ScanSortState { Field = ScanSortField.Name }, null);
+        replacement.IsExpanded = true;
+        _scan.Roots[0] = replacement;
+        _host.Settle();
+        AssertBar(replacement, 1);
+    }
+
+    private void AssertBar(ScanNodeViewModel node, double expected, bool ofDrive = false)
+    {
+        var track = Descendants<Border>(_tree).Single(item => item.Name == "ScanBarTrack" && item.DataContext == node);
+        var bar = Descendants<System.Windows.Shapes.Rectangle>(track).Single();
+        var percentage = node.IsIgnored ? "–" : ShareFormatter.Format(expected);
+        var caption = ofDrive ? $"{percentage} от диска" : percentage;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(track.ActualWidth, Is.Positive);
+            Assert.That(bar.ActualWidth, Is.EqualTo(expected * track.ActualWidth).Within(1), node.Name);
+            Assert.That(Descendants<TextBlock>(_tree).Any(text => text.DataContext == node && text.IsVisible && text.Text == caption), Is.True, caption);
+        }
+    }
+
+    [Test]
     public void Быстрые_смены_сортировки_применяют_последний_порядок_к_актуальному_дереву()
     {
         var oldField = _scan.Sort.SelectedOption;

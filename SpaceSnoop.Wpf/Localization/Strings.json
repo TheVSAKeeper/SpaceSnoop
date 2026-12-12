@@ -985,6 +985,7 @@
   "Scan.Node.DriveHint": "Drive {0} – {1} used of {2}",
   "Scan.Node.DisplayedSize": "Displayed size: {0}",
   "Scan.Node.DriveShareTooltip": "Drive share: {0} – {1}",
+  "Scan.Node.ShareOfDrive": "{0} of drive",
   "Scan.Node.ShareDriveHint": "Drive share: {0} ({1})",
   "Scan.Node.ShareParentHint": "Share of parent: {0}",
   "Scan.Node.FileCountHint": "Files: {0} – including subfolders",

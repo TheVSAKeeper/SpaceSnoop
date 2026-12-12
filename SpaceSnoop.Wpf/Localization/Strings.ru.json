@@ -1004,6 +1004,7 @@
   "Scan.Node.DriveHint": "Диск {0} – занято {1} из {2}",
   "Scan.Node.DisplayedSize": "Размер в отображении: {0}",
   "Scan.Node.DriveShareTooltip": "Доля диска: {0} – {1}",
+  "Scan.Node.ShareOfDrive": "{0} от диска",
   "Scan.Node.ShareDriveHint": "Доля диска: {0} ({1})",
   "Scan.Node.ShareParentHint": "Доля от родителя: {0}",
   "Scan.Node.FileCountHint": "Файлов: {0} – вместе с вложенными папками",

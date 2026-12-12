@@ -81,7 +81,7 @@ public sealed partial class ScanNodeViewModel : ObservableObject
     public bool ShowsDriveShare => IsRoot && Drive is { TotalBytes: > 0 };
 
     public double DriveShare => ShowsDriveShare && Space is not null
-        ? Math.Clamp((double)Space.TotalSize / Drive!.Value.TotalBytes, 0, 1)
+        ? Math.Clamp(Weight / Drive!.Value.TotalBytes, 0, 1)
         : 0;
 
     public string DriveHint => ShowsDriveShare
@@ -90,7 +90,11 @@ public sealed partial class ScanNodeViewModel : ObservableObject
 
     public double Weight => Space is null || IsIgnored ? 0 : VisibleSize(Space);
 
-    public string ShareText => IsIgnored ? "–" : ShareFormatter.Format(ShowsDriveShare ? DriveShare : Share);
+    public double DisplayedShare => ShowsDriveShare ? DriveShare : Share;
+
+    public string ShareText => IsIgnored ? "–" : ShareFormatter.Format(DisplayedShare);
+
+    public string TreeShareText => ShowsDriveShare && !IsIgnored ? Strings.Format_Scan_Node_ShareOfDrive(ShareText) : ShareText;
 
     public string FileCountText => Space is DirectorySpace dir
         ? (IsIgnored ? dir.TotalFileCount : VisibleFileCount(dir)).ToString("N0")

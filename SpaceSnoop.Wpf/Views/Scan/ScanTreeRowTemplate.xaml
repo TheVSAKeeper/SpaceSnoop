@@ -84,47 +84,21 @@
                            Foreground="{DynamicResource Fg.Muted}" />
             </StackPanel>
 
-            <StackPanel Orientation="Horizontal"
-                        HorizontalAlignment="Right"
-                        VerticalAlignment="Center"
-                        Margin="0,0,12,0"
-                        Background="Transparent"
-                        ToolTip="{Binding ShareHint}">
-                <Path views:IconGeometry.Kind="{x:Static iconPacks:PackIconLucideKind.HardDrive}"
-                      Width="11"
-                      Height="11"
-                      VerticalAlignment="Center"
-                      Margin="0,0,4,0"
-                      Stretch="Uniform"
-                      UseLayoutRounding="False"
-                      SnapsToDevicePixels="False"
-                      Fill="{DynamicResource Fg.Muted}">
-                    <Path.Style>
-                        <Style TargetType="Path">
-                            <Setter Property="Visibility"
-                                    Value="Hidden" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding ShowsDriveShare}"
-                                             Value="True">
-                                    <Setter Property="Visibility"
-                                            Value="Visible" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Path.Style>
-                </Path>
-                <Grid VerticalAlignment="Center">
-                    <TextBlock Text="{x:Static bootstrap:ShareFormatter.WidestSample}"
-                               Visibility="Hidden"
-                               FontFamily="{DynamicResource Font.Mono}"
-                               FontSize="{DynamicResource Font.Size.Caption}" />
-                    <TextBlock Text="{Binding ShareText}"
-                               HorizontalAlignment="Right"
-                               FontFamily="{DynamicResource Font.Mono}"
-                               FontSize="{DynamicResource Font.Size.Caption}"
-                               Foreground="{DynamicResource Fg.Muted}" />
-                </Grid>
-            </StackPanel>
+            <Grid HorizontalAlignment="Right"
+                  VerticalAlignment="Center"
+                  Margin="0,0,12,0"
+                  Background="Transparent"
+                  ToolTip="{Binding ShareHint}">
+                <TextBlock Text="{x:Static bootstrap:ShareFormatter.WidestSample}"
+                           Visibility="Hidden"
+                           FontFamily="{DynamicResource Font.Mono}"
+                           FontSize="{DynamicResource Font.Size.Caption}" />
+                <TextBlock Text="{Binding TreeShareText}"
+                           HorizontalAlignment="Right"
+                           FontFamily="{DynamicResource Font.Mono}"
+                           FontSize="{DynamicResource Font.Size.Caption}"
+                           Foreground="{DynamicResource Fg.Muted}" />
+            </Grid>
 
             <Border x:Name="ScanBarTrack"
                     MinWidth="96"
@@ -141,14 +115,14 @@
                                    RadiusY="5">
                             <Rectangle.Width>
                                 <MultiBinding Converter="{StaticResource FractionToWidth}">
-                                    <Binding Path="Fraction" />
+                                    <Binding Path="DisplayedShare" />
                                     <Binding Path="ActualWidth"
                                              ElementName="ScanBarTrack" />
                                 </MultiBinding>
                             </Rectangle.Width>
                             <Rectangle.Fill>
                                 <MultiBinding Converter="{StaticResource HeatBrush}">
-                                    <Binding Path="Fraction" />
+                                    <Binding Path="DisplayedShare" />
                                     <Binding Path="DataContext.Intensity"
                                              RelativeSource="{RelativeSource AncestorType=UserControl}" />
                                     <Binding Path="Revision"
