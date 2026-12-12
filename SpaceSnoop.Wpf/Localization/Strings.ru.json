@@ -1,5 +1,6 @@
 ﻿{
   "App.SplashStarting": "Запуск {0}",
+  "Gallery.CleanupFailed": "Не удалось удалить временный каталог галереи {0}. {1}",
   "About.Changelog.Host": "GitHub",
   "Cleanup.Dev.Platforms": ".NET · NuGet",
   "Cleanup.DotNet.DebugConfiguration": "Debug",

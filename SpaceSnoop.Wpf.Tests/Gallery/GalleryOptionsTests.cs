@@ -196,12 +196,20 @@ public class GalleryOptionsTests
                 Assert.That(File.Exists(Path.Combine(secondFixture.Left, probe)), Is.False);
                 Assert.That(firstFixture.Right, Is.Not.EqualTo(secondFixture.Right).IgnoreCase);
                 Assert.That(Directory.Exists(secondFixture.Right), Is.True);
+                Assert.That(new FileInfo(Path.Combine(secondFixture.Right, "media", "cover.png")).Length, Is.EqualTo(512_000));
+            }
+
+            firstFixture.Dispose();
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(Directory.Exists(firstFixture.Root), Is.False);
+                Assert.That(File.Exists(Path.Combine(secondFixture.Left, "docs", "plan.txt")), Is.True);
             }
         }
         finally
         {
-            DeleteIfCreated(first);
-            DeleteIfCreated(second);
+            DisposeIfCreated(first);
+            DisposeIfCreated(second);
         }
     }
 
@@ -293,11 +301,11 @@ public class GalleryOptionsTests
         });
     }
 
-    private static void DeleteIfCreated(Task<GalleryFixture> fixture)
+    private static void DisposeIfCreated(Task<GalleryFixture> fixture)
     {
-        if (fixture.IsCompletedSuccessfully && Directory.Exists(fixture.Result.Root))
+        if (fixture.IsCompletedSuccessfully)
         {
-            Directory.Delete(fixture.Result.Root, true);
+            fixture.Result.Dispose();
         }
     }
 }

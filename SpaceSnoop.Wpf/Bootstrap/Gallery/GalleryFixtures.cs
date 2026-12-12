@@ -3,8 +3,6 @@ using System.IO;
 
 namespace SpaceSnoop.Wpf.Bootstrap.Gallery;
 
-public sealed record GalleryFixture(string Root, string Left, string Right);
-
 public static class GalleryFixtures
 {
     public const string FolderName = "spacesnoop-gallery";
@@ -41,24 +39,26 @@ public static class GalleryFixtures
 
     public static GalleryFixture Create()
     {
-        var root = Path.Combine(Path.GetTempPath(), FolderName, Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(root);
+        var fixture = new GalleryFixture();
+        try
+        {
+            WriteTree(fixture.Left);
+            WriteTree(fixture.Right);
 
-        var left = Path.Combine(root, "project");
-        var right = Path.Combine(root, "backup");
+            File.Delete(Path.Combine(fixture.Right, "docs", "plan.txt"));
+            WriteText(Path.Combine(fixture.Right, "docs", "notes.md"), RightNotes, Base.AddHours(-1));
+            Write(Path.Combine(fixture.Right, MediaFolder, "cover.png"), 512_000, Base.AddDays(-2));
+            Write(Path.Combine(fixture.Right, "docs", "README.md"), 12_000, Base.AddHours(-30));
+            Write(Path.Combine(fixture.Right, "archive", "last-year.zip"), 3_400_000, Base.AddDays(-40));
 
-        WriteTree(left);
-        WriteTree(right);
-
-        File.Delete(Path.Combine(right, "docs", "plan.txt"));
-        WriteText(Path.Combine(right, "docs", "notes.md"), RightNotes, Base.AddHours(-1));
-        Write(Path.Combine(right, MediaFolder, "cover.png"), 512_000, Base.AddDays(-2));
-        Write(Path.Combine(right, "docs", "README.md"), 12_000, Base.AddHours(-30));
-        Write(Path.Combine(right, "archive", "last-year.zip"), 3_400_000, Base.AddDays(-40));
-
-        Stamp(root);
-
-        return new(root, left, right);
+            Stamp(fixture.Root);
+            return fixture;
+        }
+        catch
+        {
+            fixture.Dispose();
+            throw;
+        }
     }
 
     public static IReadOnlyList<SyncProfile> Profiles(GalleryFixture fixture)
@@ -189,7 +189,11 @@ public static class GalleryFixtures
     private static void Write(string path, int size, DateTime modified)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllBytes(path, new byte[size]);
+        using (var file = File.Create(path))
+        {
+            file.SetLength(size);
+        }
+
         File.SetLastWriteTime(path, modified);
     }
 }

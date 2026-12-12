@@ -116,18 +116,7 @@ public partial class BindingSmokeTests
         _host?.Dispose();
         _services?.Dispose();
         _logging?.Dispose();
-
-        try
-        {
-            if (Directory.Exists(_fixture.Root))
-            {
-                Directory.Delete(_fixture.Root, true);
-            }
-        }
-        catch (IOException exception)
-        {
-            TestContext.Out.WriteLine($"Не удалось удалить каталог галереи {_fixture.Root}: {exception.Message}");
-        }
+        _fixture?.Dispose();
     }
 
     [SetUp]

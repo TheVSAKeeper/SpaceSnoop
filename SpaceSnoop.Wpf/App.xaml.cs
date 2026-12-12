@@ -21,6 +21,7 @@ public partial class App : Application
     private KeepShellLogging? _logging;
     private ILogger? _logger;
     private ISettingsStore? _settings;
+    private GalleryFixture? _galleryFixture;
 
     internal static void SkipUpdateOnExit()
     {
@@ -218,7 +219,6 @@ public partial class App : Application
         var galleryIndex = Array.FindIndex(e.Args, static arg => string.Equals(arg, AppInfo.GalleryArgument, StringComparison.OrdinalIgnoreCase));
         var isFinalizeUpdate = e.Args.Any(static arg => string.Equals(arg, UpdateApplier.FinalizeArgument, StringComparison.OrdinalIgnoreCase));
 
-        GalleryFixture? galleryFixture = null;
         var galleryArgs = galleryIndex >= 0 ? e.Args[(galleryIndex + 1)..] : null;
         var freshProfile = false;
         string logsDirectory;
@@ -228,11 +228,11 @@ public partial class App : Application
             if (galleryArgs is not null)
             {
                 UiLanguage.Initialize(GalleryOptions.ReadCulture(galleryArgs));
-                galleryFixture = GalleryFixtures.Create();
+                _galleryFixture = GalleryFixtures.Create();
             }
 
-            var candidate = galleryFixture is not null
-                ? Path.Combine(galleryFixture.Root, AppStorage.LogsFolderName)
+            var candidate = _galleryFixture is not null
+                ? Path.Combine(_galleryFixture.Root, AppStorage.LogsFolderName)
                 : Path.Combine(AppStorage.DataDirectory, AppStorage.LogsFolderName);
 
             _logging = KeepShellLogging.Bootstrap(
@@ -245,7 +245,7 @@ public partial class App : Application
 
             _logger = _logging.CreateLogger<App>();
 
-            if (galleryFixture is null)
+            if (_galleryFixture is null)
             {
                 if (syncIndex < 0)
                 {
@@ -280,10 +280,10 @@ public partial class App : Application
             return;
         }
 
-        if (galleryFixture is not null)
+        if (_galleryFixture is not null)
         {
             SkipUpdateOnExit();
-            RunGallery(galleryArgs!, galleryFixture);
+            RunGallery(galleryArgs!, _galleryFixture);
             return;
         }
 
@@ -407,6 +407,7 @@ public partial class App : Application
         }
 
         _logging?.Dispose();
+        _galleryFixture?.Dispose();
         base.OnExit(e);
     }
 

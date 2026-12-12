@@ -1,5 +1,6 @@
 ﻿{
   "App.SplashStarting": "Starting {0}",
+  "Gallery.CleanupFailed": "Could not delete the temporary gallery folder {0}. {1}",
   "About.Changelog.Host": "GitHub",
   "Cleanup.Dev.Platforms": ".NET · NuGet",
   "Cleanup.DotNet.DebugConfiguration": "Debug",
