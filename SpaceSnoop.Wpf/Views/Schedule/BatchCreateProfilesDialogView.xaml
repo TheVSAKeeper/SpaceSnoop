@@ -104,14 +104,14 @@
                                 Margin="0,0,8,0">
                         <Border Style="{StaticResource EndpointChip}"
                                 Background="{DynamicResource Accent.Soft}"
-                                BorderBrush="{DynamicResource Sync.LeftOnly}"
+                                BorderBrush="{DynamicResource Accent.Text}"
                                 ToolTip="{Binding LeftPathName}">
                             <TextBlock Text="{x:Static l:Strings.Schedule_Batch_LeftChip}"
                                        FontWeight="Bold"
                                        FontSize="{DynamicResource Font.Size.XS}"
                                        HorizontalAlignment="Center"
                                        VerticalAlignment="Center"
-                                       Foreground="{DynamicResource Sync.LeftOnly}" />
+                                       Foreground="{DynamicResource Accent.Text}" />
                         </Border>
 
                         <Button HorizontalAlignment="Center"
@@ -162,14 +162,14 @@
 
                         <Border Style="{StaticResource EndpointChip}"
                                 Background="{DynamicResource State.InfoSoft}"
-                                BorderBrush="{DynamicResource Sync.RightOnly}"
+                                BorderBrush="{DynamicResource State.InfoText}"
                                 ToolTip="{Binding RightPathName}">
                             <TextBlock Text="{x:Static l:Strings.Schedule_Batch_RightChip}"
                                        FontWeight="Bold"
                                        FontSize="{DynamicResource Font.Size.XS}"
                                        HorizontalAlignment="Center"
                                        VerticalAlignment="Center"
-                                       Foreground="{DynamicResource Sync.RightOnly}" />
+                                       Foreground="{DynamicResource State.InfoText}" />
                         </Border>
                     </StackPanel>
 

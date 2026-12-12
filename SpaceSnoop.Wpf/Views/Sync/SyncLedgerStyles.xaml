@@ -82,7 +82,7 @@
             <DataTrigger Binding="{Binding NewerIsLeft}"
                          Value="True">
                 <Setter Property="Foreground"
-                        Value="{DynamicResource Sync.LeftOnly}" />
+                        Value="{DynamicResource Accent.Text}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding NewerIsRight}"
                          Value="True">
@@ -101,7 +101,7 @@
             <DataTrigger Binding="{Binding NewerIsLeft}"
                          Value="True">
                 <Setter Property="Foreground"
-                        Value="{DynamicResource Sync.LeftOnly}" />
+                        Value="{DynamicResource Accent.Text}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding NewerIsRight}"
                          Value="True">

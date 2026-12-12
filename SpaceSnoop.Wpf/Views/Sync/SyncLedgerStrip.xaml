@@ -87,7 +87,7 @@
                              Height="8"
                              VerticalAlignment="Center"
                              Margin="0,0,7,0"
-                             Fill="{DynamicResource Sync.LeftOnly}" />
+                             Fill="{DynamicResource Accent.Text}" />
                     <TextBlock Text="{x:Static l:Strings.Sync_Ledger_LeftOnly}"
                                Style="{StaticResource Caption}"
                                Margin="0,0,7,0" />
@@ -275,7 +275,7 @@
                         Background="{DynamicResource Bg.SurfaceMute}">
                     <StackPanel Orientation="Horizontal">
                         <Rectangle Style="{StaticResource CompositionSegment}"
-                                   Fill="{DynamicResource Sync.LeftOnly}">
+                                   Fill="{DynamicResource Accent.Text}">
                             <Rectangle.Width>
                                 <MultiBinding Converter="{StaticResource FractionToWidth}">
                                     <Binding Path="LeftOnlyFraction" />

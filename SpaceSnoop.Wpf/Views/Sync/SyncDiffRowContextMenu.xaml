@@ -60,7 +60,7 @@
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource MenuGlyph}"
                                       Glyph="{x:Static icons:IconKind.ArrowRight}"
-                                      Foreground="{DynamicResource Sync.LeftOnly}" />
+                                      Foreground="{DynamicResource Accent.Text}" />
                     <TextBlock Text="{x:Static l:Strings.Sync_Ctx_CopyRight}"
                                VerticalAlignment="Center" />
                 </StackPanel>
@@ -120,7 +120,7 @@
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource MenuGlyph}"
                                       Glyph="{x:Static icons:IconKind.ArrowRight}"
-                                      Foreground="{DynamicResource Sync.LeftOnly}" />
+                                      Foreground="{DynamicResource Accent.Text}" />
                     <TextBlock Text="{x:Static l:Strings.Sync_Ctx_DirRight}"
                                VerticalAlignment="Center" />
                 </StackPanel>

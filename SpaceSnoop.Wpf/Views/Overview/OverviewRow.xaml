@@ -31,12 +31,12 @@
                 <DataTrigger Binding="{Binding NewerIsLeft}"
                              Value="True">
                     <Setter Property="Foreground"
-                            Value="{DynamicResource Sync.LeftOnly}" />
+                            Value="{DynamicResource Accent.Text}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding NewerIsRight}"
                              Value="True">
                     <Setter Property="Foreground"
-                            Value="{DynamicResource Sync.RightOnly}" />
+                            Value="{DynamicResource State.InfoText}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -51,12 +51,12 @@
                 <DataTrigger Binding="{Binding NewerIsLeft}"
                              Value="True">
                     <Setter Property="Foreground"
-                            Value="{DynamicResource Sync.LeftOnly}" />
+                            Value="{DynamicResource Accent.Text}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding NewerIsRight}"
                              Value="True">
                     <Setter Property="Foreground"
-                            Value="{DynamicResource Sync.RightOnly}" />
+                            Value="{DynamicResource State.InfoText}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>

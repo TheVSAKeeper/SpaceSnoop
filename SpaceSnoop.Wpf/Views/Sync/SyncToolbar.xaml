@@ -185,7 +185,7 @@
                                     Command="{Binding Operations.ResolveAllToRightCommand}"
                                     Padding="9,2"
                                     MinHeight="26"
-                                    Foreground="{DynamicResource Sync.LeftOnly}"
+                                    Foreground="{DynamicResource Accent.Text}"
                                     ToolTip="{x:Static l:Strings.Sync_Toolbar_ResolveRight}"
                                     AutomationProperties.Name="{x:Static l:Strings.Sync_Toolbar_ResolveRight}">
                                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.ArrowRight}"

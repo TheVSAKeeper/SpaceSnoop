@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SpaceSnoop.Wpf.Bootstrap;
 using SpaceSnoop.Wpf.Bootstrap.Gallery;
 using SpaceSnoop.Wpf.Bootstrap.Storage;
+using SpaceSnoop.Wpf.Localization;
 using SpaceSnoop.Wpf.ViewModels;
 using SpaceSnoop.Wpf.ViewModels.Overview;
 using SpaceSnoop.Wpf.ViewModels.Scan;
@@ -130,6 +131,50 @@ public partial class BindingSmokeTests
         Assert.That(leftPreview.Text, Does.EndWith(@"правка\проект"));
         Assert.That(AutomationProperties.GetName(left), Does.Contain("приёмник"));
         Assert.That(AutomationProperties.GetName(right), Does.Contain("источник"));
+    }
+
+    [Test]
+    public void Метки_сторон_синхронизации_и_пакета_следуют_за_темой()
+    {
+        var endpoints = new SyncEndpointsRow { DataContext = _services.GetRequiredService<SyncViewModel>() };
+        using var host = VisualTestHost.Show(new() { Content = endpoints }, 960, 240);
+        using var dialog = new BatchCreateProfilesDialogViewModel(
+            _services.GetRequiredService<ISettingsStore>(),
+            _services.GetRequiredService<IFilePicker>(),
+            _services.GetRequiredService<IUiDispatcher>());
+
+        try
+        {
+            _ = _shell.Modal.ShowAsync(dialog);
+            Settle();
+            var batch = Descendant<BatchCreateProfilesDialogView>(_window)!;
+            foreach (var theme in new[] { AppThemes.DarkKey, AppThemes.LightKey })
+            {
+                ThemeManager.Apply(theme);
+                host.Settle();
+                using (Assert.EnterMultipleScope())
+                {
+                    AssertMarker(endpoints, Strings.Sync_Endpoints_LeftChip, "Accent.Text");
+                    AssertMarker(endpoints, Strings.Sync_Endpoints_RightChip, "State.InfoText");
+                    AssertMarker(batch, Strings.Schedule_Batch_LeftChip, "Accent.Text");
+                    AssertMarker(batch, Strings.Schedule_Batch_RightChip, "State.InfoText");
+                }
+            }
+        }
+        finally
+        {
+            _shell.Modal.RequestCancel();
+            ThemeManager.Apply(AppThemes.LightKey);
+            Settle();
+        }
+
+        static void AssertMarker(FrameworkElement view, string caption, string key)
+        {
+            var label = Descendants<TextBlock>(view).Single(block => block.Text == caption && block.Parent is Border);
+            var border = (Border)label.Parent;
+            Assert.That(label.Foreground, Is.SameAs(label.FindResource(key)), caption);
+            Assert.That(border.BorderBrush, Is.SameAs(label.Foreground), caption);
+        }
     }
 
     [TestCase(1000, false)]

@@ -72,7 +72,7 @@
                 <DataTrigger Binding="{Binding Kind}"
                              Value="Removed">
                     <Setter Property="Foreground"
-                            Value="{DynamicResource Sync.LeftOnly}" />
+                            Value="{DynamicResource Accent.Text}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -191,7 +191,7 @@
                                FontWeight="Medium"
                                VerticalAlignment="Center"
                                Margin="0,0,8,0"
-                               Foreground="{DynamicResource Sync.LeftOnly}" />
+                               Foreground="{DynamicResource Accent.Text}" />
                     <TextBlock Text="{Binding Added, StringFormat=+{0}}"
                                FontFamily="{DynamicResource Font.Mono}"
                                FontSize="{DynamicResource Font.Size.S}"

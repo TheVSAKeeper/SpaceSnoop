@@ -39,14 +39,14 @@
                     Style="{StaticResource EndpointChip}"
                     Margin="0,0,8,0"
                     Background="{DynamicResource Accent.Soft}"
-                    BorderBrush="{DynamicResource Sync.LeftOnly}"
+                    BorderBrush="{DynamicResource Accent.Text}"
                     ToolTip="{Binding Setup.LeftPathName}">
                 <TextBlock Text="{x:Static l:Strings.Sync_Endpoints_LeftChip}"
                            FontWeight="Bold"
                            FontSize="{DynamicResource Font.Size.XS}"
                            HorizontalAlignment="Center"
                            VerticalAlignment="Center"
-                           Foreground="{DynamicResource Sync.LeftOnly}" />
+                           Foreground="{DynamicResource Accent.Text}" />
             </Border>
             <Button DockPanel.Dock="Right"
                     Style="{StaticResource Button.Secondary}"
@@ -139,14 +139,14 @@
                     Style="{StaticResource EndpointChip}"
                     Margin="8,0,0,0"
                     Background="{DynamicResource State.InfoSoft}"
-                    BorderBrush="{DynamicResource Sync.RightOnly}"
+                    BorderBrush="{DynamicResource State.InfoText}"
                     ToolTip="{Binding Setup.RightPathName}">
                 <TextBlock Text="{x:Static l:Strings.Sync_Endpoints_RightChip}"
                            FontWeight="Bold"
                            FontSize="{DynamicResource Font.Size.XS}"
                            HorizontalAlignment="Center"
                            VerticalAlignment="Center"
-                           Foreground="{DynamicResource Sync.RightOnly}" />
+                           Foreground="{DynamicResource State.InfoText}" />
             </Border>
             <Button DockPanel.Dock="Left"
                     Style="{StaticResource Button.Secondary}"
