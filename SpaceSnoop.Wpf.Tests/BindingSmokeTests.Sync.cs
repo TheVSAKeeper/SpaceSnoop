@@ -26,6 +26,7 @@ public partial class BindingSmokeTests
         page.Ledger.Update(result, false);
         page.Rows.FlatView = true;
         page.Rows.Update(result, [], null);
+        VisualTestHost.Run(() => page.Rows.PendingRebuild);
 
         var panel = new SyncDiffPanel { DataContext = page };
         using var host = VisualTestHost.Show(new Window { Content = panel }, 960, 480);
@@ -38,6 +39,7 @@ public partial class BindingSmokeTests
         Assert.That(list.SelectedItem, Is.SameAs(rows[^1]));
 
         page.Rows.FlatView = false;
+        VisualTestHost.Run(() => page.Rows.PendingRebuild);
         host.Settle();
 
         using (Assert.EnterMultipleScope())

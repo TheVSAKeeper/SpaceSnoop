@@ -104,7 +104,12 @@ public sealed partial class SyncViewModel : ObservableObject, IPageHeader, IPage
             () => Operations.Result,
             () => Operations.LastReport);
 
-        Rows = new(settings, operations, agent, Operations.CompareContentAsync, AskAgentAbout);
+        Rows = new(settings, operations, agent, Operations.CompareContentAsync, AskAgentAbout, uiDispatcher);
+        Rows.RebuildFailed += exception =>
+        {
+            logger.SyncOperationFailed(exception, SyncOperationsViewModel.CompareCaption);
+            dialogs.Error(Strings.Sync_Op_CompareTitle, exception.Message);
+        };
         Rows.ActionsChanged += UpdateSummary;
 
         _settings.Changed += OnSettingsChanged;

@@ -9,7 +9,7 @@ namespace SpaceSnoop.Wpf.Tests;
 public class SyncSubtreeActionTests
 {
     [Test]
-    public void Сводка_ветки_меняется_только_при_смене_общего_действия()
+    public async Task Сводка_ветки_меняется_только_при_смене_общего_действия()
     {
         var root = new DirectoryComparison("", "");
         var dir = new DirectoryComparison("dir", "dir") { Status = ComparisonStatus.Modified };
@@ -21,6 +21,7 @@ public class SyncSubtreeActionTests
         nested.Files.Add(new("two", @"dir\sub\two") { Status = ComparisonStatus.Modified, Action = SyncAction.Skip });
         var rows = Rows();
         rows.Update(new("left", "right", root), [], null);
+        await rows.PendingRebuild;
         var parent = rows.Rows[0];
         var changes = new List<SyncAction?>();
         parent.PropertyChanged += (_, args) =>
@@ -126,8 +127,7 @@ public class SyncSubtreeActionTests
             new(settings),
             new(settings),
             _ => Task.CompletedTask,
-            _ =>
-            {
-            });
+            _ => { },
+            new FakeUiDispatcher());
     }
 }

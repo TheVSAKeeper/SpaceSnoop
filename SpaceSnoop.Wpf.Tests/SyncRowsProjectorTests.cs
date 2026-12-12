@@ -1,4 +1,5 @@
 ﻿using KeepShell.Bootstrap;
+using KeepShell.Services.Platform;
 using KeepShell.Testing;
 using SpaceSnoop.Core;
 using SpaceSnoop.Core.Domain;
@@ -10,29 +11,60 @@ namespace SpaceSnoop.Wpf.Tests;
 public class SyncRowsProjectorTests
 {
     [Test]
-    public void Щелчок_по_столбцу_сразу_показывает_итоговый_порядок()
+    public async Task Щелчок_по_столбцу_сразу_показывает_итоговый_порядок()
     {
         var root = Dir("", ComparisonStatus.Modified);
         root.Files.Add(new("a", "a") { Status = ComparisonStatus.LeftOnly, LeftSize = 1 });
         root.Files.Add(new("b", "b") { Status = ComparisonStatus.RightOnly, RightSize = 2 });
-        ISettingsStore settings = new MemorySettings();
-        var vm = new SyncRowsViewModel(settings, new(settings), new(settings), _ => Task.CompletedTask, _ => { })
-        {
-            RowSort = SyncSortField.Path,
-        };
+        var vm = CreateRows(new FakeUiDispatcher());
+        vm.RowSort = SyncSortField.Path;
 
         vm.Update(Comparison(root), [], null);
+        await vm.PendingRebuild;
         var orders = new List<string>();
         vm.Rows.CollectionChanged += (_, _) => orders.Add(string.Concat(vm.Rows.Select(row => row.Name)));
         vm.SortByColumnCommand.Execute(SyncSortField.Size);
+        await vm.PendingRebuild;
         vm.SortByColumnCommand.Execute(SyncSortField.Path);
+        await vm.PendingRebuild;
         vm.SortByColumnCommand.Execute(SyncSortField.Path);
+        await vm.PendingRebuild;
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(orders, Is.EqualTo(new[] { "ba", "ab", "ba" }));
             Assert.That(vm.SortByPath, Is.True);
             Assert.That(vm.RowSortDescending, Is.True);
+        }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Запоздалый_результат_не_подменяет_новый_поиск_и_не_возвращает_очищенные_строки(bool clear)
+    {
+        var dispatcher = new DelayedPublication();
+        var vm = CreateRows(dispatcher);
+        var published = new List<string>();
+        vm.Rows.CollectionChanged += (_, _) => published.Add(string.Join('|', vm.Rows.Select(Label)));
+
+        vm.Update(Comparison(BuildRoot()), [], null);
+        var publishFirst = await dispatcher.First.Task;
+        vm.SearchText = "report";
+        vm.FlatView = true;
+        vm.SearchText = "main";
+
+        if (clear)
+        {
+            vm.Update(null, [], null);
+        }
+
+        publishFirst();
+        await vm.PendingRebuild;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(published, Is.EqualTo(new[] { clear ? string.Empty : "src/main.cs" }));
+            Assert.That(vm.HasResult, Is.EqualTo(!clear));
         }
     }
 
@@ -220,6 +252,12 @@ public class SyncRowsProjectorTests
             });
     }
 
+    private static SyncRowsViewModel CreateRows(IUiDispatcher dispatcher)
+    {
+        ISettingsStore settings = new MemorySettings();
+        return new(settings, new(settings), new(settings), _ => Task.CompletedTask, _ => { }, dispatcher);
+    }
+
     private static DirectoryComparison BuildRoot()
     {
         var root = Dir("", ComparisonStatus.Modified, File("readme.md", "readme.md", ComparisonStatus.Identical));
@@ -281,6 +319,23 @@ public class SyncRowsProjectorTests
     private static string Label(SyncNodeViewModel row)
     {
         return row.IsGroupHeader ? row.GroupHeaderText : row.DisplayName;
+    }
+
+    private sealed class DelayedPublication : IUiDispatcher
+    {
+        public TaskCompletionSource<Action> First { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public bool HasAccess => false;
+
+        public void Invoke(Action action)
+        {
+            if (!First.TrySetResult(action))
+            {
+                action();
+            }
+        }
+
+        public IUiTimer CreateTimer(TimeSpan interval, Action tick) => new FakeUiTimer(interval, tick);
     }
 
     private sealed class RowHost : ISyncRowHost

@@ -420,23 +420,8 @@ public static class GalleryStates
 
         sync.Session.ShowBusyForAutomation(
             SyncOperationsViewModel.CompareCaption,
-            new(CompareCompleted, CurrentFile(sync)),
+            new(CompareCompleted, GalleryFixtures.Files(sync).FirstOrDefault()?.RelativePath ?? string.Empty),
             TimeSpan.FromSeconds(CompareElapsedSeconds));
-    }
-
-    private static string CurrentFile(SyncViewModel sync)
-    {
-        var tree = sync.Rows.FlatView;
-        sync.Rows.FlatView = true;
-
-        try
-        {
-            return sync.Rows.Rows.FirstOrDefault(static row => row.IsFile)?.RelativePath ?? string.Empty;
-        }
-        finally
-        {
-            sync.Rows.FlatView = tree;
-        }
     }
 
     private static void ApplyOverview(IServiceProvider services)

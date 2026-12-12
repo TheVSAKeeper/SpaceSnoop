@@ -102,6 +102,7 @@ internal sealed class GalleryHost : IGalleryHost
         sync.Setup.LeftPath = fixture.Left;
         sync.Setup.RightPath = fixture.Right;
         await sync.Operations.CompareFromAutomationAsync(CancellationToken.None).ConfigureAwait(true);
+        await sync.Rows.PendingRebuild.ConfigureAwait(true);
 
         services.GetRequiredService<AboutViewModel>().ApplyChangelogForAutomation(GalleryFixtures.Changelog());
     }

@@ -9,10 +9,12 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
     private readonly AgentPreferences _agent;
     private readonly Func<FileComparison, Task> _compareContent;
     private readonly Action<SyncNodeViewModel> _askAgent;
+    private readonly IUiDispatcher _dispatcher;
     private readonly HashSet<DirectoryComparison> _collapsed = [];
     private readonly HashSet<string> _collapsedSubGroups = new(StringComparer.OrdinalIgnoreCase);
 
     private ComparisonResult? _result;
+    private volatile SyncRowsRequest? _latest;
     private Dictionary<object, SyncOutcome> _outcomes = [];
     private Dictionary<DirectoryComparison, (long Left, long Right)>? _dirSizeCache;
     private bool _suppressPersist;
@@ -49,6 +51,10 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
     private SyncNodeViewModel? _selectedRow;
 
     public event Action? ActionsChanged;
+
+    internal event Action<Exception>? RebuildFailed;
+
+    internal Task PendingRebuild { get; private set; } = Task.CompletedTask;
 
     public SyncRowList Rows { get; }
 
@@ -89,13 +95,15 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
         OperationPreferences operations,
         AgentPreferences agent,
         Func<FileComparison, Task> compareContent,
-        Action<SyncNodeViewModel> askAgent)
+        Action<SyncNodeViewModel> askAgent,
+        IUiDispatcher dispatcher)
     {
         _settings = settings;
         _operations = operations;
         _agent = agent;
         _compareContent = compareContent;
         _askAgent = askAgent;
+        _dispatcher = dispatcher;
         Rows = new(this);
         LoadSettings();
     }
@@ -189,6 +197,11 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
         Dictionary<DirectoryComparison, (long Left, long Right)>? dirSizeCache,
         bool collapseAll = false)
     {
+        if (Rows.Count > 0 && result is not null)
+        {
+            ClearRows();
+        }
+
         _result = result;
         _outcomes = outcomes;
         _dirSizeCache = dirSizeCache;
@@ -209,11 +222,10 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
     internal void Rebuild()
     {
         var result = _result;
-        SelectedRow = null;
 
         if (result is null)
         {
-            Rows.Replace(null, []);
+            ClearRows();
             return;
         }
 
@@ -228,13 +240,64 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
             RowSortDescending = RowSortDescending,
             Outcomes = _outcomes,
             DirSizeCache = _dirSizeCache,
-            Collapsed = _collapsed,
-            CollapsedSubGroups = _collapsedSubGroups,
+            Collapsed = FlatView || !SearchTextEmpty ? [] : new(_collapsed),
+            CollapsedSubGroups = new(_collapsedSubGroups, StringComparer.OrdinalIgnoreCase),
             GitGroupExpanded = _gitGroupExpanded,
             GroupFolders = _operations.GroupFolders,
         };
 
-        Rows.Replace(request, SyncRowsProjector.Build(request, this));
+        _latest = request;
+        PendingRebuild = RebuildAsync(request, PendingRebuild);
+    }
+
+    private void ClearRows()
+    {
+        _latest = null;
+        SelectedRow = null;
+        Rows.Replace(null, []);
+    }
+
+    private async Task RebuildAsync(SyncRowsRequest request, Task previous)
+    {
+        await previous.ConfigureAwait(false);
+
+        if (!ReferenceEquals(request, _latest))
+        {
+            return;
+        }
+
+        List<SyncRowItem> items;
+
+        try
+        {
+            items = await Task.Run(() => SyncRowsProjector.Build(request, this)).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            await _dispatcher.InvokeAsync(() =>
+            {
+                if (ReferenceEquals(request, _latest))
+                {
+                    ClearRows();
+                    RebuildFailed?.Invoke(exception);
+                }
+            }).ConfigureAwait(false);
+            return;
+        }
+
+        if (!ReferenceEquals(request, _latest))
+        {
+            return;
+        }
+
+        await _dispatcher.InvokeAsync(() =>
+        {
+            if (ReferenceEquals(request, _latest))
+            {
+                SelectedRow = null;
+                Rows.Replace(request, items);
+            }
+        }).ConfigureAwait(false);
     }
 
     private static void ApplyActionRecursive(DirectoryComparison dir, SyncAction action)
