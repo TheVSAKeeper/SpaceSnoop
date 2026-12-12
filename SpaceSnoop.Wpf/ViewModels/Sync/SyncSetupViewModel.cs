@@ -62,6 +62,10 @@ public sealed partial class SyncSetupViewModel : ObservableObject
 
     public IReadOnlyList<SegmentOption> Winners => SyncOptions.Winners;
 
+    public string LeftPathName => SyncOptions.LeftPathName(SelectedModeIndex);
+
+    public string RightPathName => SyncOptions.RightPathName(SelectedModeIndex);
+
     public PackIconLucideKind DirectionIconKind => CurrentMode switch
     {
         SyncMode.RightToLeft => PackIconLucideKind.ArrowLeft,
@@ -377,6 +381,8 @@ public sealed partial class SyncSetupViewModel : ObservableObject
     {
         Persist(SettingsKeys.SyncMode, value.ToString());
         Profiles.MarkCurrent();
+        OnPropertyChanged(nameof(LeftPathName));
+        OnPropertyChanged(nameof(RightPathName));
         OnPropertyChanged(nameof(DirectionIconKind));
         OnPropertyChanged(nameof(DirectionHint));
         OnPropertyChanged(nameof(MirrorApplicable));

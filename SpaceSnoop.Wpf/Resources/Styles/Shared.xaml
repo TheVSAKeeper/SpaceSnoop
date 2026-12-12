@@ -1,6 +1,59 @@
 ﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:behaviors="clr-namespace:SpaceSnoop.Wpf.Views.Behaviors"
                     xmlns:icons="https://schemas.keepshell.dev/wpf">
+
+    <!-- Полный путь всегда остаётся в TextBox, в том числе для копирования и UI Automation. -->
+    <Style x:Key="PathEditor"
+           TargetType="TextBox"
+           BasedOn="{StaticResource TextBox.Toolbar}">
+        <Setter Property="ToolTip"
+                Value="{Binding Text, RelativeSource={RelativeSource Self}}" />
+        <Style.Triggers>
+            <Trigger Property="IsKeyboardFocusWithin"
+                     Value="False">
+                <Setter Property="Foreground"
+                        Value="Transparent" />
+            </Trigger>
+            <Trigger Property="Text"
+                     Value="">
+                <Setter Property="ToolTip"
+                        Value="{Binding (AutomationProperties.Name), RelativeSource={RelativeSource Self}}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="PathPreview"
+           TargetType="TextBlock">
+        <Setter Property="Margin"
+                Value="12,0" />
+        <Setter Property="VerticalAlignment"
+                Value="Center" />
+        <Setter Property="IsHitTestVisible"
+                Value="False" />
+        <Setter Property="AutomationProperties.Name"
+                Value="{Binding Text}" />
+        <Setter Property="Foreground"
+                Value="{DynamicResource Fg.Primary}" />
+        <Setter Property="TextTrimming"
+                Value="CharacterEllipsis" />
+        <Setter Property="Visibility"
+                Value="Collapsed" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsKeyboardFocusWithin}"
+                         Value="False">
+                <Setter Property="Visibility"
+                        Value="Visible" />
+                <Setter Property="behaviors:PathTrimmer.FullPath"
+                        Value="{Binding Text, Mode=OneWay}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsEnabled}"
+                         Value="False">
+                <Setter Property="Opacity"
+                        Value="0.5" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
 
     <Style x:Key="Caption"
            TargetType="TextBlock">

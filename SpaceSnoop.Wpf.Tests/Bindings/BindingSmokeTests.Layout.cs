@@ -71,6 +71,67 @@ public partial class BindingSmokeTests
         }
     }
 
+    [TestCase(@"C:\")]
+    [TestCase(@"\\host\share\")]
+    public void Похожие_пути_видны_до_последней_папки_и_редактируются_целиком(string root)
+    {
+        var previous = SyncSetupViewModel.DirectoryExists;
+        try
+        {
+            SyncSetupViewModel.DirectoryExists = static _ => true;
+            CheckPathEditors(root);
+        }
+        finally
+        {
+            SyncSetupViewModel.DirectoryExists = previous;
+        }
+    }
+
+    private void CheckPathEditors(string root)
+    {
+        var page = ActivatorUtilities.CreateInstance<SyncViewModel>(_services, new MemorySettings());
+        var setup = page.Setup;
+        setup.Preferences.SyncPathSuggest = false;
+        var prefix = root + string.Concat(Enumerable.Repeat(@"общая папка\", 18));
+        setup.LeftPath = prefix + @"архив\проект";
+        setup.RightPath = prefix + @"копия\проект";
+        setup.SelectedModeIndex = 0;
+        var row = new SyncEndpointsRow { DataContext = page };
+        using var host = VisualTestHost.Show(new() { Content = row }, 960, 240, keyboardFocus: true);
+        var left = (TextBox)row.FindName("LeftPathBox");
+        var right = (TextBox)row.FindName("RightPathBox");
+        var leftPreview = Descendants<TextBlock>(row).Single(item => item.DataContext == left);
+        var rightPreview = Descendants<TextBlock>(row).Single(item => item.DataContext == right);
+        var direction = (Button)row.FindName("DirectionButton");
+        Assert.That(direction.Focus(), Is.True);
+        host.Settle();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(leftPreview.Text, Does.StartWith(root).And.EndWith(@"архив\проект"));
+            Assert.That(rightPreview.Text, Does.StartWith(root).And.EndWith(@"копия\проект"));
+            Assert.That(left.ToolTip, Is.EqualTo(setup.LeftPath));
+            Assert.That(right.ToolTip, Is.EqualTo(setup.RightPath));
+            Assert.That(AutomationProperties.GetName(left), Does.Contain("источник"));
+            Assert.That(AutomationProperties.GetName(right), Does.Contain("приёмник"));
+        }
+
+        Assert.That(left.Focus(), Is.True);
+        host.Settle();
+        left.SelectAll();
+        Assert.That(left.SelectedText, Is.EqualTo(setup.LeftPath));
+        Assert.That(leftPreview.IsVisible, Is.False);
+        left.SelectedText = prefix + @"правка\проект";
+        setup.SelectedModeIndex = 1;
+        Assert.That(right.Focus(), Is.True);
+        host.Settle();
+        Assert.That(setup.LeftPath, Is.EqualTo(prefix + @"правка\проект"));
+        Assert.That(leftPreview.IsVisible, Is.True);
+        Assert.That(leftPreview.Text, Does.EndWith(@"правка\проект"));
+        Assert.That(AutomationProperties.GetName(left), Does.Contain("приёмник"));
+        Assert.That(AutomationProperties.GetName(right), Does.Contain("источник"));
+    }
+
     [TestCase(1000, false)]
     [TestCase(620, true)]
     public void Направление_синхронизации_остаётся_между_полями_при_переносе(double width, bool wraps)
@@ -90,8 +151,8 @@ public partial class BindingSmokeTests
 
         var fields = Descendants<TextBox>(row).Where(static box => box.IsVisible).ToArray();
         Assert.That(fields, Has.Length.EqualTo(2));
-        var left = fields.Single(static box => Equals(box.ToolTip, "Каталог слева"));
-        var right = fields.Single(static box => Equals(box.ToolTip, "Каталог справа"));
+        var left = fields.Single(static box => box.Name == "LeftPathBox");
+        var right = fields.Single(static box => box.Name == "RightPathBox");
         var direction = Descendants<Button>(row)
             .Single(static button =>
                 AutomationProperties.GetName(button)?.StartsWith("Направление:", StringComparison.Ordinal) == true);
@@ -114,6 +175,9 @@ public partial class BindingSmokeTests
                 Assert.That(leftBounds.Top, Is.EqualTo(rightBounds.Top).Within(1));
             }
 
+            var arrow = direction.RenderTransform.Value.Transform(new Vector(1, 0));
+            Assert.That(arrow.X, Is.EqualTo(wraps ? 0 : 1).Within(0.01));
+            Assert.That(arrow.Y, Is.EqualTo(wraps ? 1 : 0).Within(0.01));
             Assert.That(direction.IsEnabled, Is.True);
             Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
         }

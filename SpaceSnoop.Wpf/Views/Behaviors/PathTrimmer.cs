@@ -39,7 +39,7 @@ public static class PathTrimmer
 
     private static void OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (e.WidthChanged && sender is TextBlock textBlock)
+        if (sender is TextBlock textBlock)
         {
             Apply(textBlock);
         }
@@ -154,7 +154,12 @@ public static class PathTrimmer
             }
 
             var rootEnd = path.AsSpan().IndexOfAny(PathSeparatorSearch);
-            var separator = path.AsSpan().LastIndexOfAny(PathSeparatorSearch);
+            if (rootEnd == 0 && path.StartsWith(@"\\", StringComparison.Ordinal))
+            {
+                rootEnd = Path.GetPathRoot(path.AsSpan()).Length;
+            }
+
+            var separator = Path.TrimEndingDirectorySeparator(path.AsSpan()).LastIndexOfAny(PathSeparatorSearch);
 
             if (separator <= rootEnd)
             {
@@ -171,6 +176,11 @@ public static class PathTrimmer
             while (separator > rootEnd)
             {
                 separator = path.AsSpan(0, separator).LastIndexOfAny(PathSeparatorSearch);
+                if (separator <= rootEnd)
+                {
+                    break;
+                }
+
                 var tail = path[(separator + 1)..].Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
                 var candidate = prefix + tail;
                 if (!Fits(candidate))

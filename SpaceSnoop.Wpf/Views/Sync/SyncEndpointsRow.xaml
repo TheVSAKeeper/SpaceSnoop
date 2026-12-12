@@ -31,7 +31,8 @@
     </UserControl.Resources>
 
     <keepshell:StretchWrapPanel ItemWidth="400">
-        <DockPanel keepshell:StretchWrapPanel.Stretch="True"
+        <DockPanel x:Name="LeftEndpoint"
+                   keepshell:StretchWrapPanel.Stretch="True"
                    VerticalAlignment="Center"
                    Margin="0,0,12,8">
             <Border DockPanel.Dock="Left"
@@ -39,7 +40,7 @@
                     Margin="0,0,8,0"
                     Background="{DynamicResource Accent.Soft}"
                     BorderBrush="{DynamicResource Sync.LeftOnly}"
-                    ToolTip="{x:Static l:Strings.Sync_Endpoints_LeftSideTip}">
+                    ToolTip="{Binding Setup.LeftPathName}">
                 <TextBlock Text="{x:Static l:Strings.Sync_Endpoints_LeftChip}"
                            FontWeight="Bold"
                            FontSize="{DynamicResource Font.Size.XS}"
@@ -61,10 +62,13 @@
                                   Height="15" />
             </Button>
             <Grid VerticalAlignment="Center">
-                <TextBox Text="{Binding Setup.LeftPath, UpdateSourceTrigger=PropertyChanged}"
+                <TextBox x:Name="LeftPathBox"
+                         Text="{Binding Setup.LeftPath, UpdateSourceTrigger=PropertyChanged}"
                          behaviors:PathSuggest.Enabled="{Binding Setup.Preferences.SyncPathSuggest}"
-                         Style="{StaticResource TextBox.Toolbar}"
-                         ToolTip="{x:Static l:Strings.Sync_Endpoints_LeftBoxTip}" />
+                         Style="{StaticResource PathEditor}"
+                         AutomationProperties.Name="{Binding Setup.LeftPathName}" />
+                <TextBlock Style="{StaticResource PathPreview}"
+                           DataContext="{Binding ElementName=LeftPathBox}" />
                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.TriangleAlert}"
                                   Width="14"
                                   Height="14"
@@ -78,7 +82,9 @@
             </Grid>
         </DockPanel>
 
-        <Button keepshell:StretchWrapPanel.Standalone="True"
+        <Button x:Name="DirectionButton"
+                keepshell:StretchWrapPanel.Standalone="True"
+                RenderTransformOrigin="0.5,0.5"
                 VerticalAlignment="Center"
                 HorizontalAlignment="Center"
                 Cursor="Hand"
@@ -86,6 +92,9 @@
                 Command="{Binding Setup.CycleModeCommand}"
                 ToolTip="{Binding Setup.DirectionHint}"
                 AutomationProperties.Name="{Binding Setup.DirectionHint}">
+            <Button.RenderTransform>
+                <RotateTransform x:Name="DirectionRotation" />
+            </Button.RenderTransform>
             <Button.InputBindings>
                 <MouseBinding MouseAction="RightClick"
                               Command="{Binding Setup.SwapPathsCommand}" />
@@ -122,7 +131,8 @@
             </Button.Template>
         </Button>
 
-        <DockPanel keepshell:StretchWrapPanel.Stretch="True"
+        <DockPanel x:Name="RightEndpoint"
+                   keepshell:StretchWrapPanel.Stretch="True"
                    VerticalAlignment="Center"
                    Margin="0,0,0,8">
             <Border DockPanel.Dock="Right"
@@ -130,7 +140,7 @@
                     Margin="8,0,0,0"
                     Background="{DynamicResource State.InfoSoft}"
                     BorderBrush="{DynamicResource Sync.RightOnly}"
-                    ToolTip="{x:Static l:Strings.Sync_Endpoints_RightSideTip}">
+                    ToolTip="{Binding Setup.RightPathName}">
                 <TextBlock Text="{x:Static l:Strings.Sync_Endpoints_RightChip}"
                            FontWeight="Bold"
                            FontSize="{DynamicResource Font.Size.XS}"
@@ -152,10 +162,13 @@
                                   Height="15" />
             </Button>
             <Grid VerticalAlignment="Center">
-                <TextBox Text="{Binding Setup.RightPath, UpdateSourceTrigger=PropertyChanged}"
+                <TextBox x:Name="RightPathBox"
+                         Text="{Binding Setup.RightPath, UpdateSourceTrigger=PropertyChanged}"
                          behaviors:PathSuggest.Enabled="{Binding Setup.Preferences.SyncPathSuggest}"
-                         Style="{StaticResource TextBox.Toolbar}"
-                         ToolTip="{x:Static l:Strings.Sync_Endpoints_RightBoxTip}" />
+                         Style="{StaticResource PathEditor}"
+                         AutomationProperties.Name="{Binding Setup.RightPathName}" />
+                <TextBlock Style="{StaticResource PathPreview}"
+                           DataContext="{Binding ElementName=RightPathBox}" />
                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.TriangleAlert}"
                                   Width="14"
                                   Height="14"

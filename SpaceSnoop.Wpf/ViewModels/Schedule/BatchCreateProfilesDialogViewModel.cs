@@ -80,6 +80,10 @@ public sealed partial class BatchCreateProfilesDialogViewModel : ObservableObjec
         }
     }
 
+    public string LeftPathName => SyncOptions.LeftPathName(SelectedModeIndex);
+
+    public string RightPathName => SyncOptions.RightPathName(SelectedModeIndex);
+
     public PackIconLucideKind DirectionIconKind => SelectedModeIndex switch
     {
         1 => PackIconLucideKind.ArrowLeft,
@@ -280,6 +284,8 @@ public sealed partial class BatchCreateProfilesDialogViewModel : ObservableObjec
         _settings.SetInt(SettingsKeys.BatchMode, value);
         OnPropertyChanged(nameof(WinnerApplicable));
         OnPropertyChanged(nameof(MirrorApplicable));
+        OnPropertyChanged(nameof(LeftPathName));
+        OnPropertyChanged(nameof(RightPathName));
         OnPropertyChanged(nameof(DirectionIconKind));
         OnPropertyChanged(nameof(DirectionHint));
     }

@@ -229,11 +229,12 @@
                         <Grid Grid.Column="1">
                             <TextBox x:Name="TargetPathBox"
                                      Text="{Binding SelectedDrive, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource TextBox.Toolbar}"
+                                     Style="{StaticResource PathEditor}"
                                      behaviors:PathSuggest.Enabled="{Binding OperationPreferences.SyncPathSuggest}"
-                                     ToolTip="{x:Static l:Strings.Scan_Picker_PathHint}"
                                      AutomationProperties.Name="{x:Static l:Strings.Scan_Picker_PathHint}"
                                      KeyDown="OnPathBoxKeyDown" />
+                            <TextBlock Style="{StaticResource PathPreview}"
+                                       DataContext="{Binding ElementName=TargetPathBox}" />
                             <TextBlock Text="{x:Static l:Strings.Scan_Picker_PathHint}"
                                        IsHitTestVisible="False"
                                        VerticalAlignment="Center"

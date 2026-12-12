@@ -105,7 +105,7 @@
                         <Border Style="{StaticResource EndpointChip}"
                                 Background="{DynamicResource Accent.Soft}"
                                 BorderBrush="{DynamicResource Sync.LeftOnly}"
-                                ToolTip="{x:Static l:Strings.Schedule_Batch_LeftChipTip}">
+                                ToolTip="{Binding LeftPathName}">
                             <TextBlock Text="{x:Static l:Strings.Schedule_Batch_LeftChip}"
                                        FontWeight="Bold"
                                        FontSize="{DynamicResource Font.Size.XS}"
@@ -115,11 +115,15 @@
                         </Border>
 
                         <Button HorizontalAlignment="Center"
+                                RenderTransformOrigin="0.5,0.5"
                                 Cursor="Hand"
                                 Margin="0,5"
                                 Command="{Binding CycleModeCommand}"
                                 ToolTip="{Binding DirectionHint}"
                                 AutomationProperties.Name="{Binding DirectionHint}">
+                            <Button.RenderTransform>
+                                <RotateTransform Angle="90" />
+                            </Button.RenderTransform>
                             <Button.InputBindings>
                                 <MouseBinding MouseAction="RightClick"
                                               Command="{Binding SwapPathsCommand}" />
@@ -159,7 +163,7 @@
                         <Border Style="{StaticResource EndpointChip}"
                                 Background="{DynamicResource State.InfoSoft}"
                                 BorderBrush="{DynamicResource Sync.RightOnly}"
-                                ToolTip="{x:Static l:Strings.Schedule_Batch_RightChipTip}">
+                                ToolTip="{Binding RightPathName}">
                             <TextBlock Text="{x:Static l:Strings.Schedule_Batch_RightChip}"
                                        FontWeight="Bold"
                                        FontSize="{DynamicResource Font.Size.XS}"
@@ -169,14 +173,17 @@
                         </Border>
                     </StackPanel>
 
-                    <TextBox Grid.Row="0"
-                             Grid.Column="1"
-                             Text="{Binding SourceParent, UpdateSourceTrigger=PropertyChanged}"
-                             behaviors:PathSuggest.Enabled="{Binding PathSuggest}"
-                             Style="{StaticResource TextBox.Toolbar}"
-                             VerticalAlignment="Center"
-                             AutomationProperties.Name="{x:Static l:Strings.Schedule_Batch_LeftChipTip}"
-                             ToolTip="{x:Static l:Strings.Schedule_Batch_LeftChipTip}" />
+                    <Grid Grid.Row="0"
+                          Grid.Column="1">
+                        <TextBox x:Name="LeftPathBox"
+                                 Text="{Binding SourceParent, UpdateSourceTrigger=PropertyChanged}"
+                                 behaviors:PathSuggest.Enabled="{Binding PathSuggest}"
+                                 Style="{StaticResource PathEditor}"
+                                 VerticalAlignment="Center"
+                                 AutomationProperties.Name="{Binding LeftPathName}" />
+                        <TextBlock Style="{StaticResource PathPreview}"
+                                   DataContext="{Binding ElementName=LeftPathBox}" />
+                    </Grid>
                     <Button Grid.Row="0"
                             Grid.Column="2"
                             Style="{StaticResource Button.Ghost}"
@@ -192,15 +199,18 @@
                                           Height="14" />
                     </Button>
 
-                    <TextBox Grid.Row="1"
-                             Grid.Column="1"
-                             Text="{Binding DestParent, UpdateSourceTrigger=PropertyChanged}"
-                             behaviors:PathSuggest.Enabled="{Binding PathSuggest}"
-                             Style="{StaticResource TextBox.Toolbar}"
-                             VerticalAlignment="Center"
-                             Margin="0,16,0,0"
-                             AutomationProperties.Name="{x:Static l:Strings.Schedule_Batch_RightChipTip}"
-                             ToolTip="{x:Static l:Strings.Schedule_Batch_RightChipTip}" />
+                    <Grid Grid.Row="1"
+                          Grid.Column="1"
+                          Margin="0,16,0,0">
+                        <TextBox x:Name="RightPathBox"
+                                 Text="{Binding DestParent, UpdateSourceTrigger=PropertyChanged}"
+                                 behaviors:PathSuggest.Enabled="{Binding PathSuggest}"
+                                 Style="{StaticResource PathEditor}"
+                                 VerticalAlignment="Center"
+                                 AutomationProperties.Name="{Binding RightPathName}" />
+                        <TextBlock Style="{StaticResource PathPreview}"
+                                   DataContext="{Binding ElementName=RightPathBox}" />
+                    </Grid>
                     <Button Grid.Row="1"
                             Grid.Column="2"
                             Style="{StaticResource Button.Ghost}"
@@ -302,12 +312,29 @@
                                     <TextBlock Text="{Binding Name}"
                                                Foreground="{DynamicResource Fg.Primary}"
                                                TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Style="{StaticResource TextBlock.Subtle}"
-                                               TextTrimming="CharacterEllipsis">
-                                        <Run Text="{Binding Left, Mode=OneWay}" />
-                                        <Run Text="→" />
-                                        <Run Text="{Binding Right, Mode=OneWay}" />
-                                    </TextBlock>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Style="{StaticResource TextBlock.Subtle}"
+                                                   behaviors:PathTrimmer.FullPath="{Binding Left}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding Left}" />
+                                        <icons:VectorIcon Grid.Column="1"
+                                                          Kind="{Binding DataContext.DirectionIconKind, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                          Width="14"
+                                                          Height="14"
+                                                          VerticalAlignment="Center"
+                                                          Margin="6,0"
+                                                          Foreground="{DynamicResource Fg.Secondary}" />
+                                        <TextBlock Grid.Column="2"
+                                                   Style="{StaticResource TextBlock.Subtle}"
+                                                   behaviors:PathTrimmer.FullPath="{Binding Right}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding Right}" />
+                                    </Grid>
                                     <TextBlock Text="{Binding Refusal}"
                                                Foreground="{DynamicResource State.WarningText}"
                                                TextWrapping="Wrap"

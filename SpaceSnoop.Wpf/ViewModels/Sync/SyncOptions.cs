@@ -11,6 +11,20 @@ public static class SyncOptions
         new(PackIconLucideKind.ArrowRightLeft, Strings.Sync_Options_ModeBidirectional, Strings.Sync_Options_ModeBidirectionalTip),
     ];
 
+    internal static string LeftPathName(int mode) => mode switch
+    {
+        (int)SyncMode.RightToLeft => Strings.Sync_Endpoints_LeftTarget,
+        (int)SyncMode.Bidirectional => Strings.Sync_Endpoints_LeftBoxTip,
+        _ => Strings.Sync_Endpoints_LeftSource,
+    };
+
+    internal static string RightPathName(int mode) => mode switch
+    {
+        (int)SyncMode.RightToLeft => Strings.Sync_Endpoints_RightSource,
+        (int)SyncMode.Bidirectional => Strings.Sync_Endpoints_RightBoxTip,
+        _ => Strings.Sync_Endpoints_RightTarget,
+    };
+
     public static IReadOnlyList<SegmentOption> Winners { get; } =
     [
         new(PackIconLucideKind.Clock, Strings.Sync_Options_WinnerNewest, Strings.Sync_Options_WinnerNewestTip),

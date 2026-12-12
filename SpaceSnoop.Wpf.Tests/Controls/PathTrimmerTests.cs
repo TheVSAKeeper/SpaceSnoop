@@ -123,6 +123,7 @@ public class PathTrimmerTests
     }
 
     [TestCase(@"D:\", @"D:\…\")]
+    [TestCase(@"\\host\data\", @"\\host\data\…\")]
     [TestCase("projects/", @"projects\…\")]
     public void PathTrimmer_сохраняет_начало_и_конец_пути_из_тысяч_каталогов(string root, string prefix)
     {
