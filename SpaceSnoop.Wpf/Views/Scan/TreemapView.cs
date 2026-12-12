@@ -89,6 +89,7 @@ public sealed class TreemapView : FrameworkElement
     private (Rect Rect, ScanNodeViewModel Node)[] _tiles = [];
     private double[] _weightsBuffer = [];
     private ScanNodeViewModel? _hover;
+    private ContextMenu? _openMenu;
     private Path? _beak;
     private Point _cursor;
     private Point _tooltipCursor;
@@ -175,8 +176,7 @@ public sealed class TreemapView : FrameworkElement
 
     public void HideTooltipForAutomation()
     {
-        _hover = null;
-        _toolTip.IsOpen = false;
+        ClearTooltip();
     }
 
     protected override AutomationPeer OnCreateAutomationPeer()
@@ -277,15 +277,47 @@ public sealed class TreemapView : FrameworkElement
 
         SelectedItem = node;
 
-        if (NodeContextMenu is { } menu)
+        OpenNodeMenu(node);
+        e.Handled = true;
+    }
+
+    internal void OpenNodeMenu(ScanNodeViewModel node)
+    {
+        if (NodeContextMenu is not { } menu)
         {
-            _menuHost.DataContext = node;
-            menu.PlacementTarget = _menuHost;
-            menu.Placement = PlacementMode.MousePoint;
-            menu.IsOpen = true;
+            return;
         }
 
-        e.Handled = true;
+        ClearMenu();
+        _openMenu = menu;
+        _menuHost.DataContext = node;
+        menu.Closed += OnMenuClosed;
+        menu.PlacementTarget = _menuHost;
+        menu.Placement = PlacementMode.MousePoint;
+        menu.IsOpen = true;
+    }
+
+    private void OnMenuClosed(object sender, RoutedEventArgs e)
+    {
+        ClearMenu();
+    }
+
+    private void ClearMenu()
+    {
+        if (_openMenu is not { } menu)
+        {
+            return;
+        }
+
+        _openMenu = null;
+        menu.Closed -= OnMenuClosed;
+        if (ReferenceEquals(menu.PlacementTarget, _menuHost))
+        {
+            menu.IsOpen = false;
+            menu.ClearValue(ContextMenu.PlacementTargetProperty);
+        }
+
+        _menuHost.DataContext = null;
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
@@ -324,8 +356,14 @@ public sealed class TreemapView : FrameworkElement
 
     protected override void OnMouseLeave(MouseEventArgs e)
     {
+        ClearTooltip();
+    }
+
+    private void ClearTooltip()
+    {
         _hover = null;
         _toolTip.IsOpen = false;
+        _toolTip.Content = null;
     }
 
     private void DrawTile(DrawingContext context, ScanNodeViewModel node, Rect tile, TileStyle style)
@@ -392,6 +430,7 @@ public sealed class TreemapView : FrameworkElement
 
         _isLoaded = false;
         UnhookItems();
+        ClearTiles();
         FontScaleManager.Changed -= OnFontScaleChanged;
         ThemeManager.Changed -= OnThemeChanged;
     }
@@ -417,8 +456,29 @@ public sealed class TreemapView : FrameworkElement
     private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         Resubscribe();
+        OnTilesChanged();
+    }
+
+    private void ClearTiles()
+    {
+        _tiles = [];
+        _nodesBuffer.Clear();
+        ClearTooltip();
+        ClearMenu();
+        if (UIElementAutomationPeer.FromElement(this) is TreemapAutomationPeer peer)
+        {
+            peer.ResetTiles();
+        }
+    }
+
+    private void OnTilesChanged()
+    {
+        ClearTiles();
         InvalidateVisual();
-        Dispatcher.InvokeAsync(RefreshHover, DispatcherPriority.ContextIdle);
+        if (IsMouseOver)
+        {
+            Dispatcher.InvokeAsync(RefreshHover, DispatcherPriority.ContextIdle);
+        }
     }
 
     private void OnItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -455,8 +515,7 @@ public sealed class TreemapView : FrameworkElement
             view.Resubscribe();
         }
 
-        view.InvalidateVisual();
-        view.Dispatcher.InvokeAsync(view.RefreshHover, DispatcherPriority.ContextIdle);
+        view.OnTilesChanged();
     }
 
     private static void DrawIcon(DrawingContext context, Geometry geometry, Rect target)
@@ -598,13 +657,13 @@ public sealed class TreemapView : FrameworkElement
 
     private void ShowTooltip(ScanNodeViewModel? node)
     {
-        _toolTip.IsOpen = false;
-
         if (node is null)
         {
+            ClearTooltip();
             return;
         }
 
+        _toolTip.IsOpen = false;
         if (NodeTooltipTemplate is { } template)
         {
             _toolTip.ContentTemplate = template;
@@ -901,6 +960,12 @@ public sealed class TreemapView : FrameworkElement
         {
             var help = base.GetHelpTextCore();
             return string.IsNullOrEmpty(help) ? owner.DescribeTopTilesForAutomation() : help;
+        }
+
+        public void ResetTiles()
+        {
+            ResetChildrenCache();
+            InvalidatePeer();
         }
 
         protected override List<AutomationPeer> GetChildrenCore()
