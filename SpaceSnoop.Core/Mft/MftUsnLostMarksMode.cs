@@ -1,6 +1,4 @@
-﻿using SpaceSnoop.Core.Domain;
-
-namespace SpaceSnoop.Core.Mft;
+﻿namespace SpaceSnoop.Core.Mft;
 
 public enum MftUsnLostMarksMode
 {
@@ -50,7 +48,15 @@ internal sealed class MftUsnLostMarksLedger
     private const long InitialSlotGeneration = 1;
 
     private readonly Lock _lock = new();
-    private readonly Dictionary<int, RootLostMarks> _pendingByRoot = new() { [0] = new() { SlotGeneration = InitialSlotGeneration } };
+
+    private readonly Dictionary<int, RootLostMarks> _pendingByRoot = new()
+    {
+        [0] = new()
+        {
+            SlotGeneration = InitialSlotGeneration,
+        },
+    };
+
     private readonly Dictionary<int, long> _slotGenerations = [];
     private long _nextSlotGeneration = InitialSlotGeneration;
 
@@ -184,7 +190,11 @@ internal sealed class MftUsnLostMarksLedger
                 return 0;
             }
 
-            _pendingByRoot[dirIndex] = new() { SlotGeneration = slotGeneration };
+            _pendingByRoot[dirIndex] = new()
+            {
+                SlotGeneration = slotGeneration,
+            };
+
             return 0;
         }
     }
@@ -213,7 +223,11 @@ internal sealed class MftUsnLostMarksLedger
                 return lost;
             }
 
-            _pendingByRoot[dirIndex] = new() { SlotGeneration = slotGeneration };
+            _pendingByRoot[dirIndex] = new()
+            {
+                SlotGeneration = slotGeneration,
+            };
+
             return 0;
         }
     }

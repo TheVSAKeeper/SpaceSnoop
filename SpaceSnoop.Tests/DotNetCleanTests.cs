@@ -168,8 +168,11 @@ public sealed class DotNetCleanTests
             Assert.That(clean.Directory, Is.EqualTo(_root));
         });
 
-        Assert.That((await _service.CleanAsync(plan, true, default)).Succeeded, Is.False);
-        Assert.That(_calls.Count(x => x.Arguments[0] == "clean"), Is.EqualTo(1));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((await _service.CleanAsync(plan, true, default)).Succeeded, Is.False);
+            Assert.That(_calls.Count(x => x.Arguments[0] == "clean"), Is.EqualTo(1));
+        }
     }
 
     [Test]
@@ -190,9 +193,12 @@ public sealed class DotNetCleanTests
 
         var plan = await service.InspectAsync(_project, new(), true, default);
         var report = await service.CleanAsync(plan, true, default);
-        Assert.That(report.Succeeded, Is.True);
-        Assert.That(attempts, Is.EqualTo(3));
-        Assert.That(await File.ReadAllTextAsync(_executable), Is.EqualTo("test dotnet"));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(report.Succeeded, Is.True);
+            Assert.That(attempts, Is.EqualTo(3));
+            Assert.That(await File.ReadAllTextAsync(_executable), Is.EqualTo("test dotnet"));
+        }
     }
 
     [TestCase(DotNetCliOutcome.Cancelled)]
@@ -241,8 +247,11 @@ public sealed class DotNetCleanTests
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
         var report = await _service.CleanAsync(plan, true, cancellation.Token);
-        Assert.That(report.Cancelled, Is.True);
-        Assert.That(_calls, Is.Empty);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(report.Cancelled, Is.True);
+            Assert.That(_calls, Is.Empty);
+        }
     }
 
     [Test]
@@ -296,7 +305,7 @@ public sealed class DotNetCleanTests
         CancellationToken token,
         IReadOnlyDictionary<string, string>? environment)
     {
-        _calls.Add((arguments.ToArray(), directory));
+        _calls.Add(([.. arguments], directory));
         Assert.Multiple(() =>
         {
             Assert.That(environment!["MSBUILDDISABLENODEREUSE"], Is.EqualTo("1"));
@@ -305,10 +314,9 @@ public sealed class DotNetCleanTests
         });
 
         var version = arguments.SequenceEqual(
-            new[]
-            {
-                "--version",
-            });
+        [
+            "--version",
+        ]);
 
         var outcome = version ? _versionOutcome : _cleanOutcome;
         return Task.FromResult(

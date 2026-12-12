@@ -63,10 +63,10 @@
                         Visibility="{Binding CurrentPageStatus.CancelCommand, Converter={StaticResource NullToVisibility}, FallbackValue=Collapsed, TargetNullValue=Collapsed}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.X}"
-                                                  Width="12"
-                                                  Height="12"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,6,0" />
+                                          Width="12"
+                                          Height="12"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,6,0" />
                         <TextBlock Text="{x:Static l:Strings.Overview_Stop}"
                                    VerticalAlignment="Center" />
                     </StackPanel>

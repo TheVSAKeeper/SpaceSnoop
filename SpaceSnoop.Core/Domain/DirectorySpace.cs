@@ -9,7 +9,6 @@ public class DirectorySpace : SpaceBase
     private const int MaxArenaPathDepth = 512;
     private static readonly Lock StoreAttachLock = new();
 
-    private readonly int _dirIndex = -1;
     private DirectorySpace[] _subDirectories = [];
     private object _nameOrStore;
     private long _totalSize;
@@ -22,10 +21,10 @@ public class DirectorySpace : SpaceBase
     {
         get
         {
-            if (_dirIndex >= 0)
+            if (DirIndex >= 0)
             {
                 var store = (ScanTreeStore)_nameOrStore;
-                return store.Names.GetString(store.GetDirectoryRef(_dirIndex).NameId);
+                return store.Names.GetString(store.GetDirectoryRef(DirIndex).NameId);
             }
 
             return Volatile.Read(ref _nameOrStore) is ScanTreeStore fallbackStore
@@ -35,21 +34,21 @@ public class DirectorySpace : SpaceBase
     }
 
     public override DateTime CreationDate =>
-        _dirIndex >= 0
-            ? ((ScanTreeStore)_nameOrStore).GetDirectoryRef(_dirIndex).GetCreationDate()
+        DirIndex >= 0
+            ? ((ScanTreeStore)_nameOrStore).GetDirectoryRef(DirIndex).GetCreationDate()
             : base.CreationDate;
 
     public override DateTime LastAccessTime =>
-        _dirIndex >= 0
-            ? ((ScanTreeStore)_nameOrStore).GetDirectoryRef(_dirIndex).GetLastAccessTime()
+        DirIndex >= 0
+            ? ((ScanTreeStore)_nameOrStore).GetDirectoryRef(DirIndex).GetLastAccessTime()
             : base.LastAccessTime;
 
     /// <summary>
     /// Общий размер всех файлов в директории, включая подкаталоги.
     /// </summary>
     public override long TotalSize =>
-        _dirIndex >= 0
-            ? ((ScanTreeStore)_nameOrStore).GetDirectoryRef(_dirIndex).TotalSize
+        DirIndex >= 0
+            ? ((ScanTreeStore)_nameOrStore).GetDirectoryRef(DirIndex).TotalSize
             : _totalSize;
 
     /// <summary>
@@ -64,13 +63,13 @@ public class DirectorySpace : SpaceBase
     {
         get
         {
-            if (_dirIndex >= 0)
+            if (DirIndex >= 0)
             {
                 var arenaStore = (ScanTreeStore)_nameOrStore;
 
                 lock (arenaStore.FacadeLock)
                 {
-                    var count = arenaStore.GetDirectoryRef(_dirIndex).FileCount;
+                    var count = arenaStore.GetDirectoryRef(DirIndex).FileCount;
 
                     if (count == 0)
                     {
@@ -117,7 +116,7 @@ public class DirectorySpace : SpaceBase
     /// <summary>
     /// Список подкаталогов.
     /// </summary>
-    public IReadOnlyList<DirectorySpace> SubDirectories => _dirIndex >= 0 ? BuildArenaSubDirectories() : _subDirectories;
+    public IReadOnlyList<DirectorySpace> SubDirectories => DirIndex >= 0 ? BuildArenaSubDirectories() : _subDirectories;
 
     /// <summary>
     /// Максимальный размер среди подкаталогов.
@@ -131,17 +130,17 @@ public class DirectorySpace : SpaceBase
     {
         get
         {
-            if (_dirIndex >= 0)
+            if (DirIndex >= 0)
             {
                 var store = (ScanTreeStore)_nameOrStore;
-                ref var entry = ref store.GetDirectoryRef(_dirIndex);
+                ref var entry = ref store.GetDirectoryRef(DirIndex);
 
                 if (entry.TotalFileCount != UnknownCount)
                 {
                     return entry.TotalFileCount;
                 }
 
-                store.ComputeSubtreeCounts(_dirIndex, out var arenaFiles, out var arenaDirs);
+                store.ComputeSubtreeCounts(DirIndex, out var arenaFiles, out var arenaDirs);
                 entry.TotalFileCount = arenaFiles;
 
                 if (entry.TotalDirCount == UnknownCount)
@@ -176,17 +175,17 @@ public class DirectorySpace : SpaceBase
     {
         get
         {
-            if (_dirIndex >= 0)
+            if (DirIndex >= 0)
             {
                 var store = (ScanTreeStore)_nameOrStore;
-                ref var entry = ref store.GetDirectoryRef(_dirIndex);
+                ref var entry = ref store.GetDirectoryRef(DirIndex);
 
                 if (entry.TotalDirCount != UnknownCount)
                 {
                     return entry.TotalDirCount;
                 }
 
-                store.ComputeSubtreeCounts(_dirIndex, out var arenaFiles, out var arenaDirs);
+                store.ComputeSubtreeCounts(DirIndex, out var arenaFiles, out var arenaDirs);
 
                 if (entry.TotalFileCount == UnknownCount)
                 {
@@ -214,21 +213,21 @@ public class DirectorySpace : SpaceBase
         }
     }
 
-    internal int DirIndex => _dirIndex;
+    internal int DirIndex { get; } = -1;
 
     internal int FileCount =>
-        _dirIndex >= 0
-            ? ((ScanTreeStore)_nameOrStore).GetDirectoryRef(_dirIndex).FileCount
+        DirIndex >= 0
+            ? ((ScanTreeStore)_nameOrStore).GetDirectoryRef(DirIndex).FileCount
             : _fileCount;
 
     internal ReadOnlySpan<FileEntry> FileEntries
     {
         get
         {
-            if (_dirIndex >= 0)
+            if (DirIndex >= 0)
             {
                 var arenaStore = (ScanTreeStore)_nameOrStore;
-                ref readonly var entry = ref arenaStore.GetDirectoryRef(_dirIndex);
+                ref readonly var entry = ref arenaStore.GetDirectoryRef(DirIndex);
                 return entry.FileCount > 0 ? arenaStore.GetSpan(entry.FileStart, entry.FileCount) : ReadOnlySpan<FileEntry>.Empty;
             }
 
@@ -238,7 +237,7 @@ public class DirectorySpace : SpaceBase
         }
     }
 
-    internal DirectorySpace[] SubDirectoriesArray => _dirIndex >= 0 ? BuildArenaSubDirectories() : _subDirectories;
+    internal DirectorySpace[] SubDirectoriesArray => DirIndex >= 0 ? BuildArenaSubDirectories() : _subDirectories;
 
     internal ScanTreeStore? Store => Volatile.Read(ref _nameOrStore) as ScanTreeStore;
 
@@ -267,7 +266,7 @@ public class DirectorySpace : SpaceBase
         : base(null, 0L, 0L, 0)
     {
         _nameOrStore = store;
-        _dirIndex = dirIndex;
+        DirIndex = dirIndex;
         NodeTag = dirIndex;
     }
 
@@ -317,7 +316,7 @@ public class DirectorySpace : SpaceBase
     /// <param name="files">Список файлов, которые нужно добавить в директорию.</param>
     public void AddFiles(Span<FileInfo> files)
     {
-        if (_dirIndex >= 0)
+        if (DirIndex >= 0)
         {
             if (files.IsEmpty)
             {
@@ -325,7 +324,7 @@ public class DirectorySpace : SpaceBase
             }
 
             var arenaStore = (ScanTreeStore)_nameOrStore;
-            Span<FileEntry> arenaEntries = files.Length <= 64 ? stackalloc FileEntry[files.Length] : new FileEntry[files.Length];
+            var arenaEntries = files.Length <= 64 ? stackalloc FileEntry[files.Length] : new FileEntry[files.Length];
             var arenaAddedSize = 0L;
 
             for (var i = 0; i < files.Length; i++)
@@ -340,10 +339,11 @@ public class DirectorySpace : SpaceBase
                     State = SpaceState.Added,
                     Flags = 0,
                 };
+
                 arenaAddedSize += info.Length;
             }
 
-            arenaStore.AppendFilesAtDirectory(_dirIndex, arenaEntries, arenaAddedSize);
+            arenaStore.AppendFilesAtDirectory(DirIndex, arenaEntries, arenaAddedSize);
             return;
         }
 
@@ -355,7 +355,7 @@ public class DirectorySpace : SpaceBase
         }
 
         var store = EnsureStore();
-        Span<FileEntry> entries = files.Length <= 64 ? stackalloc FileEntry[files.Length] : new FileEntry[files.Length];
+        var entries = files.Length <= 64 ? stackalloc FileEntry[files.Length] : new FileEntry[files.Length];
         var addedSize = 0L;
 
         for (var i = 0; i < files.Length; i++)
@@ -370,6 +370,7 @@ public class DirectorySpace : SpaceBase
                 State = SpaceState.Added,
                 Flags = 0,
             };
+
             addedSize += info.Length;
         }
 
@@ -390,7 +391,7 @@ public class DirectorySpace : SpaceBase
 
     public FileSpace AddFile(string name, long length, DateTime creationTime, DateTime lastAccessTime)
     {
-        if (_dirIndex >= 0)
+        if (DirIndex >= 0)
         {
             var arenaStore = (ScanTreeStore)_nameOrStore;
             var arenaEntry = new FileEntry
@@ -403,7 +404,7 @@ public class DirectorySpace : SpaceBase
                 Flags = 0,
             };
 
-            return arenaStore.AppendFileAtDirectory(this, _dirIndex, in arenaEntry);
+            return arenaStore.AppendFileAtDirectory(this, DirIndex, in arenaEntry);
         }
 
         var store = EnsureStore();
@@ -439,18 +440,18 @@ public class DirectorySpace : SpaceBase
     /// <param name="child">Дочерний элемент, который нужно удалить.</param>
     public void Remove(SpaceBase child)
     {
-        if (_dirIndex >= 0)
+        if (DirIndex >= 0)
         {
             var arenaStore = (ScanTreeStore)_nameOrStore;
 
             switch (child)
             {
                 case DirectorySpace subDir:
-                    arenaStore.RemoveDirectory(_dirIndex, subDir, out _, out _, out _);
+                    arenaStore.RemoveDirectory(DirIndex, subDir, out _, out _, out _);
                     break;
 
                 case FileSpace file:
-                    arenaStore.RemoveFileAtDirectory(this, _dirIndex, file, out _);
+                    arenaStore.RemoveFileAtDirectory(this, DirIndex, file, out _);
                     break;
             }
 
@@ -507,16 +508,16 @@ public class DirectorySpace : SpaceBase
             return;
         }
 
-        if (_dirIndex >= 0)
+        if (DirIndex >= 0)
         {
             var store = (ScanTreeStore)_nameOrStore;
 
-            if (store.GetDirectoryRef(_dirIndex).ParentIndex >= 0)
+            if (store.GetDirectoryRef(DirIndex).ParentIndex >= 0)
             {
                 return;
             }
 
-            store.SetSyntheticParent(_dirIndex, new DirectorySpace(parent.FullName, null, parent.CreationTime, parent.LastAccessTime));
+            store.SetSyntheticParent(DirIndex, new DirectorySpace(parent.FullName, null, parent.CreationTime, parent.LastAccessTime));
             return;
         }
 
@@ -533,9 +534,9 @@ public class DirectorySpace : SpaceBase
             return;
         }
 
-        if (_dirIndex >= 0)
+        if (DirIndex >= 0)
         {
-            ((ScanTreeStore)_nameOrStore).RestoreDirectoryRecursiveExcluding(_dirIndex, excludedDirIndices);
+            ((ScanTreeStore)_nameOrStore).RestoreDirectoryRecursiveExcluding(DirIndex, excludedDirIndices);
             return;
         }
 
@@ -544,11 +545,11 @@ public class DirectorySpace : SpaceBase
 
     public bool TryGetIdentity(out ulong identity)
     {
-        if (_dirIndex >= 0 && _nameOrStore is ScanTreeStore store)
+        if (DirIndex >= 0 && _nameOrStore is ScanTreeStore store)
         {
             lock (store.FacadeLock)
             {
-                identity = store.GetDirectoryIdentity(_dirIndex);
+                identity = store.GetDirectoryIdentity(DirIndex);
                 return identity != 0;
             }
         }
@@ -564,7 +565,7 @@ public class DirectorySpace : SpaceBase
 
     internal bool IsAttachedTo(DirectorySpace parent)
     {
-        if (_dirIndex < 0 || parent._dirIndex < 0 || !ReferenceEquals(Store, parent.Store))
+        if (DirIndex < 0 || parent.DirIndex < 0 || !ReferenceEquals(Store, parent.Store))
         {
             return false;
         }
@@ -573,18 +574,18 @@ public class DirectorySpace : SpaceBase
 
         lock (store.FacadeLock)
         {
-            return IsAttachedToLocked(store, parent._dirIndex);
+            return IsAttachedToLocked(store, parent.DirIndex);
         }
     }
 
     internal bool IsAttachedToLocked(ScanTreeStore store, int parentIndex)
     {
-        if (_dirIndex < 0 || !ReferenceEquals(_nameOrStore, store))
+        if (DirIndex < 0 || !ReferenceEquals(_nameOrStore, store))
         {
             return false;
         }
 
-        ref readonly var entry = ref store.GetDirectoryRef(_dirIndex);
+        ref readonly var entry = ref store.GetDirectoryRef(DirIndex);
         return entry.ParentIndex == parentIndex && !entry.IsDetached;
     }
 
@@ -594,7 +595,7 @@ public class DirectorySpace : SpaceBase
         {
             lock (store.FacadeLock)
             {
-                var count = _dirIndex >= 0 ? store.GetDirectoryRef(_dirIndex).FileCount : _fileCount;
+                var count = DirIndex >= 0 ? store.GetDirectoryRef(DirIndex).FileCount : _fileCount;
                 ArgumentOutOfRangeException.ThrowIfNegative(index);
                 ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, count);
 
@@ -625,10 +626,10 @@ public class DirectorySpace : SpaceBase
 
     internal bool NameEquals(ReadOnlySpan<char> value, StringComparison comparison)
     {
-        if (_dirIndex >= 0)
+        if (DirIndex >= 0)
         {
             var arenaStore = (ScanTreeStore)_nameOrStore;
-            return arenaStore.Names.Equals(arenaStore.GetDirectoryRef(_dirIndex).NameId, value, comparison);
+            return arenaStore.Names.Equals(arenaStore.GetDirectoryRef(DirIndex).NameId, value, comparison);
         }
 
         if (_nameOrStore is ScanTreeStore store)
@@ -641,10 +642,10 @@ public class DirectorySpace : SpaceBase
 
     internal ref FileEntry GetFileEntryRef(int index)
     {
-        if (_dirIndex >= 0)
+        if (DirIndex >= 0)
         {
             var arenaStore = (ScanTreeStore)_nameOrStore;
-            ref readonly var entry = ref arenaStore.GetDirectoryRef(_dirIndex);
+            ref readonly var entry = ref arenaStore.GetDirectoryRef(DirIndex);
             ArgumentOutOfRangeException.ThrowIfNegative(index);
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, entry.FileCount);
             return ref arenaStore.GetWritableSpan(entry.FileStart, entry.FileCount)[index];
@@ -702,6 +703,7 @@ public class DirectorySpace : SpaceBase
                 State = file.State,
                 Flags = file.GetFlags(),
             };
+
             size += file.Size;
             file.BindToSlab(this, i);
             store.RegisterFacade(this, i, file);
@@ -716,9 +718,9 @@ public class DirectorySpace : SpaceBase
 
     internal void SetAggregatedTotals(long totalSize, int totalFileCount, int totalDirectoryCount)
     {
-        if (_dirIndex >= 0)
+        if (DirIndex >= 0)
         {
-            ref var entry = ref ((ScanTreeStore)_nameOrStore).GetDirectoryRef(_dirIndex);
+            ref var entry = ref ((ScanTreeStore)_nameOrStore).GetDirectoryRef(DirIndex);
             entry.TotalSize = totalSize;
             entry.TotalFileCount = totalFileCount;
             entry.TotalDirCount = totalDirectoryCount;
@@ -775,7 +777,7 @@ public class DirectorySpace : SpaceBase
     {
         return child switch
         {
-            DirectorySpace subDir => _dirIndex >= 0 ? subDir.IsAttachedTo(this) : Array.IndexOf(_subDirectories, subDir) >= 0,
+            DirectorySpace subDir => DirIndex >= 0 ? subDir.IsAttachedTo(this) : Array.IndexOf(_subDirectories, subDir) >= 0,
             FileSpace file => file.IsAttachedTo(this),
             _ => false,
         };
@@ -783,9 +785,9 @@ public class DirectorySpace : SpaceBase
 
     internal bool HasMarkedSelfOrChild()
     {
-        if (_dirIndex >= 0)
+        if (DirIndex >= 0)
         {
-            return ((ScanTreeStore)_nameOrStore).HasMarkedInSubtree(_dirIndex);
+            return ((ScanTreeStore)_nameOrStore).HasMarkedInSubtree(DirIndex);
         }
 
         if (IsDeleted)
@@ -816,9 +818,9 @@ public class DirectorySpace : SpaceBase
 
     internal void CollectMarked(List<SpaceBase> destination)
     {
-        if (_dirIndex >= 0)
+        if (DirIndex >= 0)
         {
-            ((ScanTreeStore)_nameOrStore).CollectMarkedInSubtree(_dirIndex, destination);
+            ((ScanTreeStore)_nameOrStore).CollectMarkedInSubtree(DirIndex, destination);
             return;
         }
 
@@ -851,9 +853,9 @@ public class DirectorySpace : SpaceBase
             Restore();
         }
 
-        if (_dirIndex >= 0)
+        if (DirIndex >= 0)
         {
-            ((ScanTreeStore)_nameOrStore).RestoreDirectoryRecursive(_dirIndex);
+            ((ScanTreeStore)_nameOrStore).RestoreDirectoryRecursive(DirIndex);
             return;
         }
 
@@ -877,9 +879,9 @@ public class DirectorySpace : SpaceBase
     {
         if (Volatile.Read(ref _nameOrStore) is ScanTreeStore store)
         {
-            if (_dirIndex >= 0)
+            if (DirIndex >= 0)
             {
-                ref readonly var entry = ref store.GetDirectoryRef(_dirIndex);
+                ref readonly var entry = ref store.GetDirectoryRef(DirIndex);
 
                 if ((uint)index < (uint)entry.FileCount)
                 {
@@ -900,9 +902,9 @@ public class DirectorySpace : SpaceBase
 
     internal bool HasAddedChild()
     {
-        if (_dirIndex >= 0)
+        if (DirIndex >= 0)
         {
-            return ((ScanTreeStore)_nameOrStore).HasAddedChildInDirectory(_dirIndex);
+            return ((ScanTreeStore)_nameOrStore).HasAddedChildInDirectory(DirIndex);
         }
 
         for (var i = 0; i < _subDirectories.Length; i++)
@@ -928,9 +930,9 @@ public class DirectorySpace : SpaceBase
 
     internal bool HasMarkedChild()
     {
-        if (_dirIndex >= 0)
+        if (DirIndex >= 0)
         {
-            return ((ScanTreeStore)_nameOrStore).HasMarkedChildInDirectory(_dirIndex);
+            return ((ScanTreeStore)_nameOrStore).HasMarkedChildInDirectory(DirIndex);
         }
 
         for (var i = 0; i < _subDirectories.Length; i++)
@@ -956,19 +958,19 @@ public class DirectorySpace : SpaceBase
 
     protected override SpaceBase? GetParent()
     {
-        if (_dirIndex < 0)
+        if (DirIndex < 0)
         {
             return base.GetParent();
         }
 
         var store = (ScanTreeStore)_nameOrStore;
-        var parentIndex = store.GetDirectoryRef(_dirIndex).ParentIndex;
-        return parentIndex >= 0 ? store.GetOrCreateDirectoryFacade(parentIndex) : store.GetSyntheticParent(_dirIndex);
+        var parentIndex = store.GetDirectoryRef(DirIndex).ParentIndex;
+        return parentIndex >= 0 ? store.GetOrCreateDirectoryFacade(parentIndex) : store.GetSyntheticParent(DirIndex);
     }
 
     protected override void SetParent(SpaceBase? value)
     {
-        if (_dirIndex < 0)
+        if (DirIndex < 0)
         {
             base.SetParent(value);
             return;
@@ -976,27 +978,27 @@ public class DirectorySpace : SpaceBase
 
         var store = (ScanTreeStore)_nameOrStore;
 
-        if (store.GetDirectoryRef(_dirIndex).ParentIndex < 0)
+        if (store.GetDirectoryRef(DirIndex).ParentIndex < 0)
         {
-            store.SetSyntheticParent(_dirIndex, value);
+            store.SetSyntheticParent(DirIndex, value);
         }
     }
 
     protected override string GetAbsolutePath()
     {
-        return _dirIndex >= 0 ? BuildArenaPath(leafName: null) : base.GetAbsolutePath();
+        return DirIndex >= 0 ? BuildArenaPath(leafName: null) : base.GetAbsolutePath();
     }
 
     protected override SpaceState GetState()
     {
-        return _dirIndex >= 0 ? ((ScanTreeStore)_nameOrStore).GetDirectoryRef(_dirIndex).State : base.GetState();
+        return DirIndex >= 0 ? ((ScanTreeStore)_nameOrStore).GetDirectoryRef(DirIndex).State : base.GetState();
     }
 
     protected override void SetState(SpaceState value)
     {
-        if (_dirIndex >= 0)
+        if (DirIndex >= 0)
         {
-            ((ScanTreeStore)_nameOrStore).GetDirectoryRef(_dirIndex).State = value;
+            ((ScanTreeStore)_nameOrStore).GetDirectoryRef(DirIndex).State = value;
             return;
         }
 
@@ -1005,14 +1007,14 @@ public class DirectorySpace : SpaceBase
 
     protected override long GetSize()
     {
-        return _dirIndex >= 0 ? ((ScanTreeStore)_nameOrStore).GetDirectoryRef(_dirIndex).Size : base.GetSize();
+        return DirIndex >= 0 ? ((ScanTreeStore)_nameOrStore).GetDirectoryRef(DirIndex).Size : base.GetSize();
     }
 
     protected override void SetSize(long value)
     {
-        if (_dirIndex >= 0)
+        if (DirIndex >= 0)
         {
-            ((ScanTreeStore)_nameOrStore).GetDirectoryRef(_dirIndex).Size = value;
+            ((ScanTreeStore)_nameOrStore).GetDirectoryRef(DirIndex).Size = value;
             return;
         }
 
@@ -1021,9 +1023,9 @@ public class DirectorySpace : SpaceBase
 
     protected override void DeleteInner()
     {
-        if (_dirIndex >= 0)
+        if (DirIndex >= 0)
         {
-            ((ScanTreeStore)_nameOrStore).DeleteDirectorySubtree(_dirIndex);
+            ((ScanTreeStore)_nameOrStore).DeleteDirectorySubtree(DirIndex);
             return;
         }
 
@@ -1047,9 +1049,9 @@ public class DirectorySpace : SpaceBase
 
     protected override void RestoreInner()
     {
-        if (_dirIndex >= 0)
+        if (DirIndex >= 0)
         {
-            ((ScanTreeStore)_nameOrStore).RestoreDirectorySubtree(_dirIndex);
+            ((ScanTreeStore)_nameOrStore).RestoreDirectorySubtree(DirIndex);
             return;
         }
 
@@ -1094,7 +1096,7 @@ public class DirectorySpace : SpaceBase
 
         lock (store.FacadeLock)
         {
-            ref readonly var entry = ref store.GetDirectoryRef(_dirIndex);
+            ref readonly var entry = ref store.GetDirectoryRef(DirIndex);
 
             if (entry.SubDirCount == 0)
             {
@@ -1121,9 +1123,9 @@ public class DirectorySpace : SpaceBase
         lock (store.FacadeLock)
         {
             var arenaDepth = 0;
-            var lastDir = _dirIndex;
+            var lastDir = DirIndex;
 
-            for (var cur = _dirIndex; cur >= 0 && arenaDepth < MaxArenaPathDepth; cur = store.GetDirectoryRef(cur).ParentIndex)
+            for (var cur = DirIndex; cur >= 0 && arenaDepth < MaxArenaPathDepth; cur = store.GetDirectoryRef(cur).ParentIndex)
             {
                 arenaDepth++;
                 lastDir = cur;
@@ -1148,7 +1150,7 @@ public class DirectorySpace : SpaceBase
 
             var step = 0;
 
-            for (var cur = _dirIndex; cur >= 0 && step < arenaDepth; cur = store.GetDirectoryRef(cur).ParentIndex)
+            for (var cur = DirIndex; cur >= 0 && step < arenaDepth; cur = store.GetDirectoryRef(cur).ParentIndex)
             {
                 segments[--index] = store.Names.GetString(store.GetDirectoryRef(cur).NameId);
                 step++;
@@ -1194,7 +1196,7 @@ public class DirectorySpace : SpaceBase
                 ancestor = ancestor.Parent as DirectorySpace;
             }
 
-            store ??= new ScanTreeStore();
+            store ??= new();
             NodeTag = store.Names.Intern((string)_nameOrStore);
             Volatile.Write(ref _nameOrStore, store);
             return store;
@@ -1203,10 +1205,10 @@ public class DirectorySpace : SpaceBase
 
     private Span<FileEntry> GetWritableFileEntries()
     {
-        if (_dirIndex >= 0)
+        if (DirIndex >= 0)
         {
             var arenaStore = (ScanTreeStore)_nameOrStore;
-            ref readonly var entry = ref arenaStore.GetDirectoryRef(_dirIndex);
+            ref readonly var entry = ref arenaStore.GetDirectoryRef(DirIndex);
             return entry.FileCount > 0 ? arenaStore.GetWritableSpan(entry.FileStart, entry.FileCount) : Span<FileEntry>.Empty;
         }
 
@@ -1246,12 +1248,12 @@ public class DirectorySpace : SpaceBase
     /// <returns>Максимальный размер среди подкаталогов.</returns>
     private long GetMaxSize()
     {
-        if (_dirIndex >= 0)
+        if (DirIndex >= 0)
         {
             var store = (ScanTreeStore)_nameOrStore;
-            var maxArena = store.GetDirectoryRef(_dirIndex).TotalSize;
+            var maxArena = store.GetDirectoryRef(DirIndex).TotalSize;
             var stackArena = new Stack<int>();
-            stackArena.Push(_dirIndex);
+            stackArena.Push(DirIndex);
 
             while (stackArena.Count > 0)
             {

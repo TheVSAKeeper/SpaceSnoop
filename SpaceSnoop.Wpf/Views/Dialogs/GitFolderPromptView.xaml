@@ -23,11 +23,11 @@
         <StackPanel Grid.Row="0"
                     Orientation="Horizontal">
             <icons:VectorIcon Glyph="{x:Static icons:IconKind.GitBranch}"
-                                      Width="20"
-                                      Height="20"
-                                      VerticalAlignment="Center"
-                                      Margin="0,0,10,0"
-                                      Foreground="{DynamicResource Accent.Text}" />
+                              Width="20"
+                              Height="20"
+                              VerticalAlignment="Center"
+                              Margin="0,0,10,0"
+                              Foreground="{DynamicResource Accent.Text}" />
             <TextBlock Text="{Binding Title}"
                        Style="{StaticResource DialogTitle}"
                        VerticalAlignment="Center" />
@@ -49,7 +49,7 @@
         </StackPanel>
 
         <keepshell:FirstFitPanel Grid.Row="2"
-                             Margin="0,22,0,0">
+                                 Margin="0,22,0,0">
             <keepshell:FirstFitPanel.Resources>
                 <Style x:Key="Git.Keep"
                        TargetType="Button"

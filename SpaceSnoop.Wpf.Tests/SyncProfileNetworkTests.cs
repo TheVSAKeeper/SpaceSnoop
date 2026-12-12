@@ -1,6 +1,5 @@
 ﻿using KeepShell.Testing;
 using Microsoft.Extensions.Logging.Abstractions;
-using SpaceSnoop.Core;
 using SpaceSnoop.Wpf.Bootstrap;
 using SpaceSnoop.Wpf.Bootstrap.Platform;
 using SpaceSnoop.Wpf.Bootstrap.Schedule;
@@ -20,7 +19,7 @@ public class SyncProfileNetworkTests
         var schedule = CreateSchedule();
         var profile = new SyncProfileViewModel(
             schedule,
-            new SyncProfile
+            new()
             {
                 Id = "p1",
                 Name = "NAS",
@@ -56,39 +55,6 @@ public class SyncProfileNetworkTests
     }
 
     [Test]
-    public async Task Согласие_на_сетевое_удаление_сохраняется_только_после_записи_и_для_этого_приёмника()
-    {
-        var schedule = CreateSchedule();
-        var profile = new SyncProfileViewModel(
-            schedule,
-            new SyncProfile
-            {
-                Id = "p1",
-                Left = @"C:\Local",
-                Right = @"\\nas\backup",
-                Mirror = true,
-            });
-        schedule.Profiles.Add(profile);
-
-        profile.EditCommand.Execute(null);
-        profile.AllowPermanentNetworkDelete = true;
-        Assert.That(profile.ToModel().PermanentNetworkDeleteTarget, Is.Null);
-
-        await profile.SaveCommand.ExecuteAsync(null);
-        var saved = SyncProfileStore.Find(schedule.Settings, profile.Id);
-        Assert.That(saved?.PermanentNetworkDeleteTarget, Is.EqualTo(@"\\nas\backup"));
-
-        profile.EditCommand.Execute(null);
-        profile.RightPath = @"\\nas\another-backup";
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(profile.AllowPermanentNetworkDelete, Is.False);
-            Assert.That(profile.ToModel().PermanentNetworkDeleteTarget, Is.Null);
-        }
-    }
-
-    [Test]
     public async Task Неполный_и_зависший_UNC_отклоняются_при_включении_расписания_без_зависания()
     {
         var previousProbe = PathProbe.DirectoryExists;
@@ -113,7 +79,7 @@ public class SyncProfileNetworkTests
             var schedule = CreateSchedule();
             var incomplete = new SyncProfileViewModel(
                 schedule,
-                new SyncProfile
+                new()
                 {
                     Id = "inc",
                     Name = "Неполный",
@@ -132,7 +98,7 @@ public class SyncProfileNetworkTests
 
             var hung = new SyncProfileViewModel(
                 schedule,
-                new SyncProfile
+                new()
                 {
                     Id = "hung",
                     Name = "Зависший",
@@ -204,7 +170,7 @@ public class SyncProfileNetworkTests
                 Right = @"C:\Target",
             };
 
-            var hungResult = await OverviewPipeline.ClassifyAsync(hungProfile, timeoutMs: 80, CancellationToken.None)
+            var hungResult = await OverviewPipeline.ClassifyAsync(hungProfile, 80, CancellationToken.None)
                 .WaitAsync(TimeSpan.FromSeconds(3));
 
             using (Assert.EnterMultipleScope())
@@ -217,6 +183,40 @@ public class SyncProfileNetworkTests
         {
             release.Set();
             PathProbe.DirectoryExists = previousProbe;
+        }
+    }
+
+    [Test]
+    public async Task Согласие_на_сетевое_удаление_сохраняется_только_после_записи_и_для_этого_приёмника()
+    {
+        var schedule = CreateSchedule();
+        var profile = new SyncProfileViewModel(
+            schedule,
+            new()
+            {
+                Id = "p1",
+                Left = @"C:\Local",
+                Right = @"\\nas\backup",
+                Mirror = true,
+            });
+
+        schedule.Profiles.Add(profile);
+
+        profile.EditCommand.Execute(null);
+        profile.AllowPermanentNetworkDelete = true;
+        Assert.That(profile.ToModel().PermanentNetworkDeleteTarget, Is.Null);
+
+        await profile.SaveCommand.ExecuteAsync(null);
+        var saved = SyncProfileStore.Find(schedule.Settings, profile.Id);
+        Assert.That(saved?.PermanentNetworkDeleteTarget, Is.EqualTo(@"\\nas\backup"));
+
+        profile.EditCommand.Execute(null);
+        profile.RightPath = @"\\nas\another-backup";
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(profile.AllowPermanentNetworkDelete, Is.False);
+            Assert.That(profile.ToModel().PermanentNetworkDeleteTarget, Is.Null);
         }
     }
 

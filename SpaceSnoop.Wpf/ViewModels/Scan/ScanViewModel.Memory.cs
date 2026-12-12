@@ -32,6 +32,70 @@ public sealed partial class ScanViewModel
         return usedMft ? ScanMemoryAction.ReclaimMft : ScanMemoryAction.None;
     }
 
+    internal static bool ShouldCollectBeforeScan(long releasedNodes, bool hasUsnCache)
+    {
+        return !hasUsnCache && releasedNodes >= AppDefaults.ScanMemoryReturnMinNodes;
+    }
+
+    internal Task<ScanMemoryReturnOutcome> ScheduleReturnScanMemory(DirectorySpace result, bool usedMft)
+    {
+        return ScheduleReturnScanMemory(result, usedMft, Volatile.Read(ref _scanVersion));
+    }
+
+    internal Task<ScanMemoryReturnOutcome> ScheduleReturnScanMemory(DirectorySpace result, bool usedMft, bool usedUsn)
+    {
+        return ScheduleReturnScanMemory(result, usedMft, Volatile.Read(ref _scanVersion), usedUsn);
+    }
+
+    internal Task<ScanMemoryReturnOutcome> ScheduleReturnScanMemory(
+        DirectorySpace result,
+        bool usedMft,
+        int expectedVersion,
+        bool usedUsn = false)
+    {
+        if (expectedVersion != Volatile.Read(ref _scanVersion))
+        {
+            return Task.FromResult(ScanMemoryReturnOutcome.Cancelled);
+        }
+
+        CancelPendingMemoryReturn();
+
+        if (((long)result.TotalFileCount + result.TotalDirectoryCount) < AppDefaults.ScanMemoryReturnMinNodes)
+        {
+            var skipped = Task.FromResult(ScanMemoryReturnOutcome.Skipped);
+            PendingMemoryReturn = skipped;
+            return skipped;
+        }
+
+        var reclaimMft = usedMft && !usedUsn;
+        var returnMemoryAfterScan = Preferences.ReturnMemoryAfterScan;
+
+        if (!returnMemoryAfterScan && !reclaimMft)
+        {
+            var skipped = Task.FromResult(ScanMemoryReturnOutcome.Skipped);
+            PendingMemoryReturn = skipped;
+            return skipped;
+        }
+
+        var handle = new DeferredMemoryReturn();
+        Interlocked.Exchange(ref _memoryReturn, handle)?.Cancel();
+
+        if (expectedVersion != Volatile.Read(ref _scanVersion))
+        {
+            if (ReferenceEquals(Interlocked.CompareExchange(ref _memoryReturn, null, handle), handle))
+            {
+                handle.Cancel();
+            }
+
+            handle.Release();
+            return Task.FromResult(ScanMemoryReturnOutcome.Cancelled);
+        }
+
+        var task = RunDeferredReturnScanMemoryAsync(result, reclaimMft, expectedVersion, handle);
+        PendingMemoryReturn = task;
+        return task;
+    }
+
     private async Task ScanAfterRescanPromptAsync(string path, bool knownExists = false)
     {
         if (string.IsNullOrWhiteSpace(path) || UncPath.IsIncompleteUnc(path) || IsBusy || _isPreparing)
@@ -156,11 +220,6 @@ public sealed partial class ScanViewModel
         return candidates.Length > 0;
     }
 
-    internal static bool ShouldCollectBeforeScan(long releasedNodes, bool hasUsnCache)
-    {
-        return !hasUsnCache && releasedNodes >= AppDefaults.ScanMemoryReturnMinNodes;
-    }
-
     private bool ReleaseBeforeScan(DirectoryInfo directory)
     {
         if (!ReleasePreviousResult(directory, out var releasedNodes))
@@ -239,65 +298,6 @@ public sealed partial class ScanViewModel
         Interlocked.Exchange(ref _memoryReturn, null)?.Cancel();
     }
 
-    internal Task<ScanMemoryReturnOutcome> ScheduleReturnScanMemory(DirectorySpace result, bool usedMft)
-    {
-        return ScheduleReturnScanMemory(result, usedMft, Volatile.Read(ref _scanVersion));
-    }
-
-    internal Task<ScanMemoryReturnOutcome> ScheduleReturnScanMemory(DirectorySpace result, bool usedMft, bool usedUsn)
-    {
-        return ScheduleReturnScanMemory(result, usedMft, Volatile.Read(ref _scanVersion), usedUsn);
-    }
-
-    internal Task<ScanMemoryReturnOutcome> ScheduleReturnScanMemory(
-        DirectorySpace result,
-        bool usedMft,
-        int expectedVersion,
-        bool usedUsn = false)
-    {
-        if (expectedVersion != Volatile.Read(ref _scanVersion))
-        {
-            return Task.FromResult(ScanMemoryReturnOutcome.Cancelled);
-        }
-
-        CancelPendingMemoryReturn();
-
-        if (((long)result.TotalFileCount + result.TotalDirectoryCount) < AppDefaults.ScanMemoryReturnMinNodes)
-        {
-            var skipped = Task.FromResult(ScanMemoryReturnOutcome.Skipped);
-            PendingMemoryReturn = skipped;
-            return skipped;
-        }
-
-        var reclaimMft = usedMft && !usedUsn;
-        var returnMemoryAfterScan = Preferences.ReturnMemoryAfterScan;
-
-        if (!returnMemoryAfterScan && !reclaimMft)
-        {
-            var skipped = Task.FromResult(ScanMemoryReturnOutcome.Skipped);
-            PendingMemoryReturn = skipped;
-            return skipped;
-        }
-
-        var handle = new DeferredMemoryReturn();
-        Interlocked.Exchange(ref _memoryReturn, handle)?.Cancel();
-
-        if (expectedVersion != Volatile.Read(ref _scanVersion))
-        {
-            if (ReferenceEquals(Interlocked.CompareExchange(ref _memoryReturn, null, handle), handle))
-            {
-                handle.Cancel();
-            }
-
-            handle.Release();
-            return Task.FromResult(ScanMemoryReturnOutcome.Cancelled);
-        }
-
-        var task = RunDeferredReturnScanMemoryAsync(result, reclaimMft, expectedVersion, handle);
-        PendingMemoryReturn = task;
-        return task;
-    }
-
     private async Task<ScanMemoryReturnOutcome> RunDeferredReturnScanMemoryAsync(
         DirectorySpace result,
         bool usedMft,
@@ -306,7 +306,7 @@ public sealed partial class ScanViewModel
     {
         try
         {
-            return await ReturnScanMemoryAsync(result, usedMft, expectedVersion, reportPhase: null, handle.Token)
+            return await ReturnScanMemoryAsync(result, usedMft, expectedVersion, null, handle.Token)
                 .ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (handle.Token.IsCancellationRequested)

@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using System.Globalization;
+using System.IO;
 
 namespace SpaceSnoop.Wpf.ViewModels.Dialogs;
 
@@ -71,7 +72,15 @@ public sealed partial class DeleteProgressDialogViewModel
         {
             var recycledDone = Items.Count(static row => !row.IsPermanent && row.State == DeleteRowState.Done);
             var permanentDone = Items.Count(static row => row.IsPermanent && row.State == DeleteRowState.Done);
-            return Strings.Format_Dialog_Delete_SummaryMixed(head, recycledDone, _recycleCount, permanentDone, _permanentCount, SizeFormatter.Format(_freedBytes), errors, partial);
+            return Strings.Format_Dialog_Delete_SummaryMixed(
+                head,
+                recycledDone,
+                _recycleCount,
+                permanentDone,
+                _permanentCount,
+                SizeFormatter.Format(_freedBytes),
+                errors,
+                partial);
         }
 
         if (_allPermanent)
@@ -107,11 +116,12 @@ public sealed partial class DeleteProgressDialogViewModel
                 index++;
             }
 
-            segments.Add(new(
-                start,
-                index - start,
-                permanent ? 1 : AppDefaults.DeleteRecycleChunkSize,
-                permanent ? permanentCallbacks : recycleCallbacks));
+            segments.Add(
+                new(
+                    start,
+                    index - start,
+                    permanent ? 1 : AppDefaults.DeleteRecycleChunkSize,
+                    permanent ? permanentCallbacks : recycleCallbacks));
         }
 
         return segments;
@@ -141,11 +151,12 @@ public sealed partial class DeleteProgressDialogViewModel
         try
         {
             var modeLabel = isMixed
-                ? string.Format(System.Globalization.CultureInfo.InvariantCulture, "Recycle Bin: {0}, permanent: {1}", _recycleCount, _permanentCount)
+                ? string.Format(CultureInfo.InvariantCulture, "Recycle Bin: {0}, permanent: {1}", _recycleCount, _permanentCount)
                 : _allPermanent
                     ? "permanent"
                     : "Recycle Bin";
-            Journal(string.Format(System.Globalization.CultureInfo.InvariantCulture, "[{0}] Deleting {1} item(s) ({2})", $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}", Items.Count, modeLabel));
+
+            Journal(string.Format(CultureInfo.InvariantCulture, "[{0}] Deleting {1} item(s) ({2})", $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}", Items.Count, modeLabel));
 
             DeleteBatch.RunSegments(
                 paths,

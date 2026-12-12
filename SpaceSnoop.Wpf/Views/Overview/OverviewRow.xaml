@@ -82,8 +82,7 @@
                              HorizontalAlignment="Stretch"
                              AutomationProperties.Name="{x:Static l:Strings.Overview_Row_DirectionName}" />
 
-                    <StackPanel
-                        Visibility="{Binding WinnerApplicable, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel Visibility="{Binding WinnerApplicable, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="{x:Static l:Strings.Overview_Row_Winner}"
                                    Style="{StaticResource TextBlock.Subtle}"
                                    Margin="0,12,0,4" />
@@ -109,11 +108,11 @@
             </Grid.ColumnDefinitions>
 
             <icons:VectorIcon Grid.Column="0"
-                                      Kind="{Binding StatusIconKind}"
-                                      Width="22"
-                                      Height="22"
-                                      VerticalAlignment="Center"
-                                      Margin="0,0,14,0">
+                              Kind="{Binding StatusIconKind}"
+                              Width="22"
+                              Height="22"
+                              VerticalAlignment="Center"
+                              Margin="0,0,14,0">
                 <icons:VectorIcon.Style>
                     <Style TargetType="icons:VectorIcon">
                         <Setter Property="Foreground"
@@ -189,11 +188,11 @@
                             Visibility="{Binding ShowNewerBadge, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}"
                             ToolTip="{Binding NewerBadgeTooltip}">
                     <icons:VectorIcon Kind="{Binding NewerBadgeIconKind}"
-                                              Width="12"
-                                              Height="12"
-                                              VerticalAlignment="Center"
-                                              Margin="0,0,7,0"
-                                              Style="{StaticResource FreshIcon}" />
+                                      Width="12"
+                                      Height="12"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,7,0"
+                                      Style="{StaticResource FreshIcon}" />
                     <TextBlock Text="{x:Static l:Strings.Overview_Row_Newer}"
                                Style="{StaticResource TextBlock.Subtle}"
                                VerticalAlignment="Center"
@@ -217,10 +216,10 @@
                         ToolTip="{x:Static l:Strings.Overview_Row_SyncTip}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.RefreshCw}"
-                                                  Width="14"
-                                                  Height="14"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,6,0" />
+                                          Width="14"
+                                          Height="14"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,6,0" />
                         <TextBlock Text="{x:Static l:Strings.Overview_Row_SyncShort}" />
                     </StackPanel>
                 </Button>
@@ -231,10 +230,10 @@
                         ToolTip="{x:Static l:Strings.Overview_Row_OpenTip}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.FolderSync}"
-                                                  Width="14"
-                                                  Height="14"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,6,0" />
+                                          Width="14"
+                                          Height="14"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,6,0" />
                         <TextBlock Text="{x:Static l:Strings.Overview_Row_Open}" />
                     </StackPanel>
                 </Button>
@@ -248,9 +247,9 @@
                               ToolTip="{x:Static l:Strings.Overview_Row_SettingsTip}"
                               AutomationProperties.Name="{x:Static l:Strings.Overview_Row_SettingsName}">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.Ellipsis}"
-                                              Width="15"
-                                              Height="15"
-                                              VerticalAlignment="Center" />
+                                      Width="15"
+                                      Height="15"
+                                      VerticalAlignment="Center" />
                 </ToggleButton>
 
                 <Popup PlacementTarget="{Binding ElementName=RowMoreToggle}"

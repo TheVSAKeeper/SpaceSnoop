@@ -7,9 +7,6 @@ namespace SpaceSnoop.Wpf.ViewModels.Dialogs;
 
 internal sealed class DeleteOperationDiagnostics
 {
-    internal static Action<IReadOnlyList<string>> RecycleChunk { get; set; } = RecycleBin.DeleteSilent;
-
-    internal static Action<string> RecycleSingle { get; set; } = RecycleBin.DeleteSilent;
     private readonly bool _permanent;
     private readonly int _totalItems;
     private readonly long _totalBytes;
@@ -26,6 +23,9 @@ internal sealed class DeleteOperationDiagnostics
     private int _fallbackCalls;
     private long _totalExistsTicks;
     private int _existsCalls;
+    internal static Action<IReadOnlyList<string>> RecycleChunk { get; set; } = RecycleBin.DeleteSilent;
+
+    internal static Action<string> RecycleSingle { get; set; } = RecycleBin.DeleteSilent;
 
     public DeleteOperationDiagnostics(
         bool permanent,
@@ -132,8 +132,11 @@ internal sealed class DeleteOperationDiagnostics
         if (deleteCalls > 0)
         {
             parts.Add(
-                Strings.Format_Dialog_Delete_DiagDeleteCalls(deleteCalls.ToString("N0"), FormatMilliseconds(Volatile.Read(ref _lastDeleteTicks)),
-                    FormatMilliseconds(Volatile.Read(ref _maximumDeleteTicks)), FormatMilliseconds(Interlocked.Read(ref _totalDeleteTicks))));
+                Strings.Format_Dialog_Delete_DiagDeleteCalls(
+                    deleteCalls.ToString("N0"),
+                    FormatMilliseconds(Volatile.Read(ref _lastDeleteTicks)),
+                    FormatMilliseconds(Volatile.Read(ref _maximumDeleteTicks)),
+                    FormatMilliseconds(Interlocked.Read(ref _totalDeleteTicks))));
         }
 
         var existsCalls = Volatile.Read(ref _existsCalls);
@@ -164,7 +167,8 @@ internal sealed class DeleteOperationDiagnostics
         {
             return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or PathTooLongException or SecurityException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or PathTooLongException
+            or SecurityException)
         {
             return false;
         }

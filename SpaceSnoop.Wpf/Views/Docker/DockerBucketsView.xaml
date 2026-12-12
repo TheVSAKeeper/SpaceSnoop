@@ -40,10 +40,10 @@
                         AutomationProperties.Name="{x:Static l:Strings.Docker_RefreshButton}"
                         ToolTip="{x:Static l:Strings.Docker_Buckets_PollTip}">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.RefreshCw}"
-                                              Width="16"
-                                              Height="16"
-                                              HorizontalAlignment="Center"
-                                              VerticalAlignment="Center" />
+                                      Width="16"
+                                      Height="16"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center" />
                 </Button>
             </Grid>
 
@@ -61,19 +61,28 @@
                                     <ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Margin="0,0,12,0">
-                                    <TextBlock Text="{Binding Title}" FontWeight="Medium" TextWrapping="Wrap" />
-                                    <TextBlock Text="{Binding Count, StringFormat={x:Static l:Strings.Docker_Buckets_CountFormat}}"
-                                               Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Title}"
+                                               FontWeight="Medium"
+                                               TextWrapping="Wrap" />
+                                    <TextBlock
+                                        Text="{Binding Count, StringFormat={x:Static l:Strings.Docker_Buckets_CountFormat}}"
+                                        Style="{StaticResource Caption}"
+                                        TextWrapping="Wrap" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1">
-                                    <TextBlock Text="{Binding SizeText}" Style="{StaticResource TextBlock.Mono}"
+                                    <TextBlock Text="{Binding SizeText}"
+                                               Style="{StaticResource TextBlock.Mono}"
                                                TextAlignment="Right" />
-                                    <TextBlock Text="{Binding ReclaimText, StringFormat={x:Static l:Strings.Docker_Buckets_ReclaimFormat}}"
-                                               Style="{StaticResource Caption}" TextAlignment="Right" TextWrapping="Wrap" />
+                                    <TextBlock
+                                        Text="{Binding ReclaimText, StringFormat={x:Static l:Strings.Docker_Buckets_ReclaimFormat}}"
+                                        Style="{StaticResource Caption}"
+                                        TextAlignment="Right"
+                                        TextWrapping="Wrap" />
                                 </StackPanel>
 
                                 <Border x:Name="BucketTrack"
-                                        Grid.Row="1" Grid.ColumnSpan="2"
+                                        Grid.Row="1"
+                                        Grid.ColumnSpan="2"
                                         Height="4"
                                         Margin="0,6,0,0"
                                         Background="{DynamicResource Bg.SurfaceMute}"

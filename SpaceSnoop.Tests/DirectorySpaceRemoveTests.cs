@@ -51,6 +51,33 @@ public class DirectorySpaceRemoveTests
         }
     }
 
+    [Test]
+    public void Remove_AllFiles_LeavesEmptyDirectory()
+    {
+        var parentDir = new DirectoryInfo(_tempDir);
+        var parent = new DirectorySpace(parentDir.Name, null, parentDir.CreationTime, parentDir.LastAccessTime);
+
+        var pathA = Path.Combine(_tempDir, "a.bin");
+        var pathB = Path.Combine(_tempDir, "b.bin");
+        File.WriteAllBytes(pathA, new byte[100]);
+        File.WriteAllBytes(pathB, new byte[200]);
+        FileInfo[] files = [new(pathA), new(pathB)];
+        parent.AddFiles(files.AsSpan());
+
+        var fileA = parent.Files[0];
+        var fileB = parent.Files[1];
+
+        parent.Remove(fileA);
+        parent.Remove(fileB);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(parent.Files, Is.Empty);
+            Assert.That(parent.TotalFileCount, Is.Zero);
+            Assert.That(parent.TotalSize, Is.Zero);
+        }
+    }
+
     [TestCase(0)]
     [TestCase(1)]
     [TestCase(2)]
@@ -152,33 +179,6 @@ public class DirectorySpaceRemoveTests
                 root.SubDirectories,
                 Does.Not.Contain(sub1),
                 "Подкаталог удалён из коллекции SubDirectories");
-        }
-    }
-
-    [Test]
-    public void Remove_AllFiles_LeavesEmptyDirectory()
-    {
-        var parentDir = new DirectoryInfo(_tempDir);
-        var parent = new DirectorySpace(parentDir.Name, null, parentDir.CreationTime, parentDir.LastAccessTime);
-
-        var pathA = Path.Combine(_tempDir, "a.bin");
-        var pathB = Path.Combine(_tempDir, "b.bin");
-        File.WriteAllBytes(pathA, new byte[100]);
-        File.WriteAllBytes(pathB, new byte[200]);
-        FileInfo[] files = [new(pathA), new(pathB)];
-        parent.AddFiles(files.AsSpan());
-
-        var fileA = parent.Files[0];
-        var fileB = parent.Files[1];
-
-        parent.Remove(fileA);
-        parent.Remove(fileB);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(parent.Files, Is.Empty);
-            Assert.That(parent.TotalFileCount, Is.Zero);
-            Assert.That(parent.TotalSize, Is.Zero);
         }
     }
 

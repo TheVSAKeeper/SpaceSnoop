@@ -6,6 +6,16 @@ namespace SpaceSnoop.Wpf.Tests;
 public class AgentBackendChoiceTests
 {
     [Test]
+    public void Antigravity_предлагается_когда_другие_CLI_не_найдены()
+    {
+        var choice = AgentBackendChoice.From(
+            AgentBackendKind.Claude,
+            [Missing(AgentBackendKind.Claude), Found(AgentBackendKind.Antigravity)]);
+
+        Assert.That(choice.Suggested, Is.EqualTo(AgentBackendKind.Antigravity));
+    }
+
+    [Test]
     public void Выбранного_CLI_нет_и_единственный_найденный_становится_предложением()
     {
         var choice = AgentBackendChoice.From(
@@ -74,14 +84,6 @@ public class AgentBackendChoiceTests
             Assert.That(choice.Suggested, Is.Null);
             Assert.That(choice.Alternatives, Is.Empty);
         });
-    }
-
-    [Test]
-    public void Antigravity_предлагается_когда_другие_CLI_не_найдены()
-    {
-        var choice = AgentBackendChoice.From(AgentBackendKind.Claude,
-            [Missing(AgentBackendKind.Claude), Found(AgentBackendKind.Antigravity)]);
-        Assert.That(choice.Suggested, Is.EqualTo(AgentBackendKind.Antigravity));
     }
 
     [Test]

@@ -4,12 +4,11 @@ namespace SpaceSnoop.Wpf.Bootstrap;
 
 public sealed class ToastNotifier
 {
-    private static string UndoCaption => Strings.Toast_Undo;
-
     private readonly ToastHostViewModel _toasts;
     private readonly ShellPreferences _prefs;
     private Action? _lastUndo;
     private ToastViewModel? _lastUndoToast;
+    private static string UndoCaption => Strings.Toast_Undo;
 
     public ToastNotifier(ToastHostViewModel toasts, ShellPreferences prefs)
     {

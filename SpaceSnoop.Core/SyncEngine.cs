@@ -3,6 +3,7 @@ using Microsoft.VisualBasic.FileIO;
 using Microsoft.Win32.SafeHandles;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Security;
 
@@ -56,7 +57,7 @@ public sealed class SyncEngine
 
     public SyncReport Execute(ComparisonResult comparisonResult, CancellationToken cancel, IProgress<OperationProgress>? progress = null)
     {
-        return Execute(comparisonResult, new SyncReport(), cancel, progress);
+        return Execute(comparisonResult, new(), cancel, progress);
     }
 
     public SyncReport Execute(ComparisonResult comparisonResult, SyncReport report, CancellationToken cancel, IProgress<OperationProgress>? progress = null)
@@ -100,6 +101,41 @@ public sealed class SyncEngine
         Func<string, bool> supportsRecycleBin)
     {
         return FindPermanentNetworkDeletePath(comparisonResult, supportsRecycleBin, new());
+    }
+
+    public void Verify(SyncReport report, string leftBase, string rightBase, CancellationToken cancel)
+    {
+        foreach (var item in report.Applied)
+        {
+            if (cancel.IsCancellationRequested)
+            {
+                return;
+            }
+
+            var leftPath = Path.Combine(leftBase, item.RelativePath);
+            var rightPath = Path.Combine(rightBase, item.RelativePath);
+
+            var reason = item.Action switch
+            {
+                SyncAction.CopyToRight => VerifyCopy(leftPath, rightPath),
+                SyncAction.CopyToLeft => VerifyCopy(rightPath, leftPath),
+                SyncAction.DeleteLeft => VerifyGone(leftPath),
+                SyncAction.DeleteRight => VerifyGone(rightPath),
+                _ => null,
+            };
+
+            if (reason is not null)
+            {
+                report.Mismatches.Add(new(item.RelativePath, item.Action, reason));
+            }
+        }
+
+        if (cancel.IsCancellationRequested)
+        {
+            return;
+        }
+
+        report.MarkVerified();
     }
 
     private static string? FindPermanentNetworkDeletePath(
@@ -168,41 +204,6 @@ public sealed class SyncEngine
         return Path.Combine(basePath, relativePath);
     }
 
-    public void Verify(SyncReport report, string leftBase, string rightBase, CancellationToken cancel)
-    {
-        foreach (var item in report.Applied)
-        {
-            if (cancel.IsCancellationRequested)
-            {
-                return;
-            }
-
-            var leftPath = Path.Combine(leftBase, item.RelativePath);
-            var rightPath = Path.Combine(rightBase, item.RelativePath);
-
-            var reason = item.Action switch
-            {
-                SyncAction.CopyToRight => VerifyCopy(leftPath, rightPath),
-                SyncAction.CopyToLeft => VerifyCopy(rightPath, leftPath),
-                SyncAction.DeleteLeft => VerifyGone(leftPath),
-                SyncAction.DeleteRight => VerifyGone(rightPath),
-                _ => null,
-            };
-
-            if (reason is not null)
-            {
-                report.Mismatches.Add(new(item.RelativePath, item.Action, reason));
-            }
-        }
-
-        if (cancel.IsCancellationRequested)
-        {
-            return;
-        }
-
-        report.MarkVerified();
-    }
-
     private static string? VerifyCopy(string source, string destination)
     {
         try
@@ -232,7 +233,7 @@ public sealed class SyncEngine
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
         {
-            return string.Format(System.Globalization.CultureInfo.InvariantCulture, "verification failed: {0}", ex.Message);
+            return string.Format(CultureInfo.InvariantCulture, "verification failed: {0}", ex.Message);
         }
     }
 
@@ -246,7 +247,7 @@ public sealed class SyncEngine
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
         {
-            return string.Format(System.Globalization.CultureInfo.InvariantCulture, "verification failed: {0}", ex.Message);
+            return string.Format(CultureInfo.InvariantCulture, "verification failed: {0}", ex.Message);
         }
     }
 
@@ -272,7 +273,7 @@ public sealed class SyncEngine
             }
         }
 
-        throw new IOException(string.Format(System.Globalization.CultureInfo.InvariantCulture, "Failed to reserve a temporary name next to \"{0}\"", destination));
+        throw new IOException(string.Format(CultureInfo.InvariantCulture, "Failed to reserve a temporary name next to \"{0}\"", destination));
     }
 
     private static bool TryCreateExclusive(string path)
@@ -365,7 +366,7 @@ public sealed class SyncEngine
             _ => "right is a file, left is a directory – resolve manually",
         };
 
-        report.Errors.Add(new(file.RelativePath, file.Action, string.Format(System.Globalization.CultureInfo.InvariantCulture, "action rejected: {0}", reason)));
+        report.Errors.Add(new(file.RelativePath, file.Action, string.Format(CultureInfo.InvariantCulture, "action rejected: {0}", reason)));
         _logger.SyncTypeConflictBlocked(file.Action, file.RelativePath, file.TypeConflict);
     }
 
@@ -443,7 +444,7 @@ public sealed class SyncEngine
     {
         if (Directory.Exists(destination))
         {
-            throw new IOException(string.Format(System.Globalization.CultureInfo.InvariantCulture, "Destination is occupied by a directory with the same name: {0}", destination));
+            throw new IOException(string.Format(CultureInfo.InvariantCulture, "Destination is occupied by a directory with the same name: {0}", destination));
         }
 
         EnsureDirectoryExists(destination);
@@ -524,11 +525,16 @@ public sealed class SyncEngine
     {
         if ((File.GetAttributes(ExtendedPath(rootPath)) & FileAttributes.ReparsePoint) != 0)
         {
-            throw new IOException(string.Format(System.Globalization.CultureInfo.InvariantCulture, "Directory is a link \"{0}\" – permanent deletion cancelled.", rootPath));
+            throw new IOException(string.Format(CultureInfo.InvariantCulture, "Directory is a link \"{0}\" – permanent deletion cancelled.", rootPath));
         }
 
         var expectedAction = rootDir.Action;
-        var options = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false };
+        var options = new EnumerationOptions
+        {
+            AttributesToSkip = 0,
+            IgnoreInaccessible = false,
+        };
+
         var stack = new Stack<(string Path, DirectoryComparison Plan)>();
         var directories = new List<(string Path, string RelativePath, SyncAction Action)>();
         var files = new List<(string Path, FileComparison Plan)>();
@@ -564,7 +570,7 @@ public sealed class SyncEngine
                 cancel.ThrowIfCancellationRequested();
                 if ((entry.Attributes & FileAttributes.ReparsePoint) != 0)
                 {
-                    throw new IOException(string.Format(System.Globalization.CultureInfo.InvariantCulture, "Link found inside directory \"{0}\" – permanent deletion cancelled.", entry.FullName));
+                    throw new IOException(string.Format(CultureInfo.InvariantCulture, "Link found inside directory \"{0}\" – permanent deletion cancelled.", entry.FullName));
                 }
 
                 if ((entry.Attributes & FileAttributes.Directory) != 0)
@@ -613,7 +619,7 @@ public sealed class SyncEngine
 
                 if ((directory.Attributes & FileAttributes.ReparsePoint) != 0)
                 {
-                    throw new IOException(string.Format(System.Globalization.CultureInfo.InvariantCulture, "Directory is a link \"{0}\" – permanent deletion cancelled.", dirPath));
+                    throw new IOException(string.Format(CultureInfo.InvariantCulture, "Directory is a link \"{0}\" – permanent deletion cancelled.", dirPath));
                 }
 
                 if ((directory.Attributes & FileAttributes.ReadOnly) != 0)
@@ -664,7 +670,7 @@ public sealed class SyncEngine
             || file.Length != size
             || file.LastWriteTime != modified)
         {
-            throw new IOException(string.Format(System.Globalization.CultureInfo.InvariantCulture, "File \"{0}\" changed after comparison – permanent deletion cancelled.", file.FullName));
+            throw new IOException(string.Format(CultureInfo.InvariantCulture, "File \"{0}\" changed after comparison – permanent deletion cancelled.", file.FullName));
         }
     }
 
@@ -745,7 +751,7 @@ public sealed class SyncEngine
 
             if ((info.FileAttributes & ((uint)FileAttributes.Directory | (uint)FileAttributes.ReparsePoint)) != 0)
             {
-                throw new IOException(string.Format(System.Globalization.CultureInfo.InvariantCulture, "File \"{0}\" changed after comparison – permanent deletion cancelled.", path));
+                throw new IOException(string.Format(CultureInfo.InvariantCulture, "File \"{0}\" changed after comparison – permanent deletion cancelled.", path));
             }
 
             var actualSize = checked((long)(((ulong)info.FileSizeHigh << 32) | info.FileSizeLow));
@@ -753,7 +759,7 @@ public sealed class SyncEngine
 
             if (actualSize != expectedSize || actualModified != expectedModified)
             {
-                throw new IOException(string.Format(System.Globalization.CultureInfo.InvariantCulture, "File \"{0}\" changed after comparison – permanent deletion cancelled.", path));
+                throw new IOException(string.Format(CultureInfo.InvariantCulture, "File \"{0}\" changed after comparison – permanent deletion cancelled.", path));
             }
 
             attributes = info.FileAttributes;
@@ -787,7 +793,9 @@ public sealed class SyncEngine
 
         if (error is ErrorFileNotFound or ErrorPathNotFound)
         {
-            throw new IOException(string.Format(System.Globalization.CultureInfo.InvariantCulture, "File \"{0}\" changed after comparison – permanent deletion cancelled.", path), new Win32Exception(error));
+            throw new IOException(
+                string.Format(CultureInfo.InvariantCulture, "File \"{0}\" changed after comparison – permanent deletion cancelled.", path),
+                new Win32Exception(error));
         }
 
         throw Win32Error(path, error);
@@ -1168,12 +1176,12 @@ public sealed class SyncReport
 
         foreach (var error in Errors)
         {
-            writer.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture, "  ERROR: {0} ({1}): {2}", error.RelativePath, error.Action, error.Message));
+            writer.WriteLine(string.Format(CultureInfo.InvariantCulture, "  ERROR: {0} ({1}): {2}", error.RelativePath, error.Action, error.Message));
         }
 
         foreach (var mismatch in Mismatches)
         {
-            writer.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture, "  MISMATCH: {0} ({1}): {2}", mismatch.RelativePath, mismatch.Action, mismatch.Reason));
+            writer.WriteLine(string.Format(CultureInfo.InvariantCulture, "  MISMATCH: {0} ({1}): {2}", mismatch.RelativePath, mismatch.Action, mismatch.Reason));
         }
     }
 }

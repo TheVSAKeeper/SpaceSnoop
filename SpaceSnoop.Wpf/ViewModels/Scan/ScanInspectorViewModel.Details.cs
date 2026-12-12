@@ -88,9 +88,8 @@ public sealed partial class ScanInspectorViewModel
         current.EnsureLoaded();
         current.IsExpanded = true;
 
-        var target = current.Children.FirstOrDefault(
-            candidate => candidate.IsDirectory == child.IsDirectory
-                && string.Equals(candidate.Name, child.Name, StringComparison.Ordinal));
+        var target = current.Children.FirstOrDefault(candidate => candidate.IsDirectory == child.IsDirectory
+            && string.Equals(candidate.Name, child.Name, StringComparison.Ordinal));
 
         if (target is not null)
         {
@@ -130,6 +129,7 @@ public sealed partial class ScanInspectorViewModel
         var queue = new PriorityQueue<(SpaceBase? Space, int FileIndex, long Size), (double Weight, int Index)>(
             Math.Min(totalRaw, limit),
             ScanTopSelector.MinTopWeightComparer.Instance);
+
         var visibleCount = 0;
         var index = 0;
 

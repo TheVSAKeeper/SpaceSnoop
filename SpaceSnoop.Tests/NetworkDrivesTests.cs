@@ -50,10 +50,9 @@ public class NetworkDrivesTests
         Assert.That(
             missing.Select(drive => drive.LocalName),
             Is.EqualTo(
-                new[]
-                {
-                    "Y:",
-                }));
+            [
+                "Y:",
+            ]));
     }
 
     [Test]
@@ -119,46 +118,6 @@ public class NetworkDrivesTests
     }
 
     [Test]
-    public async Task Ожидание_пути_ждёт_только_свою_букву_и_уважает_таймаут()
-    {
-        using var restore = new NetworkDriveRestore();
-        using var targetEntered = new ManualResetEventSlim();
-        using var releaseTarget = new ManualResetEventSlim();
-        using var hungRelease = new ManualResetEventSlim();
-
-        restore.Start(
-            true,
-            () => [Drive("Z:", @"\\target\share"), Drive("X:", @"\\hung\share")],
-            () => [@"C:\"],
-            drive =>
-            {
-                if (drive.LocalName == "Z:")
-                {
-                    targetEntered.Set();
-                    releaseTarget.Wait(TimeSpan.FromSeconds(10));
-                    return 0;
-                }
-
-                hungRelease.Wait(TimeSpan.FromSeconds(10));
-                return BadNetPath;
-            },
-            new CapturingLogger());
-
-        Assert.That(targetEntered.Wait(TimeSpan.FromSeconds(5)), Is.True);
-
-        await restore.WaitForPathAsync(@"C:\Windows", TimeSpan.FromSeconds(5));
-
-        var waiting = restore.WaitForPathAsync(@"z:\projects\demo", TimeSpan.FromSeconds(5));
-        Assert.That(waiting.IsCompleted, Is.False);
-
-        releaseTarget.Set();
-        await waiting.WaitAsync(TimeSpan.FromSeconds(5));
-
-        await restore.WaitForPathAsync(@"X:\backup", TimeSpan.FromMilliseconds(40)).WaitAsync(TimeSpan.FromSeconds(2));
-        hungRelease.Set();
-    }
-
-    [Test]
     public async Task Ожидание_UNC_пути_ждёт_восстановления_диска_с_тем_же_RemotePath()
     {
         using var restore = new NetworkDriveRestore();
@@ -199,6 +158,46 @@ public class NetworkDrivesTests
     }
 
     [Test]
+    public async Task Ожидание_пути_ждёт_только_свою_букву_и_уважает_таймаут()
+    {
+        using var restore = new NetworkDriveRestore();
+        using var targetEntered = new ManualResetEventSlim();
+        using var releaseTarget = new ManualResetEventSlim();
+        using var hungRelease = new ManualResetEventSlim();
+
+        restore.Start(
+            true,
+            () => [Drive("Z:", @"\\target\share"), Drive("X:", @"\\hung\share")],
+            () => [@"C:\"],
+            drive =>
+            {
+                if (drive.LocalName == "Z:")
+                {
+                    targetEntered.Set();
+                    releaseTarget.Wait(TimeSpan.FromSeconds(10));
+                    return 0;
+                }
+
+                hungRelease.Wait(TimeSpan.FromSeconds(10));
+                return BadNetPath;
+            },
+            new CapturingLogger());
+
+        Assert.That(targetEntered.Wait(TimeSpan.FromSeconds(5)), Is.True);
+
+        await restore.WaitForPathAsync(@"C:\Windows", TimeSpan.FromSeconds(5));
+
+        var waiting = restore.WaitForPathAsync(@"z:\projects\demo", TimeSpan.FromSeconds(5));
+        Assert.That(waiting.IsCompleted, Is.False);
+
+        releaseTarget.Set();
+        await waiting.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await restore.WaitForPathAsync(@"X:\backup", TimeSpan.FromMilliseconds(40)).WaitAsync(TimeSpan.FromSeconds(2));
+        hungRelease.Set();
+    }
+
+    [Test]
     public async Task Отказ_одной_буквы_пишется_строкой_и_не_мешает_остальным()
     {
         var logger = new CapturingLogger();
@@ -222,18 +221,16 @@ public class NetworkDrivesTests
             Assert.That(
                 connected,
                 Is.EquivalentTo(
-                    new[]
-                    {
-                        "Z:", "Y:", "X:",
-                    }));
+                [
+                    "Z:", "Y:", "X:",
+                ]));
 
             Assert.That(
                 results.Where(result => result.Succeeded).Select(result => result.Drive.LocalName),
                 Is.EquivalentTo(
-                    new[]
-                    {
-                        "Y:", "X:",
-                    }));
+                [
+                    "Y:", "X:",
+                ]));
 
             Assert.That(failure.Message, Does.Contain("Z:").And.Contain(@"\\down\share").And.Contain(BadNetPath.ToString()));
             Assert.That(logger.Entries.Count(entry => entry.Level == LogLevel.Information), Is.EqualTo(2));

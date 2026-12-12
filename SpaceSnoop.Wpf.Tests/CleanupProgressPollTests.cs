@@ -46,6 +46,41 @@ public class CleanupProgressPollTests
         }
     }
 
+    [TestCase(CleanupAvailability.None, "Не замерена")]
+    [TestCase(CleanupAvailability.Missing, "Каталога нет")]
+    [TestCase(CleanupAvailability.NeedsAdmin, "Нужны права администратора")]
+    [TestCase(CleanupAvailability.Unsupported, "Удаляется штатным средством Windows")]
+    [TestCase(CleanupAvailability.Unsafe, "Путь ведёт в корень тома или наружу по ссылке – очистка запрещена")]
+    [TestCase(CleanupAvailability.Failed, "Не удалось опросить")]
+    public void Запись_недоступной_цели_сохраняет_причину_Core(CleanupAvailability availability, string expected)
+    {
+        const string target = "Кэш Windows / NuGet";
+        var raw = $"«{target}»: {CleanupText.Availability(availability)}";
+        var issue = CleanupIssue.From(raw);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(issue.Name, Is.EqualTo(target));
+            Assert.That(issue.Reason, Is.EqualTo(expected));
+            Assert.That(issue.Details, Is.EqualTo(raw));
+        }
+    }
+
+    [TestCase("«C:\\Temp\\файл.tmp»: файл изменился после обхода", "файл.tmp", "Изменился после замера")]
+    [TestCase("«C:\\Temp\\каталог»: каталог не читается", "каталог", "Не удалось прочитать каталог")]
+    [TestCase("«C:\\Temp\\каталог\\»: каталог не удалён – ошибка ввода-вывода", "каталог", "Не удалось удалить каталог")]
+    [TestCase("«C:\\Temp\\файл.tmp»: The process cannot access the file 'C:\\Temp\\файл.tmp'", "файл.tmp", "Не удалось удалить")]
+    [TestCase("Новая причина без пути", "Ошибка очистки", "Не удалось очистить объект")]
+    public void Запись_пропуска_отделяет_имя_от_полного_сообщения(string raw, string name, string reason)
+    {
+        var issue = CleanupIssue.From(raw);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(issue.Name, Is.EqualTo(name));
+            Assert.That(issue.Reason, Is.EqualTo(reason));
+            Assert.That(issue.Details, Is.EqualTo(raw));
+        }
+    }
+
     [SetCulture("ru-RU")]
     [TestCase(false, false, 0, "", ExpectedResult = "Завершено: {0}.")]
     [TestCase(false, true, 0, "", ExpectedResult = "Завершено: {0}. Корзину Windows отмена не остановила: этот шаг не прерывается.")]
@@ -128,6 +163,26 @@ public class CleanupProgressPollTests
     }
 
     [Test]
+    public async Task Очистка_показывает_итоговый_прогресс_всех_целей_без_обновления_на_каждом_файле()
+    {
+        var dispatcher = new FakeUiDispatcher();
+        var dialog = CreateDialog(dispatcher);
+        var updates = Watch(dialog);
+
+        await dialog.StartCommand.ExecuteAsync(null);
+
+        var total = FilesPerTarget * Targets;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(dialog.Deleted, Is.EqualTo(total), "Очистка не дошла до всех файлов – проверять нечего.");
+            Assert.That(updates.Value, Is.EqualTo(1), $"Экран обновился {updates.Value} раз на {total} файлах – прогресс снова пушится на каждый объект.");
+            Assert.That(dialog.CountText, Is.EqualTo($"{total:N0} / {total:N0}"), "Счётчик второй цели начался заново вместо продолжения первой.");
+            Assert.That(dispatcher.Timers.Any(static timer => timer.IsRunning), Is.False, "Опрос продолжился после очистки.");
+        }
+    }
+
+    [Test]
     public async Task Очистка_сохраняет_итог_и_не_снимает_чужую_фазу()
     {
         using var monitor = TestDiagnostics.Monitor();
@@ -167,41 +222,6 @@ public class CleanupProgressPollTests
         }
 
         Assert.That(CleanupProgressDialogViewModel.FormatErrorDetails(shown, skipped), Is.EqualTo(expected));
-    }
-
-    [TestCase("«C:\\Temp\\файл.tmp»: файл изменился после обхода", "файл.tmp", "Изменился после замера")]
-    [TestCase("«C:\\Temp\\каталог»: каталог не читается", "каталог", "Не удалось прочитать каталог")]
-    [TestCase("«C:\\Temp\\каталог\\»: каталог не удалён – ошибка ввода-вывода", "каталог", "Не удалось удалить каталог")]
-    [TestCase("«C:\\Temp\\файл.tmp»: The process cannot access the file 'C:\\Temp\\файл.tmp'", "файл.tmp", "Не удалось удалить")]
-    [TestCase("Новая причина без пути", "Ошибка очистки", "Не удалось очистить объект")]
-    public void Запись_пропуска_отделяет_имя_от_полного_сообщения(string raw, string name, string reason)
-    {
-        var issue = CleanupIssue.From(raw);
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(issue.Name, Is.EqualTo(name));
-            Assert.That(issue.Reason, Is.EqualTo(reason));
-            Assert.That(issue.Details, Is.EqualTo(raw));
-        }
-    }
-
-    [TestCase(CleanupAvailability.None, "Не замерена")]
-    [TestCase(CleanupAvailability.Missing, "Каталога нет")]
-    [TestCase(CleanupAvailability.NeedsAdmin, "Нужны права администратора")]
-    [TestCase(CleanupAvailability.Unsupported, "Удаляется штатным средством Windows")]
-    [TestCase(CleanupAvailability.Unsafe, "Путь ведёт в корень тома или наружу по ссылке – очистка запрещена")]
-    [TestCase(CleanupAvailability.Failed, "Не удалось опросить")]
-    public void Запись_недоступной_цели_сохраняет_причину_Core(CleanupAvailability availability, string expected)
-    {
-        const string target = "Кэш Windows / NuGet";
-        var raw = $"«{target}»: {CleanupText.Availability(availability)}";
-        var issue = CleanupIssue.From(raw);
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(issue.Name, Is.EqualTo(target));
-            Assert.That(issue.Reason, Is.EqualTo(expected));
-            Assert.That(issue.Details, Is.EqualTo(raw));
-        }
     }
 
     [TestCase(false)]
@@ -263,26 +283,6 @@ public class CleanupProgressPollTests
         string[] errors = skipped > 0 ? ["Корзина занята другим процессом"] : [];
 
         return CleanupProgressDialogViewModel.ClearedDespiteCancel(target, new(deleted * 512L, deleted, skipped, errors), cancelRequested);
-    }
-
-    [Test]
-    public async Task Очистка_показывает_итоговый_прогресс_всех_целей_без_обновления_на_каждом_файле()
-    {
-        var dispatcher = new FakeUiDispatcher();
-        var dialog = CreateDialog(dispatcher);
-        var updates = Watch(dialog);
-
-        await dialog.StartCommand.ExecuteAsync(null);
-
-        var total = FilesPerTarget * Targets;
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(dialog.Deleted, Is.EqualTo(total), "Очистка не дошла до всех файлов – проверять нечего.");
-            Assert.That(updates.Value, Is.EqualTo(1), $"Экран обновился {updates.Value} раз на {total} файлах – прогресс снова пушится на каждый объект.");
-            Assert.That(dialog.CountText, Is.EqualTo($"{total:N0} / {total:N0}"), "Счётчик второй цели начался заново вместо продолжения первой.");
-            Assert.That(dispatcher.Timers.Any(static timer => timer.IsRunning), Is.False, "Опрос продолжился после очистки.");
-        }
     }
 
     private CleanupProgressDialogViewModel CreateDialog(FakeUiDispatcher dispatcher, PerformanceOperations? operations = null)

@@ -53,8 +53,6 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
 
     internal event Action<Exception>? RebuildFailed;
 
-    internal Task PendingRebuild { get; private set; } = Task.CompletedTask;
-
     public SyncRowList Rows { get; }
 
     public bool ChatEnabled => _agent.Enabled;
@@ -88,6 +86,8 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
     public PackIconLucideKind SortDirectionIconKind => RowSortDescending
         ? PackIconLucideKind.ArrowDown
         : PackIconLucideKind.ArrowUp;
+
+    internal Task PendingRebuild { get; private set; } = Task.CompletedTask;
 
     public SyncRowsViewModel(
         ISettingsStore settings,
@@ -143,23 +143,6 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
         Rebuild();
     }
 
-    private void SetSubtreeExpanded(DirectoryComparison dir, bool expanded)
-    {
-        if (expanded == _expandedByDefault)
-        {
-            _expansionOverrides.Remove(dir);
-        }
-        else
-        {
-            _expansionOverrides.Add(dir);
-        }
-
-        foreach (var child in dir.SubDirectories)
-        {
-            SetSubtreeExpanded(child, expanded);
-        }
-    }
-
     public Task CompareContentAsync(FileComparison file)
     {
         return _compareContent(file);
@@ -180,18 +163,6 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
     public void ExpandAll()
     {
         SetAllExpanded(true);
-    }
-
-    private void SetAllExpanded(bool expanded)
-    {
-        if (_result is null)
-        {
-            return;
-        }
-
-        _expandedByDefault = expanded;
-        _expansionOverrides = [];
-        Rebuild();
     }
 
     internal void Update(
@@ -251,6 +222,35 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
         PendingRebuild = RebuildAsync(request, PendingRebuild);
     }
 
+    private void SetSubtreeExpanded(DirectoryComparison dir, bool expanded)
+    {
+        if (expanded == _expandedByDefault)
+        {
+            _expansionOverrides.Remove(dir);
+        }
+        else
+        {
+            _expansionOverrides.Add(dir);
+        }
+
+        foreach (var child in dir.SubDirectories)
+        {
+            SetSubtreeExpanded(child, expanded);
+        }
+    }
+
+    private void SetAllExpanded(bool expanded)
+    {
+        if (_result is null)
+        {
+            return;
+        }
+
+        _expandedByDefault = expanded;
+        _expansionOverrides = [];
+        Rebuild();
+    }
+
     private void ClearRows(bool awaitingReplacement = false)
     {
         _latest = null;
@@ -276,13 +276,15 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
         catch (Exception exception)
         {
             await _dispatcher.InvokeAsync(() =>
-            {
-                if (ReferenceEquals(request, _latest))
                 {
-                    ClearRows();
-                    RebuildFailed?.Invoke(exception);
-                }
-            }).ConfigureAwait(false);
+                    if (ReferenceEquals(request, _latest))
+                    {
+                        ClearRows();
+                        RebuildFailed?.Invoke(exception);
+                    }
+                })
+                .ConfigureAwait(false);
+
             return;
         }
 
@@ -292,14 +294,15 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
         }
 
         await _dispatcher.InvokeAsync(() =>
-        {
-            if (ReferenceEquals(request, _latest))
             {
-                SelectedRow = null;
-                _dirSizeCache = projection.Prepared.DirSizeCache;
-                Rows.Replace(projection.Prepared, projection.Items);
-            }
-        }).ConfigureAwait(false);
+                if (ReferenceEquals(request, _latest))
+                {
+                    SelectedRow = null;
+                    _dirSizeCache = projection.Prepared.DirSizeCache;
+                    Rows.Replace(projection.Prepared, projection.Items);
+                }
+            })
+            .ConfigureAwait(false);
     }
 
     [RelayCommand]

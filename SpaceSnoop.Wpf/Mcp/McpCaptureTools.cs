@@ -1,4 +1,5 @@
 ﻿using ModelContextProtocol;
+using System.Globalization;
 using System.IO;
 using System.Windows.Threading;
 
@@ -14,7 +15,10 @@ internal sealed class McpCaptureTools(McpNavigator navigator, ILogger logger)
 
         logger.McpToolInvoked(
             "capture_view",
-            string.Format(System.Globalization.CultureInfo.InvariantCulture, "section {0}, element {1}, scale {2:0.##}", section is { Length: > 0 } ? section : "current",
+            string.Format(
+                CultureInfo.InvariantCulture,
+                "section {0}, element {1}, scale {2:0.##}",
+                section is { Length: > 0 } ? section : "current",
                 element is { Length: > 0 } ? element : "full window",
                 scale));
 
@@ -24,7 +28,7 @@ internal sealed class McpCaptureTools(McpNavigator navigator, ILogger logger)
         {
             if (!SectionKey.IsNavigable(section))
             {
-                throw new McpException(string.Format(System.Globalization.CultureInfo.InvariantCulture, "Unknown page \"{0}\". Available: {1}.", section, string.Join(", ", SectionKey.Navigable)));
+                throw new McpException(string.Format(CultureInfo.InvariantCulture, "Unknown page \"{0}\". Available: {1}.", section, string.Join(", ", SectionKey.Navigable)));
             }
 
             deferred = McpDispatch.Run(() => navigator.DeferOrNavigate(section));
@@ -47,8 +51,12 @@ internal sealed class McpCaptureTools(McpNavigator navigator, ILogger logger)
         var named = element is { Length: > 0 };
 
         var target = named
-            ? ViewCapture.Find(window, element!) ?? throw new McpException(
-                string.Format(System.Globalization.CultureInfo.InvariantCulture, "No element named \"{0}\" in the window. Available examples: {1}.", element!,
+            ? ViewCapture.Find(window, element!)
+            ?? throw new McpException(
+                string.Format(
+                    CultureInfo.InvariantCulture,
+                    "No element named \"{0}\" in the window. Available examples: {1}.",
+                    element!,
                     string.Join(", ", ViewCapture.Names(window, AppDefaults.ViewCaptureNamesHint))))
             : window;
 
@@ -68,14 +76,14 @@ internal sealed class McpCaptureTools(McpNavigator navigator, ILogger logger)
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             logger.ViewCaptureFailed(exception, path);
-            throw new McpException(string.Format(System.Globalization.CultureInfo.InvariantCulture, "Screenshot could not be saved to \"{0}\": {1}", path, exception.Message));
+            throw new McpException(string.Format(CultureInfo.InvariantCulture, "Screenshot could not be saved to \"{0}\": {1}", path, exception.Message));
         }
 
         if (width == 0 || height == 0)
         {
             throw new McpException(
                 named
-                    ? string.Format(System.Globalization.CultureInfo.InvariantCulture, "Element \"{0}\" is not rendered – it is hidden or not yet built on the current page.", element!)
+                    ? string.Format(CultureInfo.InvariantCulture, "Element \"{0}\" is not rendered – it is hidden or not yet built on the current page.", element!)
                     : "Window is not rendered – it is minimized or not yet shown.");
         }
 

@@ -1,10 +1,12 @@
 ﻿using KeepShell.Bootstrap;
 using KeepShell.Services.Platform;
 using KeepShell.Testing;
+using KeepShell.Updates.Wpf;
 using KeepShell.ViewModels;
 using KeepShell.Views.Controls;
 using MahApps.Metro.IconPacks;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using SpaceSnoop.Core;
 using SpaceSnoop.Core.Cleanup;
 using SpaceSnoop.Core.Domain;
@@ -13,15 +15,18 @@ using SpaceSnoop.Wpf.Bootstrap;
 using SpaceSnoop.Wpf.Bootstrap.Gallery;
 using SpaceSnoop.Wpf.Bootstrap.Schedule;
 using SpaceSnoop.Wpf.Bootstrap.Storage;
+using SpaceSnoop.Wpf.Diagnostics;
 using SpaceSnoop.Wpf.ViewModels;
 using SpaceSnoop.Wpf.ViewModels.Cleanup;
 using SpaceSnoop.Wpf.ViewModels.Dialogs;
 using SpaceSnoop.Wpf.ViewModels.Scan;
+using SpaceSnoop.Wpf.ViewModels.Schedule;
 using SpaceSnoop.Wpf.ViewModels.Settings;
 using SpaceSnoop.Wpf.ViewModels.Sync;
 using SpaceSnoop.Wpf.Views;
 using SpaceSnoop.Wpf.Views.Cleanup;
 using SpaceSnoop.Wpf.Views.Dialogs;
+using SpaceSnoop.Wpf.Views.Docker;
 using SpaceSnoop.Wpf.Views.Scan;
 using SpaceSnoop.Wpf.Views.Settings;
 using System.Windows;
@@ -192,82 +197,15 @@ public partial class BindingSmokeTests
     }
 
     [Test]
-    public void Ползунок_в_панели_подсветки_меняет_интенсивность()
+    public void Все_доступные_страницы_открываются_без_ошибок_привязки()
     {
-        Assert.That(_shell.TryNavigate(SectionKey.Scan), Is.True, "Страница «Сканирование» не открылась.");
-        Settle();
+        ScreenCoverage.VerifyPages(
+            _host,
+            _shell,
+            page => Assert.That(_shell.TryNavigate(page.Key), Is.True, page.Key),
+            model => model is DeferredPage deferred ? deferred.Content : model);
 
-        var page = _services.GetRequiredService<ScanViewModel>();
-        var originalIntensity = page.Intensity;
-        var toggle = (ToggleButton)ViewCapture.Find(_window, "HeatToggle")!;
-
-        try
-        {
-            page.Intensity = 8;
-            toggle.IsChecked = true;
-            Settle();
-
-            var slider = (Slider)toggle.FindName("HeatSlider");
-            Assert.That(slider.Value, Is.EqualTo(8));
-
-            slider.SetCurrentValue(RangeBase.ValueProperty, 12d);
-            Settle();
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(page.Intensity, Is.EqualTo(12));
-                Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
-            }
-        }
-        finally
-        {
-            toggle.IsChecked = false;
-            page.Intensity = originalIntensity;
-            Settle();
-        }
-    }
-
-    [Test]
-    public void Зеркало_в_меню_синхронизации_доступно_при_выбранной_стороне()
-    {
-        Assert.That(_shell.TryNavigate(SectionKey.Sync), Is.True, "Страница «Синхронизация» не открылась.");
-        Settle();
-
-        var setup = _services.GetRequiredService<SyncViewModel>().Setup;
-        var (mode, winner, wasMirror) = (setup.SelectedModeIndex, setup.SelectedWinnerIndex, setup.Mirror);
-        var toggle = (ToggleButton)ViewCapture.Find(_window, "MoreToggle")!;
-
-        try
-        {
-            setup.Mirror = false;
-            setup.SelectedModeIndex = SyncProfile.IndexOfMode(SyncMode.Bidirectional);
-            setup.SelectedWinnerIndex = SyncProfile.IndexOfWinner(SyncWinner.Newest);
-            toggle.IsChecked = true;
-            Settle();
-
-            var mirror = (ToggleButton)toggle.FindName("MirrorButton");
-            Assert.That(mirror.IsEnabled, Is.False);
-
-            setup.SelectedWinnerIndex = SyncProfile.IndexOfWinner(SyncWinner.Left);
-            Settle();
-            Assert.That(mirror.IsEnabled, Is.True);
-            Assert.That(mirror.IsChecked, Is.False);
-
-            mirror.SetCurrentValue(ToggleButton.IsCheckedProperty, true);
-            Settle();
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(setup.Mirror, Is.True);
-                Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
-            }
-        }
-        finally
-        {
-            toggle.IsChecked = false;
-            (setup.SelectedModeIndex, setup.SelectedWinnerIndex, setup.Mirror) = (mode, winner, wasMirror);
-            Settle();
-        }
+        Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
     }
 
     [TestCase(false, TestName = "Выбор плитки тома через UI Automation меняет цель скана")]
@@ -444,6 +382,115 @@ public partial class BindingSmokeTests
             shell.FontScale = scale;
             _window.Width = oldWidth;
             _window.Height = oldHeight;
+            Settle();
+        }
+    }
+
+    [Test]
+    public void Замер_Windows_не_блокирует_вкладки_и_остаётся_видимым_после_перехода()
+    {
+        Assert.That(_shell.TryNavigate(SectionKey.Scan), Is.True);
+        Settle();
+        var page = _services.GetRequiredService<CleanupPageViewModel>();
+        VisualTestHost.Run(() => GalleryStates.SettleCleanupAsync(_services));
+        page.Development.ShowForAutomation();
+        page.Windows.ShowBusyForAutomation([new(1200, 3, [], CleanupAvailability.Available)]);
+        try
+        {
+            page.SelectedSectionIndex = 0;
+            Assert.That(_shell.TryNavigate(SectionKey.Cleanup), Is.True);
+            Settle();
+            var view = Descendant<CleanupView>(_window)!;
+            var targets = Descendant<CleanupTargetList>(view);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(targets, Is.Not.Null);
+                Assert.That(Descendant<DockerView>(view), Is.Null);
+                Assert.That(Descendant<DeveloperCleanupView>(view), Is.Null);
+            }
+
+            var sections = Descendants<ListBox>(view).Single(x => AutomationProperties.GetName(x) == "Раздел очистки");
+            Assert.That(sections.IsEnabled, Is.True);
+            sections.SelectedIndex = 2;
+            Settle();
+            Assert.That(Descendant<ProjectCleanupView>(view), Is.Null);
+            var areas = Descendants<ListBox>(view).Single(x => AutomationProperties.GetName(x) == "Область разработки");
+            Assert.That(areas.IsEnabled, Is.True);
+            areas.SelectedIndex = 1;
+            Settle();
+            var operations = (ItemsControl)view.FindName("Operations");
+            Assert.Multiple(() =>
+            {
+                Assert.That(page.IsDevelopmentActive, Is.True);
+                Assert.That(page.Development.IsProjectsActive, Is.True);
+                Assert.That(Descendant<ProjectCleanupView>(view)?.IsVisible, Is.True);
+                Assert.That(Descendant<WorkloadCleanupView>(view), Is.Null);
+                Assert.That(Descendant<DotNetCleanView>(view), Is.Null);
+                Assert.That(page.IsBusy, Is.True);
+                Assert.That(page.StatusCaption, Is.EqualTo(page.Windows.StatusCaption));
+                Assert.That(page.ProgressValue, Is.EqualTo(1));
+                Assert.That(page.ProgressMax, Is.EqualTo(page.Windows.Targets.Count));
+                Assert.That(Descendants<ProgressBar>(operations).Single(x => ReferenceEquals(x.DataContext, page.Windows)).IsIndeterminate, Is.False);
+                Assert.That(Descendants<TextBlock>(operations).Any(x => x.IsVisible && x.Text == page.Windows.StatusCaption), Is.True);
+                Assert.That(Descendants<Button>(operations).Any(x => x.IsVisible && ReferenceEquals(x.Command, page.CancelCommand)), Is.True);
+                Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+            });
+
+            sections.SelectedIndex = 0;
+            Settle();
+            Assert.That(Descendant<CleanupTargetList>(view), Is.SameAs(targets));
+        }
+        finally
+        {
+            page.Development.SelectedAreaIndex = 0;
+            page.SelectedSectionIndex = 0;
+            page.Windows.ResetForAutomation();
+            Settle();
+        }
+    }
+
+    [Test]
+    public void Зеркало_в_меню_синхронизации_доступно_при_выбранной_стороне()
+    {
+        Assert.That(_shell.TryNavigate(SectionKey.Sync), Is.True, "Страница «Синхронизация» не открылась.");
+        Settle();
+
+        var setup = _services.GetRequiredService<SyncViewModel>().Setup;
+        var (mode, winner, wasMirror) = (setup.SelectedModeIndex, setup.SelectedWinnerIndex, setup.Mirror);
+        var toggle = (ToggleButton)ViewCapture.Find(_window, "MoreToggle")!;
+
+        try
+        {
+            setup.Mirror = false;
+            setup.SelectedModeIndex = SyncProfile.IndexOfMode(SyncMode.Bidirectional);
+            setup.SelectedWinnerIndex = SyncProfile.IndexOfWinner(SyncWinner.Newest);
+            toggle.IsChecked = true;
+            Settle();
+
+            var mirror = (ToggleButton)toggle.FindName("MirrorButton");
+            Assert.That(mirror.IsEnabled, Is.False);
+
+            setup.SelectedWinnerIndex = SyncProfile.IndexOfWinner(SyncWinner.Left);
+            Settle();
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(mirror.IsEnabled, Is.True);
+                Assert.That(mirror.IsChecked, Is.False);
+            }
+
+            mirror.SetCurrentValue(ToggleButton.IsCheckedProperty, true);
+            Settle();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(setup.Mirror, Is.True);
+                Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+            }
+        }
+        finally
+        {
+            toggle.IsChecked = false;
+            (setup.SelectedModeIndex, setup.SelectedWinnerIndex, setup.Mirror) = (mode, winner, wasMirror);
             Settle();
         }
     }
@@ -627,6 +674,7 @@ public partial class BindingSmokeTests
                         buttonAfterDismiss.Bottom,
                         Is.LessThanOrEqualTo(area.Bottom + 0.5),
                         $"Кнопка «Сканировать» уходит за нижний край страницы на {buttonAfterDismiss.Bottom - area.Bottom:F0} px.");
+
                     Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
                 }
             }
@@ -646,6 +694,7 @@ public partial class BindingSmokeTests
                         button.Bottom,
                         Is.LessThanOrEqualTo(area.Bottom + 0.5),
                         $"Кнопка «Сканировать» уходит за нижний край страницы на {button.Bottom - area.Bottom:F0} px.");
+
                     Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
                 }
             }
@@ -781,13 +830,20 @@ public partial class BindingSmokeTests
         }
     }
 
-    [TestCase(FirstScreenWidth, FirstScreenHeight, true, false, TestName = "Запрос прав при крупном шрифте в узком окне ставит исходы столбиком и не режет кнопки (светлая тема)")]
+    [TestCase(
+        FirstScreenWidth,
+        FirstScreenHeight,
+        true,
+        false,
+        TestName = "Запрос прав при крупном шрифте в узком окне ставит исходы столбиком и не режет кнопки (светлая тема)")]
     [TestCase(FirstScreenWidth, FirstScreenHeight, true, true, TestName = "Запрос прав при крупном шрифте в узком окне ставит исходы столбиком и не режет кнопки (тёмная тема)")]
     [TestCase(1280d, 800d, false, false, TestName = "Запрос прав в обычном окне держит исходы одним рядом справа (светлая тема)")]
     [TestCase(1280d, 800d, false, true, TestName = "Запрос прав в обычном окне держит исходы одним рядом справа (тёмная тема)")]
     public void Кнопки_запроса_прав(double width, double height, bool bigFont, bool darkTheme)
     {
-        var (shell, settings, modals) = (_services.GetRequiredService<ShellPreferences>(), _services.GetRequiredService<SettingsViewModel>(), _services.GetRequiredService<ModalHostViewModel>());
+        var (shell, settings, modals) = (_services.GetRequiredService<ShellPreferences>(), _services.GetRequiredService<SettingsViewModel>(),
+            _services.GetRequiredService<ModalHostViewModel>());
+
         var (oldWidth, oldHeight, scale, oldMode, oldSection) = (_window.Width, _window.Height, shell.FontScale, shell.StartupAdmin, settings.Sections.SelectedPath);
         try
         {
@@ -801,9 +857,12 @@ public partial class BindingSmokeTests
             {
                 settings.SelectedStartupAdminOption = option;
                 Settle();
-                var cardOverflow = Descendants<Control>(startupCard).Where(c => c.IsVisible && c.TransformToAncestor(startupCard).TransformBounds(new(c.RenderSize)).Right > (startupCard.ActualWidth + 1));
+                var cardOverflow = Descendants<Control>(startupCard)
+                    .Where(c => c.IsVisible && c.TransformToAncestor(startupCard).TransformBounds(new(c.RenderSize)).Right > (startupCard.ActualWidth + 1));
+
                 Assert.That(cardOverflow, Is.Empty, $"Элемент в карточке запуска выходит за край при выборе «{option.Label}».");
             }
+
             settings.SelectedStartupAdminOption = settings.StartupAdminOptions[0];
             _ = modals.ShowAsync(AdminStartupPrompt.BuildConfirm());
             Settle();
@@ -816,14 +875,42 @@ public partial class BindingSmokeTests
             SaveFrame(view, bigFont ? "confirm-admin-column" : "confirm-admin-row");
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(buttons.Select(static button => button.Content), Is.EqualTo(new[] { "Не перезапускать", "Перезапустить" }), "Порядок фокуса исходов изменился: первым должен идти отказ.");
-                Assert.That(checkBoxes.Select(static box => box.Content), Is.EqualTo(new[] { "Больше не спрашивать" }), "Чекбокс запоминания выбора не показан.");
+                Assert.That(
+                    buttons.Select(static button => button.Content),
+                    Is.EqualTo(
+                        new[]
+                        {
+                            "Не перезапускать", "Перезапустить",
+                        }),
+                    "Порядок фокуса исходов изменился: первым должен идти отказ.");
+
+                Assert.That(
+                    checkBoxes.Select(static box => box.Content),
+                    Is.EqualTo(
+                        new[]
+                        {
+                            "Больше не спрашивать",
+                        }),
+                    "Чекбокс запоминания выбора не показан.");
+
                 Assert.That((column.IsVisible, row.IsVisible), Is.EqualTo((bigFont, !bigFont)), "Ряд и столбик исходов видны не взаимоисключающе.");
-                Assert.That(buttons.Where(static button => button.ActualWidth < (button.DesiredSize.Width - 0.5)).Select(static button => button.Content), Is.Empty, "Подпись кнопки режется.");
+                Assert.That(
+                    buttons.Where(static button => button.ActualWidth < (button.DesiredSize.Width - 0.5)).Select(static button => button.Content),
+                    Is.Empty,
+                    "Подпись кнопки режется.");
+
                 Assert.That(bounds.Where(rect => rect.Left < -0.5 || rect.Right > (view.ActualWidth + 0.5)), Is.Empty, "Кнопка выходит за край диалога.");
                 Assert.That(checkBounds.Left >= -0.5 && checkBounds.Right <= (view.ActualWidth + 0.5), Is.True, "Чекбокс запоминания выходит за край диалога.");
-                Assert.That(bigFont ? bounds[0].Top > bounds[1].Top : bounds.Select(static rect => Math.Round(rect.Top)).Distinct().Count() == 1, Is.True, "Нарушено расположение кнопок исходов.");
-                Assert.That(bigFont ? checkBounds.Bottom <= (bounds[1].Top + 0.5) : checkBounds.Right <= (bounds[0].Left + 0.5), Is.True, "Нарушено положение чекбокса запоминания относительно кнопок.");
+                Assert.That(
+                    bigFont ? bounds[0].Top > bounds[1].Top : bounds.Select(static rect => Math.Round(rect.Top)).Distinct().Count() == 1,
+                    Is.True,
+                    "Нарушено расположение кнопок исходов.");
+
+                Assert.That(
+                    bigFont ? checkBounds.Bottom <= (bounds[1].Top + 0.5) : checkBounds.Right <= (bounds[0].Left + 0.5),
+                    Is.True,
+                    "Нарушено положение чекбокса запоминания относительно кнопок.");
+
                 Assert.That(!bigFont || bounds.Select(static rect => rect.Width).Distinct().Count() == 1, Is.True, "Кнопки столбика не на всю ширину.");
             }
         }
@@ -860,8 +947,12 @@ public partial class BindingSmokeTests
             var view = Descendant<DotNetCleanView>(_window)!;
             var status = Descendants<TextBlock>(view).Single(x => x.Text == page.Development.DotNetClean.StatusText);
             var statusBounds = status.TransformToAncestor(view).TransformBounds(new(status.RenderSize));
-            Assert.That(statusBounds.Right, Is.LessThanOrEqualTo(view.ActualWidth + 1));
-            Assert.That(status.ActualHeight, Is.GreaterThan(status.FontSize * 2));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(statusBounds.Right, Is.LessThanOrEqualTo(view.ActualWidth + 1));
+                Assert.That(status.ActualHeight, Is.GreaterThan(status.FontSize * 2));
+            }
+
             var fields = Descendants<TextBox>(view).Where(x => x.IsReadOnly && x.IsVisible).ToArray();
             Assert.Multiple(() =>
             {
@@ -875,8 +966,11 @@ public partial class BindingSmokeTests
             foreach (var field in fields)
             {
                 var bounds = field.TransformToAncestor(view).TransformBounds(new(field.RenderSize));
-                Assert.That(bounds.Left, Is.GreaterThanOrEqualTo(0));
-                Assert.That(bounds.Right, Is.LessThanOrEqualTo(view.ActualWidth + 1));
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(bounds.Left, Is.GreaterThanOrEqualTo(0));
+                    Assert.That(bounds.Right, Is.LessThanOrEqualTo(view.ActualWidth + 1));
+                }
             }
         }
         finally
@@ -923,8 +1017,11 @@ public partial class BindingSmokeTests
             {
                 Assert.That(field.Focusable && field.IsTabStop && field.IsEnabled, Is.True);
                 var bounds = field.TransformToAncestor(view).TransformBounds(new(field.RenderSize));
-                Assert.That(bounds.Left, Is.GreaterThanOrEqualTo(0));
-                Assert.That(bounds.Right, Is.LessThanOrEqualTo(view.ActualWidth + 1));
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(bounds.Left, Is.GreaterThanOrEqualTo(0));
+                    Assert.That(bounds.Right, Is.LessThanOrEqualTo(view.ActualWidth + 1));
+                }
             }
         }
         finally
@@ -1003,6 +1100,36 @@ public partial class BindingSmokeTests
     }
 
     [Test]
+    public void Одиночный_замер_отсутствующего_каталога_сообщает_причину()
+    {
+        var vm = _services.GetRequiredService<CleanupViewModel>();
+        VisualTestHost.Run(() => GalleryStates.SettleCleanupAsync(_services));
+        var row = new CleanupTargetViewModel(
+            new()
+            {
+                Id = "ReviewMissing",
+                Name = "Отсутствующий каталог",
+                Description = "Проверка статуса отсутствующего каталога",
+                Kind = CleanupTargetKind.Directory,
+                Path = Path.Combine(_fixture.Root, "missing-review-" + Guid.NewGuid().ToString("N")),
+            });
+
+        try
+        {
+            VisualTestHost.Run(() => vm.MeasureOneCommand.ExecuteAsync(row));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(row.Availability, Is.EqualTo(CleanupAvailability.Missing));
+                Assert.That(vm.StatusText, Does.Contain(row.AvailabilityText).And.Not.Contain("0 байт"));
+            }
+        }
+        finally
+        {
+            vm.ResetForAutomation();
+        }
+    }
+
+    [Test]
     public void Панель_дубликатов_не_теряет_биндинги()
     {
         var report = FindDuplicates();
@@ -1035,12 +1162,6 @@ public partial class BindingSmokeTests
             page.Duplicates.Clear();
             Settle();
         }
-    }
-
-    [Test]
-    public void Системный_заголовок_окна_содержит_версию_приложения()
-    {
-        Assert.That(_window.Title, Is.EqualTo($"{AppInfo.Name} v{AppInfo.Version}"));
     }
 
     [Test]
@@ -1087,6 +1208,109 @@ public partial class BindingSmokeTests
         }
     }
 
+    [Test]
+    public void Подстановка_замера_сбрасывает_хвост_и_формирует_итог_после_пересчёта()
+    {
+        var vm = _services.GetRequiredService<CleanupViewModel>();
+        VisualTestHost.Run(() => GalleryStates.SettleCleanupAsync(_services));
+        try
+        {
+            vm.ShowBusyForAutomation([.. vm.Targets.Select(_ => new CleanupMeasurement(100, 1, [], CleanupAvailability.Available))]);
+            Assert.That(vm.StatusText, Does.Contain(vm.TotalText));
+            vm.ShowBusyForAutomation([new(20, 1, [], CleanupAvailability.Available)]);
+            Assert.Multiple(() =>
+            {
+                Assert.That(vm.TotalBytes, Is.EqualTo(20));
+                Assert.That(vm.Targets.Skip(1).All(row => !row.IsMeasured), Is.True);
+                Assert.That(vm.Targets.Count(row => row.IsMeasuring), Is.EqualTo(1));
+            });
+        }
+        finally
+        {
+            vm.ResetForAutomation();
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Подстановка_не_освобождает_источник_отмены_живого_замера(bool single)
+    {
+        var vm = _services.GetRequiredService<CleanupViewModel>();
+        VisualTestHost.Run(() => GalleryStates.SettleCleanupAsync(_services));
+        var row = new CleanupTargetViewModel(
+            new()
+            {
+                Id = "ControlledMissing",
+                Name = "Каталог фикстуры",
+                Description = "Замер только пути фикстуры",
+                Kind = CleanupTargetKind.Directory,
+                Path = Path.Combine(_fixture.Root, "controlled-missing"),
+            });
+
+        vm.Targets.Clear();
+        vm.Targets.Add(row);
+        try
+        {
+            VisualTestHost.Run(async () =>
+            {
+                var run = single ? vm.MeasureOneCommand.ExecuteAsync(row) : vm.RefreshCommand.ExecuteAsync(null);
+                try
+                {
+                    Assert.That(vm.IsBusy, Is.True);
+                    Assert.Throws<InvalidOperationException>(() => vm.ShowBusyForAutomation([]));
+                    Assert.That(vm.CancelCommand, Is.Not.Null);
+                }
+                finally
+                {
+                    vm.CancelCommand?.Execute(null);
+                    await run;
+                }
+
+                Assert.That(vm.IsBusy, Is.False);
+            });
+        }
+        finally
+        {
+            vm.ResetForAutomation();
+        }
+    }
+
+    [Test]
+    public void Ползунок_в_панели_подсветки_меняет_интенсивность()
+    {
+        Assert.That(_shell.TryNavigate(SectionKey.Scan), Is.True, "Страница «Сканирование» не открылась.");
+        Settle();
+
+        var page = _services.GetRequiredService<ScanViewModel>();
+        var originalIntensity = page.Intensity;
+        var toggle = (ToggleButton)ViewCapture.Find(_window, "HeatToggle")!;
+
+        try
+        {
+            page.Intensity = 8;
+            toggle.IsChecked = true;
+            Settle();
+
+            var slider = (Slider)toggle.FindName("HeatSlider");
+            Assert.That(slider.Value, Is.EqualTo(8));
+
+            slider.SetCurrentValue(RangeBase.ValueProperty, 12d);
+            Settle();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(page.Intensity, Is.EqualTo(12));
+                Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+            }
+        }
+        finally
+        {
+            toggle.IsChecked = false;
+            page.Intensity = originalIntensity;
+            Settle();
+        }
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void Пометка_игнорирования_видна_в_дереве_и_снимается_из_меню_без_ошибок_биндинга(bool map)
@@ -1117,8 +1341,12 @@ public partial class BindingSmokeTests
             hide.Command.Execute(null);
             menu.IsOpen = false;
             Settle();
-            Assert.That(node.IsIgnored, Is.True);
-            Assert.That(scan.Roots[0].Children, Is.EqualTo(beforeOrder));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(node.IsIgnored, Is.True);
+                Assert.That(scan.Roots[0].Children, Is.EqualTo(beforeOrder));
+            }
+
             var ignoredRow = Descendants<TreeViewItem>(_window).Single(item => ReferenceEquals(item.DataContext, node));
             Assert.That(ignoredRow.IsSelected, Is.True);
             Assert.That(
@@ -1135,11 +1363,14 @@ public partial class BindingSmokeTests
             var delete = Descendants<Button>(Descendant<ScanToolbar>(_window)!)
                 .Single(button => ReferenceEquals(button.Command, scan.Marks.DeleteMarkedCommand));
 
-            Assert.That(delete.IsVisible, Is.True);
-            Assert.That(restore.TranslatePoint(default, _window).Y, Is.EqualTo(delete.TranslatePoint(default, _window).Y).Within(1));
-            Assert.That(restore.ActualHeight, Is.EqualTo(delete.ActualHeight).Within(0.1));
-            Assert.That(scan.HasIgnoredItems, Is.True);
-            Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(delete.IsVisible, Is.True);
+                Assert.That(restore.TranslatePoint(default, _window).Y, Is.EqualTo(delete.TranslatePoint(default, _window).Y).Within(1));
+                Assert.That(restore.ActualHeight, Is.EqualTo(delete.ActualHeight).Within(0.1));
+                Assert.That(scan.HasIgnoredItems, Is.True);
+                Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+            }
 
             var directory = Path.Combine(TestContext.CurrentContext.TestDirectory, "TestResults", "scan-hidden-items");
             Directory.CreateDirectory(directory);
@@ -1157,10 +1388,14 @@ public partial class BindingSmokeTests
             unignore.Command.Execute(null);
             menu.IsOpen = false;
             Settle();
-            Assert.That(scan.HasIgnoredItems, Is.False);
-            Assert.That(restore.IsVisible, Is.False);
-            Assert.That(node.IsIgnored, Is.False);
-            Assert.That(scan.SelectedNode, Is.SameAs(node));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(scan.HasIgnoredItems, Is.False);
+                Assert.That(restore.IsVisible, Is.False);
+                Assert.That(node.IsIgnored, Is.False);
+                Assert.That(scan.SelectedNode, Is.SameAs(node));
+            }
+
             node.IgnoreCommand.Execute(null);
             Settle();
             restore.Command.Execute(null);
@@ -1178,6 +1413,41 @@ public partial class BindingSmokeTests
             }
 
             scan.ViewMode = previousMode;
+        }
+    }
+
+    [Test]
+    public void Последовательные_сбросы_Очистки_не_запускают_замер_при_возврате_на_Windows()
+    {
+        var page = _services.GetRequiredService<CleanupPageViewModel>();
+        VisualTestHost.Run(() => GalleryStates.SettleCleanupAsync(_services));
+        page.Development.ShowForAutomation();
+        try
+        {
+            for (var iteration = 0; iteration < 3; iteration++)
+            {
+                page.Windows.ShowBusyForAutomation([new(1200, 3, [], CleanupAvailability.Available)]);
+                page.SelectedSectionIndex = 2;
+                GalleryStates.ResetPage(SectionKey.Cleanup, GalleryStates.Busy, _services);
+                GalleryStates.ResetPage(SectionKey.Docker, GalleryStates.Busy, _services);
+                Settle();
+                Assert.Multiple(() =>
+                {
+                    Assert.That(page.IsWindowsActive, Is.True);
+                    Assert.That(page.Windows.IsBusy, Is.False);
+                    Assert.That(page.Windows.CancelCommand, Is.Null);
+                    Assert.That(page.Windows.StatusText, Is.Null);
+                    Assert.That(page.Windows.Targets.All(row => !row.IsMeasuring && !row.IsMeasured), Is.True);
+                });
+
+                Одиночный_замер_отсутствующего_каталога_сообщает_причину();
+                Подстановка_замера_сбрасывает_хвост_и_формирует_итог_после_пересчёта();
+            }
+        }
+        finally
+        {
+            page.SelectedSectionIndex = 0;
+            page.Windows.ResetForAutomation();
         }
     }
 
@@ -1218,6 +1488,40 @@ public partial class BindingSmokeTests
     }
 
     [Test]
+    public void Причина_недоступности_цели_переносится_в_узком_окне_с_крупным_шрифтом()
+    {
+        var page = _services.GetRequiredService<CleanupPageViewModel>();
+        VisualTestHost.Run(() => GalleryStates.SettleCleanupAsync(_services));
+        var preferences = _services.GetRequiredService<ShellPreferences>();
+        var (width, height, scale) = (_window.Width, _window.Height, preferences.FontScale);
+        try
+        {
+            Assert.That(_shell.TryNavigate(SectionKey.Cleanup), Is.True);
+            page.SelectedSectionIndex = 0;
+            _window.Width = 900;
+            _window.Height = 600;
+            preferences.FontScale = 1.6;
+            page.Windows.ShowBusyForAutomation([new(0, 0, [], CleanupAvailability.Unsafe)]);
+            Settle();
+            var view = Descendant<CleanupTargetList>(_window)!;
+            var text = Descendants<TextBlock>(view).Single(x => x.IsVisible && x.Text == page.Windows.Targets[0].AvailabilityText);
+            Assert.Multiple(() =>
+            {
+                Assert.That(text.TextWrapping, Is.EqualTo(TextWrapping.Wrap));
+                Assert.That(text.ActualHeight, Is.GreaterThan(text.FontSize * 1.8));
+                Assert.That(text.ActualHeight + text.Margin.Top + text.Margin.Bottom, Is.EqualTo(text.DesiredSize.Height).Within(1));
+                Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+            });
+        }
+        finally
+        {
+            page.Windows.ResetForAutomation();
+            (_window.Width, _window.Height, preferences.FontScale) = (width, height, scale);
+            Settle();
+        }
+    }
+
+    [Test]
     public void Проектные_артефакты_виртуализуют_группы_и_прокручиваются_до_последней_строки()
     {
         var page = _services.GetRequiredService<CleanupPageViewModel>();
@@ -1244,8 +1548,11 @@ public partial class BindingSmokeTests
             var last = projects.RowsView.Cast<ProjectArtifactViewModel>().Last();
             list.ScrollIntoView(last);
             Settle();
-            Assert.That(Descendants<ListBoxItem>(list).Any(x => ReferenceEquals(x.DataContext, last)), Is.True);
-            Assert.That(Descendants<ListBoxItem>(list).Count(), Is.LessThan(100));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(Descendants<ListBoxItem>(list).Any(x => ReferenceEquals(x.DataContext, last)), Is.True);
+                Assert.That(Descendants<ListBoxItem>(list).Count(), Is.LessThan(100));
+            }
         }
         finally
         {
@@ -1283,9 +1590,14 @@ public partial class BindingSmokeTests
             {
                 Assert.That(group.Items.Cast<ProjectArtifactViewModel>().Select(row => row.ProjectDirectory), Is.All.EqualTo(group.Name));
             }
+
             var appRows = projects.Artifacts.Where(x => x.ProjectDirectory == @"C:\Sources\Projects\App").ToArray();
-            Assert.That(appRows.Select(x => x.ProjectBytes), Is.All.EqualTo(appRows.Sum(x => x.Bytes)));
-            Assert.That(projects.RowsView.Cast<ProjectArtifactViewModel>().Select(row => row.ProjectBytes), Is.Ordered.Descending);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(appRows.Select(x => x.ProjectBytes), Is.All.EqualTo(appRows.Sum(x => x.Bytes)));
+                Assert.That(projects.RowsView.Cast<ProjectArtifactViewModel>().Select(row => row.ProjectBytes), Is.Ordered.Descending);
+            }
+
             projects.LargestFirst = false;
             Assert.That(projects.RowsView.Cast<ProjectArtifactViewModel>().Select(row => row.ProjectBytes), Is.Ordered.Ascending);
             projects.LargestFirst = true;
@@ -1303,8 +1615,11 @@ public partial class BindingSmokeTests
                 Settle();
                 Assert.That(path.IsVisible && path.IsEnabled && path.Focusable && path.IsTabStop, Is.True);
                 var bounds = path.TransformToAncestor(view).TransformBounds(new(path.RenderSize));
-                Assert.That(bounds.Left, Is.GreaterThanOrEqualTo(0));
-                Assert.That(bounds.Right, Is.LessThanOrEqualTo(view.ActualWidth + 1));
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(bounds.Left, Is.GreaterThanOrEqualTo(0));
+                    Assert.That(bounds.Right, Is.LessThanOrEqualTo(view.ActualWidth + 1));
+                }
             }
 
             var preview = Descendants<Expander>(list).First();
@@ -1321,8 +1636,12 @@ public partial class BindingSmokeTests
             previewPath!.BringIntoView();
             Settle();
             var previewBounds = previewPath.TransformToAncestor(view).TransformBounds(new(previewPath.RenderSize));
-            Assert.That(previewBounds.Right, Is.LessThanOrEqualTo(view.ActualWidth + 1));
-            Assert.That(Descendants<TextBlock>(view).Any(x => x.Text.StartsWith("C:\\Sources\\Projects", StringComparison.Ordinal)), Is.True);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(previewBounds.Right, Is.LessThanOrEqualTo(view.ActualWidth + 1));
+                Assert.That(Descendants<TextBlock>(view).Any(x => x.Text.StartsWith("C:\\Sources\\Projects", StringComparison.Ordinal)), Is.True);
+            }
+
             projects.SearchText = "coverage";
             Assert.That(
                 projects.RowsView.Cast<ProjectArtifactViewModel>().Select(x => x.Kind),
@@ -1392,267 +1711,6 @@ public partial class BindingSmokeTests
     }
 
     [Test]
-    public void Замер_Windows_не_блокирует_вкладки_и_остаётся_видимым_после_перехода()
-    {
-        Assert.That(_shell.TryNavigate(SectionKey.Scan), Is.True);
-        Settle();
-        var page = _services.GetRequiredService<CleanupPageViewModel>();
-        VisualTestHost.Run(() => GalleryStates.SettleCleanupAsync(_services));
-        page.Development.ShowForAutomation();
-        page.Windows.ShowBusyForAutomation([new(1200, 3, [], CleanupAvailability.Available)]);
-        try
-        {
-            page.SelectedSectionIndex = 0;
-            Assert.That(_shell.TryNavigate(SectionKey.Cleanup), Is.True);
-            Settle();
-            var view = Descendant<CleanupView>(_window)!;
-            var targets = Descendant<CleanupTargetList>(view);
-            Assert.That(targets, Is.Not.Null);
-            Assert.That(Descendant<DockerView>(view), Is.Null);
-            Assert.That(Descendant<DeveloperCleanupView>(view), Is.Null);
-            var sections = Descendants<ListBox>(view).Single(x => AutomationProperties.GetName(x) == "Раздел очистки");
-            Assert.That(sections.IsEnabled, Is.True);
-            sections.SelectedIndex = 2;
-            Settle();
-            Assert.That(Descendant<ProjectCleanupView>(view), Is.Null);
-            var areas = Descendants<ListBox>(view).Single(x => AutomationProperties.GetName(x) == "Область разработки");
-            Assert.That(areas.IsEnabled, Is.True);
-            areas.SelectedIndex = 1;
-            Settle();
-            var operations = (ItemsControl)view.FindName("Operations");
-            Assert.Multiple(() =>
-            {
-                Assert.That(page.IsDevelopmentActive, Is.True);
-                Assert.That(page.Development.IsProjectsActive, Is.True);
-                Assert.That(Descendant<ProjectCleanupView>(view)?.IsVisible, Is.True);
-                Assert.That(Descendant<WorkloadCleanupView>(view), Is.Null);
-                Assert.That(Descendant<DotNetCleanView>(view), Is.Null);
-                Assert.That(page.IsBusy, Is.True);
-                Assert.That(page.StatusCaption, Is.EqualTo(page.Windows.StatusCaption));
-                Assert.That(page.ProgressValue, Is.EqualTo(1));
-                Assert.That(page.ProgressMax, Is.EqualTo(page.Windows.Targets.Count));
-                Assert.That(Descendants<ProgressBar>(operations).Single(x => ReferenceEquals(x.DataContext, page.Windows)).IsIndeterminate, Is.False);
-                Assert.That(Descendants<TextBlock>(operations).Any(x => x.IsVisible && x.Text == page.Windows.StatusCaption), Is.True);
-                Assert.That(Descendants<Button>(operations).Any(x => x.IsVisible && ReferenceEquals(x.Command, page.CancelCommand)), Is.True);
-                Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
-            });
-
-            sections.SelectedIndex = 0;
-            Settle();
-            Assert.That(Descendant<CleanupTargetList>(view), Is.SameAs(targets));
-        }
-        finally
-        {
-            page.Development.SelectedAreaIndex = 0;
-            page.SelectedSectionIndex = 0;
-            page.Windows.ResetForAutomation();
-            Settle();
-        }
-    }
-
-    [Test]
-    public void Причина_недоступности_цели_переносится_в_узком_окне_с_крупным_шрифтом()
-    {
-        var page = _services.GetRequiredService<CleanupPageViewModel>();
-        VisualTestHost.Run(() => GalleryStates.SettleCleanupAsync(_services));
-        var preferences = _services.GetRequiredService<ShellPreferences>();
-        var (width, height, scale) = (_window.Width, _window.Height, preferences.FontScale);
-        try
-        {
-            Assert.That(_shell.TryNavigate(SectionKey.Cleanup), Is.True);
-            page.SelectedSectionIndex = 0;
-            _window.Width = 900;
-            _window.Height = 600;
-            preferences.FontScale = 1.6;
-            page.Windows.ShowBusyForAutomation([new(0, 0, [], CleanupAvailability.Unsafe)]);
-            Settle();
-            var view = Descendant<CleanupTargetList>(_window)!;
-            var text = Descendants<TextBlock>(view).Single(x => x.IsVisible && x.Text == page.Windows.Targets[0].AvailabilityText);
-            Assert.Multiple(() =>
-            {
-                Assert.That(text.TextWrapping, Is.EqualTo(TextWrapping.Wrap));
-                Assert.That(text.ActualHeight, Is.GreaterThan(text.FontSize * 1.8));
-                Assert.That(text.ActualHeight + text.Margin.Top + text.Margin.Bottom, Is.EqualTo(text.DesiredSize.Height).Within(1));
-                Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
-            });
-        }
-        finally
-        {
-            page.Windows.ResetForAutomation();
-            (_window.Width, _window.Height, preferences.FontScale) = (width, height, scale);
-            Settle();
-        }
-    }
-
-    [Test]
-    public void Одиночный_замер_отсутствующего_каталога_сообщает_причину()
-    {
-        var vm = _services.GetRequiredService<CleanupViewModel>();
-        VisualTestHost.Run(() => GalleryStates.SettleCleanupAsync(_services));
-        var row = new CleanupTargetViewModel(new()
-        {
-            Id = "ReviewMissing",
-            Name = "Отсутствующий каталог",
-            Description = "Проверка статуса отсутствующего каталога",
-            Kind = CleanupTargetKind.Directory,
-            Path = Path.Combine(_fixture.Root, "missing-review-" + Guid.NewGuid().ToString("N")),
-        });
-        try
-        {
-            VisualTestHost.Run(() => vm.MeasureOneCommand.ExecuteAsync(row));
-            Assert.That(row.Availability, Is.EqualTo(CleanupAvailability.Missing));
-            Assert.That(vm.StatusText, Does.Contain(row.AvailabilityText).And.Not.Contain("0 байт"));
-        }
-        finally
-        {
-            vm.ResetForAutomation();
-        }
-    }
-
-    [Test]
-    public void Подстановка_замера_сбрасывает_хвост_и_формирует_итог_после_пересчёта()
-    {
-        var vm = _services.GetRequiredService<CleanupViewModel>();
-        VisualTestHost.Run(() => GalleryStates.SettleCleanupAsync(_services));
-        try
-        {
-            vm.ShowBusyForAutomation([.. vm.Targets.Select(_ => new CleanupMeasurement(100, 1, [], CleanupAvailability.Available))]);
-            Assert.That(vm.StatusText, Does.Contain(vm.TotalText));
-            vm.ShowBusyForAutomation([new(20, 1, [], CleanupAvailability.Available)]);
-            Assert.Multiple(() =>
-            {
-                Assert.That(vm.TotalBytes, Is.EqualTo(20));
-                Assert.That(vm.Targets.Skip(1).All(row => !row.IsMeasured), Is.True);
-                Assert.That(vm.Targets.Count(row => row.IsMeasuring), Is.EqualTo(1));
-            });
-        }
-        finally
-        {
-            vm.ResetForAutomation();
-        }
-    }
-
-    [Test]
-    public void Последовательные_сбросы_Очистки_не_запускают_замер_при_возврате_на_Windows()
-    {
-        var page = _services.GetRequiredService<CleanupPageViewModel>();
-        VisualTestHost.Run(() => GalleryStates.SettleCleanupAsync(_services));
-        page.Development.ShowForAutomation();
-        try
-        {
-            for (var iteration = 0; iteration < 3; iteration++)
-            {
-                page.Windows.ShowBusyForAutomation([new(1200, 3, [], CleanupAvailability.Available)]);
-                page.SelectedSectionIndex = 2;
-                GalleryStates.ResetPage(SectionKey.Cleanup, GalleryStates.Busy, _services);
-                GalleryStates.ResetPage(SectionKey.Docker, GalleryStates.Busy, _services);
-                Settle();
-                Assert.Multiple(() =>
-                {
-                    Assert.That(page.IsWindowsActive, Is.True);
-                    Assert.That(page.Windows.IsBusy, Is.False);
-                    Assert.That(page.Windows.CancelCommand, Is.Null);
-                    Assert.That(page.Windows.StatusText, Is.Null);
-                    Assert.That(page.Windows.Targets.All(row => !row.IsMeasuring && !row.IsMeasured), Is.True);
-                });
-                Одиночный_замер_отсутствующего_каталога_сообщает_причину();
-                Подстановка_замера_сбрасывает_хвост_и_формирует_итог_после_пересчёта();
-            }
-        }
-        finally
-        {
-            page.SelectedSectionIndex = 0;
-            page.Windows.ResetForAutomation();
-        }
-    }
-
-    [TestCase(false)]
-    [TestCase(true)]
-    public void Подстановка_не_освобождает_источник_отмены_живого_замера(bool single)
-    {
-        var vm = _services.GetRequiredService<CleanupViewModel>();
-        VisualTestHost.Run(() => GalleryStates.SettleCleanupAsync(_services));
-        var row = new CleanupTargetViewModel(new()
-        {
-            Id = "ControlledMissing",
-            Name = "Каталог фикстуры",
-            Description = "Замер только пути фикстуры",
-            Kind = CleanupTargetKind.Directory,
-            Path = Path.Combine(_fixture.Root, "controlled-missing"),
-        });
-        vm.Targets.Clear();
-        vm.Targets.Add(row);
-        try
-        {
-            VisualTestHost.Run(async () =>
-            {
-                var run = single ? vm.MeasureOneCommand.ExecuteAsync(row) : vm.RefreshCommand.ExecuteAsync(null);
-                try
-                {
-                    Assert.That(vm.IsBusy, Is.True);
-                    Assert.Throws<InvalidOperationException>(() => vm.ShowBusyForAutomation([]));
-                    Assert.That(vm.CancelCommand, Is.Not.Null);
-                }
-                finally
-                {
-                    vm.CancelCommand?.Execute(null);
-                    await run;
-                }
-                Assert.That(vm.IsBusy, Is.False);
-            });
-        }
-        finally
-        {
-            vm.ResetForAutomation();
-        }
-    }
-
-    [TestCase(true)]
-    [TestCase(false)]
-    public void Сжатие_Docker_раскрывается_для_чтения_при_заблокированных_действиях(bool busy)
-    {
-        var page = _services.GetRequiredService<CleanupPageViewModel>();
-        Assert.That(_shell.TryNavigate(SectionKey.Docker), Is.True);
-        VisualTestHost.Run(() => page.Docker.EnsureLoadedAsync());
-        var wasAvailable = page.Docker.IsAvailable;
-        Expander? details = null;
-        try
-        {
-            if (busy)
-            {
-                page.Docker.ShowBusyForAutomation();
-            }
-            else
-            {
-                page.Docker.IsAvailable = false;
-            }
-            Settle();
-            var view = Descendant<SpaceSnoop.Wpf.Views.Docker.DockerCleanupView>(_window)!;
-            details = Descendants<Expander>(view).Single(x => Equals(x.Header, "Вернуть место на диск Windows"));
-            Assert.That(details.IsEnabled, Is.True);
-            details.IsExpanded = true;
-            Settle();
-            Assert.Multiple(() =>
-            {
-                Assert.That(Descendants<TextBlock>(details).Any(x => x.IsVisible && x.Text == page.Docker.Compact.DiskUsageText), Is.True);
-                Assert.That(Descendants<Button>(view).Where(x => x.Command is not null).All(x => !x.IsEnabled), Is.True);
-                Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
-            });
-        }
-        finally
-        {
-            details?.SetCurrentValue(Expander.IsExpandedProperty, false);
-            if (busy)
-            {
-                page.Docker.ClearBusyForAutomation();
-            }
-            page.Docker.IsAvailable = wasAvailable;
-            page.SelectedSectionIndex = 0;
-            Settle();
-        }
-    }
-
-    [Test]
     public void Раздел_разработки_показывает_четыре_кэша_без_потери_биндингов()
     {
         Assert.That(_shell.TryNavigate(SectionKey.Cleanup), Is.True);
@@ -1675,86 +1733,6 @@ public partial class BindingSmokeTests
         {
             page.SelectedSectionIndex = 0;
         }
-    }
-
-    [Test]
-    public void Все_доступные_страницы_открываются_без_ошибок_привязки()
-    {
-        ScreenCoverage.VerifyPages(_host, _shell, page => Assert.That(_shell.TryNavigate(page.Key), Is.True, page.Key),
-            model => model is DeferredPage deferred ? deferred.Content : model);
-        Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
-    }
-
-    [Test]
-    public void У_каждой_модели_диалога_проверен_первый_показ()
-    {
-        var routes = GalleryDialogs.All.Concat(["cleanup-progress", "duplicate-progress", "update-details"]);
-        ScreenCoverage.VerifyDialogCoverage(routes.Select(ShowDialog).ToArray(), typeof(ConfirmDialogViewModel).Assembly,
-            typeof(KeepShell.Updates.Wpf.UpdateDetailsDialogViewModel).Assembly, typeof(ShellViewModelBase).Assembly);
-    }
-
-    private Type ShowDialog(string dialog)
-    {
-        Type? shown = null;
-        ISettingsStore settings = new MemorySettings();
-        settings.SetBool(SettingsKeys.UpdateCheckOnStartup, false);
-        SyncProfileStore.Save(settings, GalleryFixtures.Profiles(_fixture));
-        using var services = App.ConfigureServices(settings, _logging, _fixture);
-        var shell = services.GetRequiredService<ShellViewModel>();
-        var modal = shell.Modal;
-        var window = services.GetRequiredService<MainWindow>();
-        using var host = VisualTestHost.Show(window);
-        VisualTestHost.Run(async () =>
-        {
-            var dispatcher = services.GetRequiredService<IUiDispatcher>();
-            try
-            {
-                if (dialog == "update-details")
-                {
-                    _ = modal.ShowAsync(KeepShell.Updates.Wpf.UpdateDetailsDialogViewModel.ForHistory(GalleryFixtures.Changelog()));
-                }
-                else if (dialog == "cleanup-progress")
-                {
-                    _ = modal.ShowAsync(new CleanupProgressDialogViewModel(new([], 0, 0), services.GetRequiredService<CleanupService>(),
-                        dispatcher, services.GetRequiredService<Microsoft.Extensions.Logging.ILogger<CleanupProgressDialogViewModel>>(),
-                        services.GetRequiredService<SpaceSnoop.Wpf.Diagnostics.PerformanceOperations>()));
-                }
-                else if (dialog == "duplicate-progress")
-                {
-                    var root = new DirectorySpace(_fixture.Left, null, default, default);
-                    _ = modal.ShowAsync(new DuplicateProgressDialogViewModel(new(root, DuplicateOptions.Default),
-                        services.GetRequiredService<DuplicateFinder>(), dispatcher,
-                        services.GetRequiredService<Microsoft.Extensions.Logging.ILogger<DuplicateProgressDialogViewModel>>()));
-                }
-                else
-                {
-                    await GalleryHost.ArrangeAsync(services, _fixture);
-                    Assert.That(shell.TryNavigate(GalleryDialogs.Section(dialog)), Is.True);
-                    host.Settle();
-                    GalleryDialogs.Open(dialog, services, _fixture, modal);
-                }
-
-                Assert.That(await GalleryHost.WaitForModalAsync(modal, true), Is.True);
-                if (modal.Current is SpaceSnoop.Wpf.ViewModels.Schedule.BatchCreateProfilesDialogViewModel batch)
-                {
-                    await batch.PendingRebuild;
-                }
-
-                host.Settle();
-                Assert.That(modal.Current, Is.Not.Null);
-                shown = ScreenCoverage.VerifyDialog(window, modal.Current!);
-            }
-            finally
-            {
-                var current = modal.Current;
-                modal.RequestCancel();
-                await GalleryHost.WaitForModalAsync(modal, false);
-                (current as IDisposable)?.Dispose();
-                GalleryDialogs.Cleanup(dialog, services);
-                host.Settle();
-            }
-        });
-        return shown!;
     }
 
     [TestCase("scan", "Сколько ставить")]
@@ -1854,8 +1832,11 @@ public partial class BindingSmokeTests
                     "Полный путь не допускает фокуса и выделения текста.");
 
                 var bounds = path.TransformToAncestor(view).TransformBounds(new(path.RenderSize));
-                Assert.That(bounds.Left, Is.GreaterThanOrEqualTo(0));
-                Assert.That(bounds.Right, Is.LessThanOrEqualTo(view.ActualWidth + 1), "Путь выходит за ширину страницы.");
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(bounds.Left, Is.GreaterThanOrEqualTo(0));
+                    Assert.That(bounds.Right, Is.LessThanOrEqualTo(view.ActualWidth + 1), "Путь выходит за ширину страницы.");
+                }
             }
 
             Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
@@ -1868,6 +1849,142 @@ public partial class BindingSmokeTests
             _window.Height = oldHeight;
             Settle();
         }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Сжатие_Docker_раскрывается_для_чтения_при_заблокированных_действиях(bool busy)
+    {
+        var page = _services.GetRequiredService<CleanupPageViewModel>();
+        Assert.That(_shell.TryNavigate(SectionKey.Docker), Is.True);
+        VisualTestHost.Run(() => page.Docker.EnsureLoadedAsync());
+        var wasAvailable = page.Docker.IsAvailable;
+        Expander? details = null;
+        try
+        {
+            if (busy)
+            {
+                page.Docker.ShowBusyForAutomation();
+            }
+            else
+            {
+                page.Docker.IsAvailable = false;
+            }
+
+            Settle();
+            var view = Descendant<DockerCleanupView>(_window)!;
+            details = Descendants<Expander>(view).Single(x => Equals(x.Header, "Вернуть место на диск Windows"));
+            Assert.That(details.IsEnabled, Is.True);
+            details.IsExpanded = true;
+            Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(Descendants<TextBlock>(details).Any(x => x.IsVisible && x.Text == page.Docker.Compact.DiskUsageText), Is.True);
+                Assert.That(Descendants<Button>(view).Where(x => x.Command is not null).All(x => !x.IsEnabled), Is.True);
+                Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+            });
+        }
+        finally
+        {
+            details?.SetCurrentValue(Expander.IsExpandedProperty, false);
+            if (busy)
+            {
+                page.Docker.ClearBusyForAutomation();
+            }
+
+            page.Docker.IsAvailable = wasAvailable;
+            page.SelectedSectionIndex = 0;
+            Settle();
+        }
+    }
+
+    [Test]
+    public void Системный_заголовок_окна_содержит_версию_приложения()
+    {
+        Assert.That(_window.Title, Is.EqualTo($"{AppInfo.Name} v{AppInfo.Version}"));
+    }
+
+    [Test]
+    public void У_каждой_модели_диалога_проверен_первый_показ()
+    {
+        var routes = GalleryDialogs.All.Concat(["cleanup-progress", "duplicate-progress", "update-details"]);
+        ScreenCoverage.VerifyDialogCoverage(
+            routes.Select(ShowDialog).ToArray(),
+            typeof(ConfirmDialogViewModel).Assembly,
+            typeof(UpdateDetailsDialogViewModel).Assembly,
+            typeof(ShellViewModelBase).Assembly);
+    }
+
+    private Type ShowDialog(string dialog)
+    {
+        Type? shown = null;
+        ISettingsStore settings = new MemorySettings();
+        settings.SetBool(SettingsKeys.UpdateCheckOnStartup, false);
+        SyncProfileStore.Save(settings, GalleryFixtures.Profiles(_fixture));
+        using var services = App.ConfigureServices(settings, _logging, _fixture);
+        var shell = services.GetRequiredService<ShellViewModel>();
+        var modal = shell.Modal;
+        var window = services.GetRequiredService<MainWindow>();
+        using var host = VisualTestHost.Show(window);
+        VisualTestHost.Run(async () =>
+        {
+            var dispatcher = services.GetRequiredService<IUiDispatcher>();
+            try
+            {
+                if (dialog == "update-details")
+                {
+                    _ = modal.ShowAsync(UpdateDetailsDialogViewModel.ForHistory(GalleryFixtures.Changelog()));
+                }
+                else if (dialog == "cleanup-progress")
+                {
+                    _ = modal.ShowAsync(
+                        new CleanupProgressDialogViewModel(
+                            new([], 0, 0),
+                            services.GetRequiredService<CleanupService>(),
+                            dispatcher,
+                            services.GetRequiredService<ILogger<CleanupProgressDialogViewModel>>(),
+                            services.GetRequiredService<PerformanceOperations>()));
+                }
+                else if (dialog == "duplicate-progress")
+                {
+                    var root = new DirectorySpace(_fixture.Left, null, default, default);
+                    _ = modal.ShowAsync(
+                        new DuplicateProgressDialogViewModel(
+                            new(root, DuplicateOptions.Default),
+                            services.GetRequiredService<DuplicateFinder>(),
+                            dispatcher,
+                            services.GetRequiredService<ILogger<DuplicateProgressDialogViewModel>>()));
+                }
+                else
+                {
+                    await GalleryHost.ArrangeAsync(services, _fixture);
+                    Assert.That(shell.TryNavigate(GalleryDialogs.Section(dialog)), Is.True);
+                    host.Settle();
+                    GalleryDialogs.Open(dialog, services, _fixture, modal);
+                }
+
+                Assert.That(await GalleryHost.WaitForModalAsync(modal, true), Is.True);
+                if (modal.Current is BatchCreateProfilesDialogViewModel batch)
+                {
+                    await batch.PendingRebuild;
+                }
+
+                host.Settle();
+                Assert.That(modal.Current, Is.Not.Null);
+                shown = ScreenCoverage.VerifyDialog(window, modal.Current!);
+            }
+            finally
+            {
+                var current = modal.Current;
+                modal.RequestCancel();
+                await GalleryHost.WaitForModalAsync(modal, false);
+                (current as IDisposable)?.Dispose();
+                GalleryDialogs.Cleanup(dialog, services);
+                host.Settle();
+            }
+        });
+
+        return shown!;
     }
 
     private static DuplicateReport FindDuplicates()

@@ -60,21 +60,21 @@
                     </Button.Style>
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.HardDrive}"
-                                                  Width="15"
-                                                  Height="15"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,8,0"
-                                                  Foreground="{DynamicResource Fg.Secondary}" />
+                                          Width="15"
+                                          Height="15"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,8,0"
+                                          Foreground="{DynamicResource Fg.Secondary}" />
                         <TextBlock Text="{Binding SelectedDrive}"
                                    VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis"
                                    FontFamily="{DynamicResource Font.Mono}" />
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.ChevronDown}"
-                                                  Width="13"
-                                                  Height="13"
-                                                  VerticalAlignment="Center"
-                                                  Margin="8,0,0,0"
-                                                  Foreground="{DynamicResource Fg.Muted}" />
+                                          Width="13"
+                                          Height="13"
+                                          VerticalAlignment="Center"
+                                          Margin="8,0,0,0"
+                                          Foreground="{DynamicResource Fg.Muted}" />
                     </StackPanel>
                 </Button>
 
@@ -120,19 +120,19 @@
                         <StackPanel Orientation="Horizontal"
                                     Visibility="{Binding IsScanning, Converter={StaticResource InverseBoolToVisibility}, FallbackValue=Visible}">
                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.Play}"
-                                                      Width="15"
-                                                      Height="15"
-                                                      VerticalAlignment="Center"
-                                                      Margin="0,0,6,0" />
+                                              Width="15"
+                                              Height="15"
+                                              VerticalAlignment="Center"
+                                              Margin="0,0,6,0" />
                             <TextBlock Text="{x:Static l:Strings.Scan_Toolbar_Scan}" />
                         </StackPanel>
                         <StackPanel Orientation="Horizontal"
                                     Visibility="{Binding IsScanning, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.Square}"
-                                                      Width="13"
-                                                      Height="13"
-                                                      VerticalAlignment="Center"
-                                                      Margin="0,0,6,0" />
+                                              Width="13"
+                                              Height="13"
+                                              VerticalAlignment="Center"
+                                              Margin="0,0,6,0" />
                             <TextBlock Text="{x:Static l:Strings.Scan_Toolbar_Stop}" />
                         </StackPanel>
                     </Grid>
@@ -146,10 +146,10 @@
                         AutomationProperties.Name="{x:Static l:Strings.Scan_Toolbar_ExportName}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.FileBraces}"
-                                                  Width="14"
-                                                  Height="14"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,6,0" />
+                                          Width="14"
+                                          Height="14"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,6,0" />
                         <TextBlock Text="{x:Static l:Strings.Scan_Export_SaveTitle}"
                                    VerticalAlignment="Center">
                             <TextBlock.Style>
@@ -181,10 +181,10 @@
                         ToolTip="{x:Static l:Strings.Scan_Toolbar_ResetIgnoredTip}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Eye}"
-                                                  Width="14"
-                                                  Height="14"
-                                                  Margin="0,0,6,0"
-                                                  VerticalAlignment="Center" />
+                                          Width="14"
+                                          Height="14"
+                                          Margin="0,0,6,0"
+                                          VerticalAlignment="Center" />
                         <TextBlock Text="{Binding ResetIgnoredCaption}"
                                    VerticalAlignment="Center" />
                     </StackPanel>
@@ -196,12 +196,13 @@
                         Visibility="{Binding Marks.HasMarked, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Trash2}"
-                                                  Width="14"
-                                                  Height="14"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,6,0" />
-                        <TextBlock Text="{Binding Marks.MarkedCount, StringFormat={x:Static l:Strings.Scan_Toolbar_DeleteButtonFormat}}"
-                                   VerticalAlignment="Center" />
+                                          Width="14"
+                                          Height="14"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,6,0" />
+                        <TextBlock
+                            Text="{Binding Marks.MarkedCount, StringFormat={x:Static l:Strings.Scan_Toolbar_DeleteButtonFormat}}"
+                            VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
             </StackPanel>

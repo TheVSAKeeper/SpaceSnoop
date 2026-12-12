@@ -8,39 +8,6 @@ public sealed partial class ScanViewModel
     private readonly Lock _undoPinLock = new();
     private long _nextUndoPinId;
 
-    internal int UndoFacadePinCount(SpaceBase root)
-    {
-        lock (_undoPinLock)
-        {
-            return _undoFacadePins.TryGetValue(root, out var pins) ? pins.Count : 0;
-        }
-    }
-
-    private void ReleaseUndoPin(long pinId)
-    {
-        lock (_undoPinLock)
-        {
-            foreach (var (_, pins) in _undoFacadePins)
-            {
-                pins.Remove(pinId);
-            }
-        }
-    }
-
-    private sealed class UndoPinToken(ScanViewModel owner, long id)
-    {
-        public void Release()
-        {
-            owner.ReleaseUndoPin(id);
-            GC.SuppressFinalize(this);
-        }
-
-        ~UndoPinToken()
-        {
-            owner.ReleaseUndoPin(id);
-        }
-    }
-
     [RelayCommand]
     public void MarkSelectedDeleted()
     {
@@ -63,6 +30,25 @@ public sealed partial class ScanViewModel
         }
 
         ApplyBatchMarkMutation(topNodes.Any(static node => node.Space is { State: SpaceState.Added }), topNodes);
+    }
+
+    internal int UndoFacadePinCount(SpaceBase root)
+    {
+        lock (_undoPinLock)
+        {
+            return _undoFacadePins.TryGetValue(root, out var pins) ? pins.Count : 0;
+        }
+    }
+
+    private void ReleaseUndoPin(long pinId)
+    {
+        lock (_undoPinLock)
+        {
+            foreach (var (_, pins) in _undoFacadePins)
+            {
+                pins.Remove(pinId);
+            }
+        }
     }
 
     private void ApplyBatchMarkMutation(bool markDeleted, List<ScanNodeViewModel>? prefiltered = null)
@@ -104,10 +90,11 @@ public sealed partial class ScanViewModel
             pinned.Add(target);
             pinned.AddRange(marked);
 
-            previousByTarget.Add((
-                new WeakReference<SpaceBase>(root),
-                new WeakReference<SpaceBase>(target),
-                marked.Select(static m => new WeakReference<SpaceBase>(m)).ToList()));
+            previousByTarget.Add(
+                (
+                    new(root),
+                    new(target),
+                    marked.Select(static m => new WeakReference<SpaceBase>(m)).ToList()));
         }
 
         lock (_undoPinLock)
@@ -199,5 +186,19 @@ public sealed partial class ScanViewModel
     {
         ScanTreeEditor.RefreshNodeMarks(Roots, scopes.Select(static item => item.Scope));
         _nodeFactory.RaiseMarksChanged(before);
+    }
+
+    private sealed class UndoPinToken(ScanViewModel owner, long id)
+    {
+        ~UndoPinToken()
+        {
+            owner.ReleaseUndoPin(id);
+        }
+
+        public void Release()
+        {
+            owner.ReleaseUndoPin(id);
+            GC.SuppressFinalize(this);
+        }
     }
 }

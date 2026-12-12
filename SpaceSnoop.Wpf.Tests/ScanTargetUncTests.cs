@@ -1,9 +1,7 @@
 ﻿using KeepShell.Bootstrap;
 using KeepShell.Testing;
 using Microsoft.Extensions.DependencyInjection;
-using SpaceSnoop.Core;
 using SpaceSnoop.Wpf.Bootstrap;
-using SpaceSnoop.Wpf.Bootstrap.Platform;
 using SpaceSnoop.Wpf.Bootstrap.Storage;
 using SpaceSnoop.Wpf.ViewModels;
 using SpaceSnoop.Wpf.ViewModels.Scan;
@@ -73,74 +71,6 @@ public class ScanTargetUncTests
     }
 
     [Test]
-    public void Поле_пути_синхронизируется_с_выбором_и_неполный_UNC_отключает_пуск_без_обращения_к_диску()
-    {
-        using var sink = BindingErrorSink.Attach();
-        var scan = _services.GetRequiredService<ScanViewModel>();
-        var previousExists = ScanTargetProbe.DirectoryExists;
-        var probed = 0;
-
-        ScanTargetProbe.DirectoryExists = path =>
-        {
-            Interlocked.Increment(ref probed);
-            return false;
-        };
-
-        var originalDrive = scan.SelectedDrive;
-        var originalFirstRun = scan.FirstRun.IsVisible;
-
-        try
-        {
-            scan.FirstRun.IsVisible = false;
-            Assert.That(_shell.TryNavigate(SectionKey.Scan), Is.True);
-            _host.Settle();
-
-            var picker = Descendant<ScanTargetPicker>(_window) ?? throw new InvalidOperationException("ScanTargetPicker не найден.");
-            var pathBox = picker.FindName("TargetPathBox") as TextBox ?? throw new InvalidOperationException("TargetPathBox не найден.");
-
-            Assert.That(PathSuggest.GetEnabled(pathBox), Is.EqualTo(scan.OperationPreferences.SyncPathSuggest));
-
-            var volume = scan.Drives.Volumes[0].Path;
-            scan.SelectTargetCommand.Execute(volume);
-            _host.Settle();
-            Assert.That(pathBox.Text, Is.EqualTo(volume));
-
-            foreach (var incomplete in new[] { @"\\", @"\\nas", @"\\nas\" })
-            {
-                pathBox.Text = incomplete;
-                _host.Settle();
-
-                using (Assert.EnterMultipleScope())
-                {
-                    Assert.That(scan.SelectedDrive, Is.EqualTo(incomplete));
-                    Assert.That(scan.IsIncompleteUncTarget, Is.True);
-                    Assert.That(scan.StartCommand.CanExecute(null), Is.False, incomplete);
-                    Assert.That(scan.StartCaption, Is.EqualTo(@"Укажите \\сервер\шару"), incomplete);
-                }
-            }
-
-            pathBox.Text = @"\\nas\media";
-            _host.Settle();
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(scan.IsIncompleteUncTarget, Is.False);
-                Assert.That(scan.HasTarget, Is.True);
-                Assert.That(scan.StartCommand.CanExecute(null), Is.True);
-                Assert.That(probed, Is.Zero, "Неполный или набираемый UNC не должен вызывать Directory.Exists до старта.");
-                Assert.That(sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, sink.Errors));
-            }
-        }
-        finally
-        {
-            ScanTargetProbe.DirectoryExists = previousExists;
-            scan.FirstRun.IsVisible = originalFirstRun;
-            scan.SelectedDrive = originalDrive;
-            _host.Settle();
-        }
-    }
-
-    [Test]
     public void Enter_в_поле_пути_при_закрытых_подсказках_запускает_сканирование()
     {
         var scan = _services.GetRequiredService<ScanViewModel>();
@@ -177,6 +107,7 @@ public class ScanTargetUncTests
                     await running.WaitAsync(TimeSpan.FromSeconds(5));
                 }
             });
+
             _host.Settle();
 
             using (Assert.EnterMultipleScope())
@@ -262,6 +193,77 @@ public class ScanTargetUncTests
         var message = ScanTargetProbe.DescribeScanError(new Win32Exception(5), @"\\nas\media");
         Assert.That(message, Does.Contain(@"\\nas\media"));
         Assert.That(message, Does.Contain("Диспетчере учётных данных"));
+    }
+
+    [Test]
+    public void Поле_пути_синхронизируется_с_выбором_и_неполный_UNC_отключает_пуск_без_обращения_к_диску()
+    {
+        using var sink = BindingErrorSink.Attach();
+        var scan = _services.GetRequiredService<ScanViewModel>();
+        var previousExists = ScanTargetProbe.DirectoryExists;
+        var probed = 0;
+
+        ScanTargetProbe.DirectoryExists = path =>
+        {
+            Interlocked.Increment(ref probed);
+            return false;
+        };
+
+        var originalDrive = scan.SelectedDrive;
+        var originalFirstRun = scan.FirstRun.IsVisible;
+
+        try
+        {
+            scan.FirstRun.IsVisible = false;
+            Assert.That(_shell.TryNavigate(SectionKey.Scan), Is.True);
+            _host.Settle();
+
+            var picker = Descendant<ScanTargetPicker>(_window) ?? throw new InvalidOperationException("ScanTargetPicker не найден.");
+            var pathBox = picker.FindName("TargetPathBox") as TextBox ?? throw new InvalidOperationException("TargetPathBox не найден.");
+
+            Assert.That(PathSuggest.GetEnabled(pathBox), Is.EqualTo(scan.OperationPreferences.SyncPathSuggest));
+
+            var volume = scan.Drives.Volumes[0].Path;
+            scan.SelectTargetCommand.Execute(volume);
+            _host.Settle();
+            Assert.That(pathBox.Text, Is.EqualTo(volume));
+
+            foreach (var incomplete in new[]
+            {
+                @"\\", @"\\nas", @"\\nas\",
+            })
+            {
+                pathBox.Text = incomplete;
+                _host.Settle();
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(scan.SelectedDrive, Is.EqualTo(incomplete));
+                    Assert.That(scan.IsIncompleteUncTarget, Is.True);
+                    Assert.That(scan.StartCommand.CanExecute(null), Is.False, incomplete);
+                    Assert.That(scan.StartCaption, Is.EqualTo(@"Укажите \\сервер\шару"), incomplete);
+                }
+            }
+
+            pathBox.Text = @"\\nas\media";
+            _host.Settle();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(scan.IsIncompleteUncTarget, Is.False);
+                Assert.That(scan.HasTarget, Is.True);
+                Assert.That(scan.StartCommand.CanExecute(null), Is.True);
+                Assert.That(probed, Is.Zero, "Неполный или набираемый UNC не должен вызывать Directory.Exists до старта.");
+                Assert.That(sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, sink.Errors));
+            }
+        }
+        finally
+        {
+            ScanTargetProbe.DirectoryExists = previousExists;
+            scan.FirstRun.IsVisible = originalFirstRun;
+            scan.SelectedDrive = originalDrive;
+            _host.Settle();
+        }
     }
 
     private static T? Descendant<T>(DependencyObject root)

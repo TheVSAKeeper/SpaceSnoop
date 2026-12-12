@@ -46,8 +46,8 @@
                             ToolTip="{x:Static l:Strings.Scan_Inspector_CollapseTip}"
                             AutomationProperties.Name="{x:Static l:Strings.Scan_Inspector_CollapseTip}">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.PanelRightClose}"
-                                                  Width="16"
-                                                  Height="16" />
+                                          Width="16"
+                                          Height="16" />
                     </Button>
                 </Grid>
 
@@ -75,13 +75,13 @@
                         </Style>
                     </StackPanel.Resources>
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.MousePointerClick}"
-                                              Width="34"
-                                              Height="34"
-                                              Margin="0,0,0,12"
-                                              HorizontalAlignment="Center"
-                                              Foreground="{DynamicResource Fg.Muted}"
-                                              Opacity="0.7"
-                                              Style="{StaticResource Inspector.EmptyExtra}" />
+                                      Width="34"
+                                      Height="34"
+                                      Margin="0,0,0,12"
+                                      HorizontalAlignment="Center"
+                                      Foreground="{DynamicResource Fg.Muted}"
+                                      Opacity="0.7"
+                                      Style="{StaticResource Inspector.EmptyExtra}" />
                     <TextBlock Text="{x:Static l:Strings.Scan_Inspector_EmptyHeading}"
                                Style="{StaticResource TextBlock.Heading}"
                                HorizontalAlignment="Center"

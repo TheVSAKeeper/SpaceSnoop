@@ -10,10 +10,6 @@ namespace SpaceSnoop.Core;
 
 public static class SyncRoots
 {
-    public static string OverlapMessage => Strings.SyncRoots_Overlap;
-
-    public static string UnresolvedLinkMessage => Strings.SyncRoots_UnresolvedLink;
-
     private const uint FileReadAttributes = 0x80;
     private const uint ShareAll = 0x7;
     private const uint OpenExisting = 3;
@@ -30,14 +26,6 @@ public static class SyncRoots
     private const int DnsResolveTimeoutMs = 500;
     private const string LongPrefix = @"\\?\";
     private const string LongUncPrefix = @"\\?\UNC\";
-
-    private enum PhysicalIdentityOutcome
-    {
-        None = 0,
-        Overlap = 1,
-        Disjoint = 2,
-        Unknown = 3,
-    }
 
     internal enum FinalKind
     {
@@ -56,24 +44,18 @@ public static class SyncRoots
         Unavailable = 4,
     }
 
-    internal readonly record struct Final(FinalKind Kind, string Path);
-
-    // TODO: VolumeSerialNumber в FILE_ID_INFO 64-битный, здесь усечён до 32 бит – расширить до ulong при коллизиях
-    internal readonly record struct DirIdentity(uint VolumeSerial32, ulong FileIdLow, ulong FileIdHigh);
-
-    internal readonly record struct IdentityProbe(IdentityKind Kind, DirIdentity Id)
+    private enum PhysicalIdentityOutcome
     {
-        public static IdentityProbe Missing { get; } = new(IdentityKind.NotFound, default);
-        public static IdentityProbe Zero { get; } = new(IdentityKind.ZeroId, default);
-        public static IdentityProbe Failed { get; } = new(IdentityKind.Unavailable, default);
-
-        public static IdentityProbe From(DirIdentity id)
-        {
-            return new(IdentityKind.Found, id);
-        }
+        None = 0,
+        Overlap = 1,
+        Disjoint = 2,
+        Unknown = 3,
     }
 
     private static readonly char[] Separators = [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar];
+    public static string OverlapMessage => Strings.SyncRoots_Overlap;
+
+    public static string UnresolvedLinkMessage => Strings.SyncRoots_UnresolvedLink;
 
     public static bool Overlap(string left, string right)
     {
@@ -193,39 +175,6 @@ public static class SyncRoots
         return CheckPhysicalIdentityOverlap(left, right, readIdentity) == PhysicalIdentityOutcome.Overlap;
     }
 
-    private static PhysicalIdentityOutcome CheckPhysicalIdentityOverlap(
-        string left,
-        string right,
-        Func<string, IdentityProbe> readIdentity)
-    {
-        var leftFound = TryLocateExistingAncestor(left, readIdentity, out var leftAncestor, out var leftId, out var leftTail, out var leftUnknown);
-        var rightFound = TryLocateExistingAncestor(right, readIdentity, out var rightAncestor, out var rightId, out var rightTail, out var rightUnknown);
-
-        if (!leftFound || !rightFound)
-        {
-            return leftUnknown || rightUnknown ? PhysicalIdentityOutcome.Unknown : PhysicalIdentityOutcome.Disjoint;
-        }
-
-        if (leftId == rightId)
-        {
-            return TailPrefixesOverlap(leftTail, rightTail) ? PhysicalIdentityOutcome.Overlap : PhysicalIdentityOutcome.Disjoint;
-        }
-
-        if (leftTail.Length == 0)
-        {
-            var match = AncestorMatches(rightAncestor, leftId, readIdentity);
-
-            if (match != PhysicalIdentityOutcome.Disjoint)
-            {
-                return match;
-            }
-        }
-
-        return rightTail.Length == 0
-            ? AncestorMatches(leftAncestor, rightId, readIdentity)
-            : PhysicalIdentityOutcome.Disjoint;
-    }
-
     internal static string StripLongPrefix(string final)
     {
         if (final.StartsWith(LongUncPrefix, StringComparison.OrdinalIgnoreCase))
@@ -300,6 +249,39 @@ public static class SyncRoots
         }
 
         return true;
+    }
+
+    private static PhysicalIdentityOutcome CheckPhysicalIdentityOverlap(
+        string left,
+        string right,
+        Func<string, IdentityProbe> readIdentity)
+    {
+        var leftFound = TryLocateExistingAncestor(left, readIdentity, out var leftAncestor, out var leftId, out var leftTail, out var leftUnknown);
+        var rightFound = TryLocateExistingAncestor(right, readIdentity, out var rightAncestor, out var rightId, out var rightTail, out var rightUnknown);
+
+        if (!leftFound || !rightFound)
+        {
+            return leftUnknown || rightUnknown ? PhysicalIdentityOutcome.Unknown : PhysicalIdentityOutcome.Disjoint;
+        }
+
+        if (leftId == rightId)
+        {
+            return TailPrefixesOverlap(leftTail, rightTail) ? PhysicalIdentityOutcome.Overlap : PhysicalIdentityOutcome.Disjoint;
+        }
+
+        if (leftTail.Length == 0)
+        {
+            var match = AncestorMatches(rightAncestor, leftId, readIdentity);
+
+            if (match != PhysicalIdentityOutcome.Disjoint)
+            {
+                return match;
+            }
+        }
+
+        return rightTail.Length == 0
+            ? AncestorMatches(leftAncestor, rightId, readIdentity)
+            : PhysicalIdentityOutcome.Disjoint;
     }
 
     private static bool TryLocateExistingAncestor(
@@ -455,7 +437,7 @@ public static class SyncRoots
     {
         var normalized = UncPath.NormalizeUnc(path);
 
-        if (normalized.Length <= shareRoot.Length + 1)
+        if (normalized.Length <= (shareRoot.Length + 1))
         {
             return [];
         }
@@ -557,7 +539,7 @@ public static class SyncRoots
             }
 
             var normalized = UncPath.NormalizeUnc(uncPath);
-            var combined = normalized.Length > shareRoot.Length + 1
+            var combined = normalized.Length > (shareRoot.Length + 1)
                 ? Path.Combine(localBase, normalized[(shareRoot.Length + 1)..])
                 : localBase;
 
@@ -756,6 +738,23 @@ public static class SyncRoots
 
     [DllImport("netapi32.dll")]
     private static extern int NetApiBufferFree(IntPtr buffer);
+
+    internal readonly record struct Final(FinalKind Kind, string Path);
+
+    // TODO: VolumeSerialNumber в FILE_ID_INFO 64-битный, здесь усечён до 32 бит – расширить до ulong при коллизиях
+    internal readonly record struct DirIdentity(uint VolumeSerial32, ulong FileIdLow, ulong FileIdHigh);
+
+    internal readonly record struct IdentityProbe(IdentityKind Kind, DirIdentity Id)
+    {
+        public static IdentityProbe Missing { get; } = new(IdentityKind.NotFound, default);
+        public static IdentityProbe Zero { get; } = new(IdentityKind.ZeroId, default);
+        public static IdentityProbe Failed { get; } = new(IdentityKind.Unavailable, default);
+
+        public static IdentityProbe From(DirIdentity id)
+        {
+            return new(IdentityKind.Found, id);
+        }
+    }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct ShareInfo2

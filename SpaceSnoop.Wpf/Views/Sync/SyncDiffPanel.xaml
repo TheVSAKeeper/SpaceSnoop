@@ -93,10 +93,10 @@
                                       AutomationProperties.Name="{x:Static l:Strings.Sync_Diff_FlatName}">
                             <StackPanel Orientation="Horizontal">
                                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.List}"
-                                                          Width="14"
-                                                          Height="14"
-                                                          VerticalAlignment="Center"
-                                                          Margin="0,0,6,0" />
+                                                  Width="14"
+                                                  Height="14"
+                                                  VerticalAlignment="Center"
+                                                  Margin="0,0,6,0" />
                                 <TextBlock Text="{x:Static l:Strings.Sync_Diff_Flat}"
                                            VerticalAlignment="Center" />
                             </StackPanel>
@@ -110,10 +110,10 @@
                                       AutomationProperties.Name="{x:Static l:Strings.Sync_Diff_ShowIdenticalTip}">
                             <StackPanel Orientation="Horizontal">
                                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.Equal}"
-                                                          Width="14"
-                                                          Height="14"
-                                                          VerticalAlignment="Center"
-                                                          Margin="0,0,6,0" />
+                                                  Width="14"
+                                                  Height="14"
+                                                  VerticalAlignment="Center"
+                                                  Margin="0,0,6,0" />
                                 <TextBlock Text="{x:Static l:Strings.Sync_Diff_ShowIdentical}"
                                            VerticalAlignment="Center" />
                             </StackPanel>
@@ -124,10 +124,10 @@
                                       AutomationProperties.Name="{x:Static l:Strings.Sync_Diff_ShowAppliedName}">
                             <StackPanel Orientation="Horizontal">
                                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.CheckCheck}"
-                                                          Width="14"
-                                                          Height="14"
-                                                          VerticalAlignment="Center"
-                                                          Margin="0,0,6,0" />
+                                                  Width="14"
+                                                  Height="14"
+                                                  VerticalAlignment="Center"
+                                                  Margin="0,0,6,0" />
                                 <TextBlock Text="{x:Static l:Strings.Sync_Diff_ShowApplied}"
                                            VerticalAlignment="Center" />
                             </StackPanel>
@@ -141,10 +141,10 @@
                                       AutomationProperties.Name="{x:Static l:Strings.Sync_Diff_ShowSizesTip}">
                             <StackPanel Orientation="Horizontal">
                                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.Ruler}"
-                                                          Width="14"
-                                                          Height="14"
-                                                          VerticalAlignment="Center"
-                                                          Margin="0,0,6,0" />
+                                                  Width="14"
+                                                  Height="14"
+                                                  VerticalAlignment="Center"
+                                                  Margin="0,0,6,0" />
                                 <TextBlock Text="{x:Static l:Strings.Sync_Diff_Size}"
                                            VerticalAlignment="Center" />
                             </StackPanel>
@@ -155,10 +155,10 @@
                                       AutomationProperties.Name="{x:Static l:Strings.Sync_Diff_ShowDateTip}">
                             <StackPanel Orientation="Horizontal">
                                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.Clock}"
-                                                          Width="14"
-                                                          Height="14"
-                                                          VerticalAlignment="Center"
-                                                          Margin="0,0,6,0" />
+                                                  Width="14"
+                                                  Height="14"
+                                                  VerticalAlignment="Center"
+                                                  Margin="0,0,6,0" />
                                 <TextBlock Text="{x:Static l:Strings.Sync_Diff_Date}"
                                            VerticalAlignment="Center" />
                             </StackPanel>
@@ -170,10 +170,10 @@
                                       AutomationProperties.Name="{x:Static l:Strings.Sync_Diff_BlankAbsentName}">
                             <StackPanel Orientation="Horizontal">
                                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.EyeOff}"
-                                                          Width="14"
-                                                          Height="14"
-                                                          VerticalAlignment="Center"
-                                                          Margin="0,0,6,0" />
+                                                  Width="14"
+                                                  Height="14"
+                                                  VerticalAlignment="Center"
+                                                  Margin="0,0,6,0" />
                                 <TextBlock Text="{x:Static l:Strings.Sync_Diff_BlankAbsent}"
                                            VerticalAlignment="Center" />
                             </StackPanel>

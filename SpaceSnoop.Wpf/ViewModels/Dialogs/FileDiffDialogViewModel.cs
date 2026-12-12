@@ -66,7 +66,15 @@ public sealed partial class FileDiffDialogViewModel : ObservableObject, IDialogV
 
     public PackIconLucideKind CollapseAllIconKind => CollapseUnchanged ? PackIconLucideKind.UnfoldVertical : PackIconLucideKind.FoldVertical;
 
-    public FileDiffDialogViewModel(ISettingsStore settings, FileComparison file, string leftPath, string rightPath, IReadOnlyList<DiffLine> lines, int added, int removed, string? unavailable)
+    public FileDiffDialogViewModel(
+        ISettingsStore settings,
+        FileComparison file,
+        string leftPath,
+        string rightPath,
+        IReadOnlyList<DiffLine> lines,
+        int added,
+        int removed,
+        string? unavailable)
     {
         _settings = settings;
         _file = file;

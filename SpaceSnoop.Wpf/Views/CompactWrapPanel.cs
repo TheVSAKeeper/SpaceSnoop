@@ -2,6 +2,13 @@
 
 public sealed class CompactWrapPanel : WrapPanel
 {
+    private enum CompactSlot
+    {
+        None = 0,
+        First = 1,
+        Second = 2,
+    }
+
     public static readonly DependencyProperty SingleLineProperty = DependencyProperty.Register(
         nameof(SingleLine),
         typeof(bool),
@@ -49,51 +56,6 @@ public sealed class CompactWrapPanel : WrapPanel
     public static void SetKeep(DependencyObject element, bool value)
     {
         element.SetValue(KeepProperty, value);
-    }
-
-    private static CompactSlot[] Plan(double available, IReadOnlyList<double> widths, IReadOnlyList<bool> optional, IReadOnlyList<bool> keep)
-    {
-        var slots = new CompactSlot[widths.Count];
-        Array.Fill(slots, CompactSlot.First);
-
-        var total = widths.Sum();
-        total = Drop(slots, total, available, widths, i => optional[i] && !keep[i]);
-        total = Drop(slots, total, available, widths, i => !keep[i]);
-
-        var kept = 0d;
-
-        for (var i = 1; i < widths.Count; i++)
-        {
-            if (keep[i])
-            {
-                kept += widths[i];
-            }
-        }
-
-        if (total <= available || kept <= 0)
-        {
-            return slots;
-        }
-
-        total = 0;
-
-        for (var i = 0; i < widths.Count; i++)
-        {
-            if (i > 0 && keep[i])
-            {
-                slots[i] = CompactSlot.Second;
-            }
-            else
-            {
-                slots[i] = CompactSlot.First;
-                total += widths[i];
-            }
-        }
-
-        total = Drop(slots, total, available, widths, i => optional[i] && !keep[i]);
-        Drop(slots, total, available, widths, i => !keep[i]);
-
-        return slots;
     }
 
     protected override Size MeasureOverride(Size constraint)
@@ -190,6 +152,51 @@ public sealed class CompactWrapPanel : WrapPanel
         return finalSize;
     }
 
+    private static CompactSlot[] Plan(double available, IReadOnlyList<double> widths, IReadOnlyList<bool> optional, IReadOnlyList<bool> keep)
+    {
+        var slots = new CompactSlot[widths.Count];
+        Array.Fill(slots, CompactSlot.First);
+
+        var total = widths.Sum();
+        total = Drop(slots, total, available, widths, i => optional[i] && !keep[i]);
+        total = Drop(slots, total, available, widths, i => !keep[i]);
+
+        var kept = 0d;
+
+        for (var i = 1; i < widths.Count; i++)
+        {
+            if (keep[i])
+            {
+                kept += widths[i];
+            }
+        }
+
+        if (total <= available || kept <= 0)
+        {
+            return slots;
+        }
+
+        total = 0;
+
+        for (var i = 0; i < widths.Count; i++)
+        {
+            if (i > 0 && keep[i])
+            {
+                slots[i] = CompactSlot.Second;
+            }
+            else
+            {
+                slots[i] = CompactSlot.First;
+                total += widths[i];
+            }
+        }
+
+        total = Drop(slots, total, available, widths, i => optional[i] && !keep[i]);
+        Drop(slots, total, available, widths, i => !keep[i]);
+
+        return slots;
+    }
+
     private static double Drop(CompactSlot[] slots, double total, double available, IReadOnlyList<double> widths, Func<int, bool> candidate)
     {
         for (var i = widths.Count - 1; i > 0 && total > available; i--)
@@ -210,13 +217,6 @@ public sealed class CompactWrapPanel : WrapPanel
         child.Arrange(new(x, y, fitted, height));
 
         return fitted;
-    }
-
-    private enum CompactSlot
-    {
-        None = 0,
-        First = 1,
-        Second = 2,
     }
 
     private static void Reveal(UIElementCollection children, Func<int, bool> shown)

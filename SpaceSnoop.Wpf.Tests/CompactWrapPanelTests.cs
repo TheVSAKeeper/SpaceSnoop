@@ -15,7 +15,10 @@ public class CompactWrapPanelTests
     [TestCase(239, false, true, false)]
     [TestCase(159, false, false, false)]
     public void В_одну_строку_первыми_уходят_необязательные_с_конца_потом_остальные_с_конца(
-        double available, bool showsSecond, bool showsThird, bool showsFourth)
+        double available,
+        bool showsSecond,
+        bool showsThird,
+        bool showsFourth)
     {
         var panel = CreateSummary(out var first, out var second, out var third, out var fourth);
         CompactWrapPanel.SetOptional(fourth, true);
@@ -150,7 +153,10 @@ public class CompactWrapPanelTests
     [TestCase(169, false, true, 20)]
     [TestCase(90, false, false, 20)]
     public void Предупреждение_не_снимается_а_если_не_влезает_уходит_на_вторую_строку(
-        double available, bool showsSecond, bool showsThird, double warningTop)
+        double available,
+        bool showsSecond,
+        bool showsThird,
+        double warningTop)
     {
         var panel = CreateSummary(out var first, out var second, out var third, out var warning);
         CompactWrapPanel.SetKeep(warning, true);
@@ -187,13 +193,33 @@ public class CompactWrapPanelTests
 
     private static CompactWrapPanel CreateSummary(out Border first, out Border second, out Border third, out Border fourth)
     {
-        first = new Border { Width = 100, Height = 20 };
-        second = new Border { Width = 80, Height = 20 };
-        third = new Border { Width = 60, Height = 20 };
-        fourth = new Border { Width = 70, Height = 20 };
+        first = new()
+        {
+            Width = 100,
+            Height = 20,
+        };
+
+        second = new()
+        {
+            Width = 80,
+            Height = 20,
+        };
+
+        third = new()
+        {
+            Width = 60,
+            Height = 20,
+        };
+
+        fourth = new()
+        {
+            Width = 70,
+            Height = 20,
+        };
+
         CompactWrapPanel.SetOptional(second, true);
 
-        return new CompactWrapPanel
+        return new()
         {
             SingleLine = true,
             Children =

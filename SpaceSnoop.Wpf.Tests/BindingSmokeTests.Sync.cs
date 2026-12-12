@@ -4,7 +4,6 @@ using SpaceSnoop.Core.Domain;
 using SpaceSnoop.Wpf.Bootstrap.Schedule;
 using SpaceSnoop.Wpf.ViewModels.Sync;
 using SpaceSnoop.Wpf.Views.Sync;
-using System.Windows;
 using System.Windows.Controls;
 
 namespace SpaceSnoop.Wpf.Tests;
@@ -16,7 +15,13 @@ public partial class BindingSmokeTests
     public void Готовое_сравнение_не_возвращается_после_смены_пути_или_профиля(bool editPath)
     {
         var page = ActivatorUtilities.CreateInstance<SyncViewModel>(_services, new MemorySettings());
-        var profile = new SyncProfile { Id = "one", Left = _fixture.Left, Right = _fixture.Right };
+        var profile = new SyncProfile
+        {
+            Id = "one",
+            Left = _fixture.Left,
+            Right = _fixture.Right,
+        };
+
         var comparison = new ComparisonResult(profile.Left, profile.Right, DiffRoot("first-"));
 
         VisualTestHost.Run(async () =>
@@ -30,7 +35,13 @@ public partial class BindingSmokeTests
             }
             else
             {
-                page.ApplyProfile(new() { Id = "two", Left = profile.Left, Right = profile.Right });
+                page.ApplyProfile(
+                    new()
+                    {
+                        Id = "two",
+                        Left = profile.Left,
+                        Right = profile.Right,
+                    });
             }
 
             await pending;
@@ -46,12 +57,60 @@ public partial class BindingSmokeTests
         }
     }
 
+    [Test]
+    public void Контекстное_меню_сравнения_открывается_для_текущего_файла()
+    {
+        var page = PrepareDiffPage().Page;
+        var panel = new SyncDiffPanel
+        {
+            DataContext = page,
+        };
+
+        using var host = VisualTestHost.Show(
+            new()
+            {
+                Content = panel,
+            },
+            960,
+            480);
+
+        var row = Descendants<ListBoxItem>(panel).First(static item => item.DataContext is SyncNodeViewModel);
+        var file = (SyncNodeViewModel)row.DataContext;
+        var menu = row.ContextMenu;
+        Assert.That(menu, Is.Not.Null);
+
+        try
+        {
+            menu.PlacementTarget = row;
+            menu.IsOpen = true;
+            host.Settle();
+
+            var compare = menu.Items.OfType<MenuItem>().Single(item => ReferenceEquals(item.Command, file.CompareContentCommand));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(compare.IsVisible, Is.True);
+                Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+            }
+        }
+        finally
+        {
+            menu.IsOpen = false;
+            menu.ClearValue(ContextMenu.PlacementTargetProperty);
+        }
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public void Перенос_профиля_учитывает_последнее_направление_и_действия_строк(bool reverse)
     {
         var page = ActivatorUtilities.CreateInstance<SyncViewModel>(_services, new MemorySettings());
-        var profile = new SyncProfile { Id = "one", Left = _fixture.Left, Right = _fixture.Right };
+        var profile = new SyncProfile
+        {
+            Id = "one",
+            Left = _fixture.Left,
+            Right = _fixture.Right,
+        };
+
         var root = DiffRoot("file-");
         root.Files[0].LeftSize = 42;
         var comparison = new ComparisonResult(profile.Left, profile.Right, root);
@@ -83,8 +142,19 @@ public partial class BindingSmokeTests
     public void Смена_представления_после_выделения_в_конце_списка_не_создаёт_все_строки()
     {
         var (page, root) = PrepareDiffPage();
-        var panel = new SyncDiffPanel { DataContext = page };
-        using var host = VisualTestHost.Show(new Window { Content = panel }, 960, 480);
+        var panel = new SyncDiffPanel
+        {
+            DataContext = page,
+        };
+
+        using var host = VisualTestHost.Show(
+            new()
+            {
+                Content = panel,
+            },
+            960,
+            480);
+
         host.Settle();
         var rows = page.Rows.Rows;
         var list = Descendants<ListBox>(panel).Single(x => ReferenceEquals(x.ItemsSource, rows));
@@ -107,41 +177,24 @@ public partial class BindingSmokeTests
         }
     }
 
-    [Test]
-    public void Контекстное_меню_сравнения_открывается_для_текущего_файла()
-    {
-        var page = PrepareDiffPage().Page;
-        var panel = new SyncDiffPanel { DataContext = page };
-        using var host = VisualTestHost.Show(new Window { Content = panel }, 960, 480);
-        var row = Descendants<ListBoxItem>(panel).First(static item => item.DataContext is SyncNodeViewModel);
-        var file = (SyncNodeViewModel)row.DataContext;
-        var menu = row.ContextMenu;
-        Assert.That(menu, Is.Not.Null);
-
-        try
-        {
-            menu.PlacementTarget = row;
-            menu.IsOpen = true;
-            host.Settle();
-
-            var compare = menu.Items.OfType<MenuItem>().Single(item => ReferenceEquals(item.Command, file.CompareContentCommand));
-            Assert.That(compare.IsVisible, Is.True);
-            Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
-        }
-        finally
-        {
-            menu.IsOpen = false;
-            menu.ClearValue(ContextMenu.PlacementTargetProperty);
-        }
-    }
-
     [TestCase(true)]
     [TestCase(false)]
     public void Строки_результата_используются_повторно_с_командами_нового_файла(bool repeatComparison)
     {
         var page = PrepareDiffPage().Page;
-        var panel = new SyncDiffPanel { DataContext = page };
-        using var host = VisualTestHost.Show(new Window { Content = panel }, 960, 480);
+        var panel = new SyncDiffPanel
+        {
+            DataContext = page,
+        };
+
+        using var host = VisualTestHost.Show(
+            new()
+            {
+                Content = panel,
+            },
+            960,
+            480);
+
         var rows = page.Rows.Rows;
         var list = Descendants<ListBox>(panel).Single(x => ReferenceEquals(x.ItemsSource, rows));
         var previous = Descendants<ListBoxItem>(list).ToDictionary(static item => item, static item => (SyncNodeViewModel)item.Content);
@@ -166,7 +219,8 @@ public partial class BindingSmokeTests
                         cleared = list.Items.Count == 0 && !Descendants<ListBoxItem>(list).Any();
                     }
                 };
-                page.Rows.Update(new ComparisonResult(_fixture.Left, _fixture.Right, DiffRoot("next-")), []);
+
+                page.Rows.Update(new(_fixture.Left, _fixture.Right, DiffRoot("next-")), []);
                 Assert.That(cleared, Is.True);
             }
             else
@@ -178,9 +232,12 @@ public partial class BindingSmokeTests
             host.Settle();
 
             var visible = Descendants<ListBoxItem>(list).Where(static item => item.IsVisible).ToArray();
-            Assert.That(menu.IsOpen, Is.False);
-            Assert.That(visible.Any(previous.ContainsKey), Is.True);
-            Assert.That(visible, Does.Not.Contain(first));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(menu.IsOpen, Is.False);
+                Assert.That(visible.Any(previous.ContainsKey), Is.True);
+                Assert.That(visible, Does.Not.Contain(first));
+            }
 
             var reused = visible.First(previous.ContainsKey);
             var file = (SyncNodeViewModel)reused.DataContext;
@@ -214,7 +271,11 @@ public partial class BindingSmokeTests
         for (var index = 0; index < 1000; index++)
         {
             var name = $"{prefix}{index:D4}";
-            root.Files.Add(new(name, name) { Status = ComparisonStatus.LeftOnly });
+            root.Files.Add(
+                new(name, name)
+                {
+                    Status = ComparisonStatus.LeftOnly,
+                });
         }
 
         return root;

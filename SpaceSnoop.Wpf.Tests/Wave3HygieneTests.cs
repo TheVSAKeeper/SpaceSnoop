@@ -1,7 +1,4 @@
-﻿using System.Diagnostics;
-using System.IO;
-using KeepShell.Bootstrap;
-using KeepShell.Services;
+﻿using KeepShell.Bootstrap;
 using KeepShell.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using SpaceSnoop.Core.Domain;
@@ -9,6 +6,7 @@ using SpaceSnoop.Wpf.Bootstrap;
 using SpaceSnoop.Wpf.Bootstrap.Platform;
 using SpaceSnoop.Wpf.Bootstrap.Storage;
 using SpaceSnoop.Wpf.ViewModels.Scan;
+using System.Diagnostics;
 
 namespace SpaceSnoop.Wpf.Tests;
 
@@ -35,170 +33,6 @@ public class Wave3HygieneTests
         if (Directory.Exists(_tempDir))
         {
             Directory.Delete(_tempDir, true);
-        }
-    }
-
-    [Test]
-    public void Отложенная_карта_не_строится_в_режиме_дерева_и_сбрасывает_устаревший_корень_при_повторном_скане()
-    {
-        ISettingsStore settings = new MemorySettings();
-        settings.SetBool(SettingsKeys.UpdateCheckOnStartup, false);
-        using var logging = KeepShellLogging.Bootstrap(new()
-        {
-            LogsDirectory = Path.Combine(_tempDir, "logs"),
-            FileNamePrefix = AppInfo.LogFilePrefix,
-        });
-        using var services = App.ConfigureServices(settings, logging);
-        var scan = services.GetRequiredService<ScanViewModel>();
-
-        var first = BuildDirectory("first", 10);
-        var second = BuildDirectory("second", 12);
-
-        scan.ViewMode = ScanViewMode.Tree;
-        scan.ApplyScanResult(first, TimeSpan.FromSeconds(1), null, ScanNotes.ForTraversal(1), null);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(scan.Treemap.TreemapRoot, Is.Null);
-            Assert.That(scan.Treemap.HasTreemapTiles, Is.False);
-        }
-
-        scan.ViewMode = ScanViewMode.Treemap;
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(scan.Treemap.TreemapRoot?.Space, Is.SameAs(first));
-            Assert.That(scan.Treemap.HasTreemapTiles, Is.True);
-        }
-
-        scan.ViewMode = ScanViewMode.Tree;
-        scan.ApplyScanResult(second, TimeSpan.FromSeconds(1), null, ScanNotes.ForTraversal(1), null);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(scan.Treemap.TreemapRoot, Is.Null);
-            Assert.That(scan.Treemap.HasTreemapTiles, Is.False);
-        }
-
-        scan.ViewMode = ScanViewMode.Treemap;
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(scan.Treemap.TreemapRoot?.Space, Is.SameAs(second));
-            Assert.That(scan.Treemap.HasTreemapTiles, Is.True);
-        }
-    }
-
-    [Test]
-    public void PreviewTiles_и_Treemap_выбирают_topK_из_DirectorySpace_без_EnsureLoaded()
-    {
-        var rootSpace = BuildDirectory("root", 2);
-        var wideSpace = new DirectorySpace("wide", rootSpace, DateTime.Now, DateTime.Now);
-        var store = new ScanTreeStore(16, singleWriter: true);
-        var writer = new FileSlabWriter(store);
-        var stamp = TimestampEncoding.FromDateTime(DateTime.UtcNow);
-        const int totalFiles = 500;
-        var entries = new FileEntry[totalFiles];
-        var totalSize = 0L;
-
-        for (var i = 0; i < totalFiles; i++)
-        {
-            var size = (i + 1) * 100L;
-            entries[i] = new FileEntry
-            {
-                Size = size,
-                CreationRaw = stamp,
-                LastAccessRaw = stamp,
-                NameId = store.Names.Intern($"item_{i:D4}.bin"),
-                State = SpaceState.Added,
-                Flags = 0,
-            };
-            totalSize += size;
-        }
-
-        writer.WriteFiles(entries, out var start);
-        wideSpace.SetScanned(store, start, totalFiles, totalSize, []);
-        wideSpace.AggregateTotals();
-        store.Freeze();
-        rootSpace.Add(wideSpace);
-
-        var rootNode = _factory.CreateRoot(rootSpace, new());
-        rootNode.EnsureLoaded();
-        var wideNode = rootNode.Children.Single(c => ReferenceEquals(c.Space, wideSpace));
-
-        Assert.That(wideNode.IsLoaded, Is.False);
-
-        var previews = wideNode.PreviewTiles;
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(wideNode.IsLoaded, Is.False);
-            Assert.That(previews, Has.Count.EqualTo(AppDefaults.TreemapPreviewLimit));
-            Assert.That(previews[0].Weight, Is.EqualTo(totalFiles * 100L));
-            Assert.That(previews[^1].Weight, Is.EqualTo((totalFiles - AppDefaults.TreemapPreviewLimit + 1) * 100L));
-        }
-
-        var treemap = new ScanTreemapViewModel([rootNode]);
-        treemap.SetRoot(rootNode);
-        treemap.DrillIntoCommand.Execute(wideNode);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(wideNode.IsLoaded, Is.False);
-            Assert.That(treemap.TreemapTiles, Has.Count.EqualTo(AppDefaults.TreemapTileLimit));
-            Assert.That(treemap.TreemapTruncated, Is.True);
-            Assert.That(treemap.TreemapTiles[0].Weight, Is.EqualTo(totalFiles * 100L));
-        }
-
-        var topTile = treemap.TreemapTiles[0];
-        topTile.Space!.Delete();
-        treemap.RefreshMarks();
-
-        Assert.That(topTile.IsMarkedDeleted, Is.True);
-    }
-
-    [Test]
-    public void ScanTreeEditor_не_загружает_нераскрытые_узлы_при_удалении_и_добавлении()
-    {
-        var rootSpace = new DirectorySpace(_tempDir, null, DateTime.Now, DateTime.Now);
-        var branch = new DirectorySpace("branch", rootSpace, DateTime.Now, DateTime.Now);
-        var filePath = Path.Combine(_tempDir, "only.bin");
-        File.WriteAllBytes(filePath, new byte[256]);
-        branch.AddFile(new(filePath));
-        rootSpace.Add(branch);
-
-        var emptyBranch = new DirectorySpace("empty", rootSpace, DateTime.Now, DateTime.Now);
-        var nested = new DirectorySpace("nested", emptyBranch, DateTime.Now, DateTime.Now);
-        emptyBranch.Add(nested);
-        rootSpace.Add(emptyBranch);
-
-        var rootNode = _factory.CreateRoot(rootSpace, new());
-        rootNode.EnsureLoaded();
-        var branchNode = rootNode.Children.Single(c => ReferenceEquals(c.Space, branch));
-        var emptyNode = rootNode.Children.Single(c => ReferenceEquals(c.Space, emptyBranch));
-
-        Assert.That(branchNode.IsLoaded, Is.False);
-        Assert.That(emptyNode.IsLoaded, Is.False);
-
-        var onlyFile = branch.GetFile(0);
-        branch.Remove(onlyFile);
-        ScanTreeEditor.RefreshNodeAfterDeletion(rootNode, [onlyFile]);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(branchNode.IsLoaded, Is.False);
-            Assert.That(branchNode.HasChildren, Is.False);
-            Assert.That(branchNode.Children, Is.Empty);
-        }
-
-        nested.AddFile("archive.zip", 1024, DateTime.Now, DateTime.Now);
-        ScanTreeEditor.RefreshNodeAfterAddition(rootNode, nested);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(emptyNode.IsLoaded, Is.False);
-            Assert.That(emptyNode.HasChildren, Is.True);
-            Assert.That(emptyNode.Children, Has.Count.EqualTo(1));
         }
     }
 
@@ -279,11 +113,13 @@ public class Wave3HygieneTests
         var link = Path.Combine(_tempDir, "junc-link");
         Directory.CreateDirectory(target);
 
-        using var mk = Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{target}\"")
-        {
-            CreateNoWindow = true,
-            UseShellExecute = false,
-        });
+        using var mk = Process.Start(
+            new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{target}\"")
+            {
+                CreateNoWindow = true,
+                UseShellExecute = false,
+            });
+
         mk?.WaitForExit(3000);
 
         try
@@ -305,6 +141,176 @@ public class Wave3HygieneTests
             {
                 Directory.Delete(link, false);
             }
+        }
+    }
+
+    [Test]
+    public void PreviewTiles_и_Treemap_выбирают_topK_из_DirectorySpace_без_EnsureLoaded()
+    {
+        var rootSpace = BuildDirectory("root", 2);
+        var wideSpace = new DirectorySpace("wide", rootSpace, DateTime.Now, DateTime.Now);
+        var store = new ScanTreeStore(16, true);
+        var writer = new FileSlabWriter(store);
+        var stamp = TimestampEncoding.FromDateTime(DateTime.UtcNow);
+        const int totalFiles = 500;
+        var entries = new FileEntry[totalFiles];
+        var totalSize = 0L;
+
+        for (var i = 0; i < totalFiles; i++)
+        {
+            var size = (i + 1) * 100L;
+            entries[i] = new()
+            {
+                Size = size,
+                CreationRaw = stamp,
+                LastAccessRaw = stamp,
+                NameId = store.Names.Intern($"item_{i:D4}.bin"),
+                State = SpaceState.Added,
+                Flags = 0,
+            };
+
+            totalSize += size;
+        }
+
+        writer.WriteFiles(entries, out var start);
+        wideSpace.SetScanned(store, start, totalFiles, totalSize, []);
+        wideSpace.AggregateTotals();
+        store.Freeze();
+        rootSpace.Add(wideSpace);
+
+        var rootNode = _factory.CreateRoot(rootSpace, new());
+        rootNode.EnsureLoaded();
+        var wideNode = rootNode.Children.Single(c => ReferenceEquals(c.Space, wideSpace));
+
+        Assert.That(wideNode.IsLoaded, Is.False);
+
+        var previews = wideNode.PreviewTiles;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(wideNode.IsLoaded, Is.False);
+            Assert.That(previews, Has.Count.EqualTo(AppDefaults.TreemapPreviewLimit));
+            Assert.That(previews[0].Weight, Is.EqualTo(totalFiles * 100L));
+            Assert.That(previews[^1].Weight, Is.EqualTo((totalFiles - AppDefaults.TreemapPreviewLimit + 1) * 100L));
+        }
+
+        var treemap = new ScanTreemapViewModel([rootNode]);
+        treemap.SetRoot(rootNode);
+        treemap.DrillIntoCommand.Execute(wideNode);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(wideNode.IsLoaded, Is.False);
+            Assert.That(treemap.TreemapTiles, Has.Count.EqualTo(AppDefaults.TreemapTileLimit));
+            Assert.That(treemap.TreemapTruncated, Is.True);
+            Assert.That(treemap.TreemapTiles[0].Weight, Is.EqualTo(totalFiles * 100L));
+        }
+
+        var topTile = treemap.TreemapTiles[0];
+        topTile.Space!.Delete();
+        treemap.RefreshMarks();
+
+        Assert.That(topTile.IsMarkedDeleted, Is.True);
+    }
+
+    [Test]
+    public void ScanTreeEditor_не_загружает_нераскрытые_узлы_при_удалении_и_добавлении()
+    {
+        var rootSpace = new DirectorySpace(_tempDir, null, DateTime.Now, DateTime.Now);
+        var branch = new DirectorySpace("branch", rootSpace, DateTime.Now, DateTime.Now);
+        var filePath = Path.Combine(_tempDir, "only.bin");
+        File.WriteAllBytes(filePath, new byte[256]);
+        branch.AddFile(new(filePath));
+        rootSpace.Add(branch);
+
+        var emptyBranch = new DirectorySpace("empty", rootSpace, DateTime.Now, DateTime.Now);
+        var nested = new DirectorySpace("nested", emptyBranch, DateTime.Now, DateTime.Now);
+        emptyBranch.Add(nested);
+        rootSpace.Add(emptyBranch);
+
+        var rootNode = _factory.CreateRoot(rootSpace, new());
+        rootNode.EnsureLoaded();
+        var branchNode = rootNode.Children.Single(c => ReferenceEquals(c.Space, branch));
+        var emptyNode = rootNode.Children.Single(c => ReferenceEquals(c.Space, emptyBranch));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(branchNode.IsLoaded, Is.False);
+            Assert.That(emptyNode.IsLoaded, Is.False);
+        }
+
+        var onlyFile = branch.GetFile(0);
+        branch.Remove(onlyFile);
+        ScanTreeEditor.RefreshNodeAfterDeletion(rootNode, [onlyFile]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(branchNode.IsLoaded, Is.False);
+            Assert.That(branchNode.HasChildren, Is.False);
+            Assert.That(branchNode.Children, Is.Empty);
+        }
+
+        nested.AddFile("archive.zip", 1024, DateTime.Now, DateTime.Now);
+        ScanTreeEditor.RefreshNodeAfterAddition(rootNode, nested);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(emptyNode.IsLoaded, Is.False);
+            Assert.That(emptyNode.HasChildren, Is.True);
+            Assert.That(emptyNode.Children, Has.Count.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public void Отложенная_карта_не_строится_в_режиме_дерева_и_сбрасывает_устаревший_корень_при_повторном_скане()
+    {
+        ISettingsStore settings = new MemorySettings();
+        settings.SetBool(SettingsKeys.UpdateCheckOnStartup, false);
+        using var logging = KeepShellLogging.Bootstrap(
+            new()
+            {
+                LogsDirectory = Path.Combine(_tempDir, "logs"),
+                FileNamePrefix = AppInfo.LogFilePrefix,
+            });
+
+        using var services = App.ConfigureServices(settings, logging);
+        var scan = services.GetRequiredService<ScanViewModel>();
+
+        var first = BuildDirectory("first", 10);
+        var second = BuildDirectory("second", 12);
+
+        scan.ViewMode = ScanViewMode.Tree;
+        scan.ApplyScanResult(first, TimeSpan.FromSeconds(1), null, ScanNotes.ForTraversal(1), null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(scan.Treemap.TreemapRoot, Is.Null);
+            Assert.That(scan.Treemap.HasTreemapTiles, Is.False);
+        }
+
+        scan.ViewMode = ScanViewMode.Treemap;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(scan.Treemap.TreemapRoot?.Space, Is.SameAs(first));
+            Assert.That(scan.Treemap.HasTreemapTiles, Is.True);
+        }
+
+        scan.ViewMode = ScanViewMode.Tree;
+        scan.ApplyScanResult(second, TimeSpan.FromSeconds(1), null, ScanNotes.ForTraversal(1), null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(scan.Treemap.TreemapRoot, Is.Null);
+            Assert.That(scan.Treemap.HasTreemapTiles, Is.False);
+        }
+
+        scan.ViewMode = ScanViewMode.Treemap;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(scan.Treemap.TreemapRoot?.Space, Is.SameAs(second));
+            Assert.That(scan.Treemap.HasTreemapTiles, Is.True);
         }
     }
 

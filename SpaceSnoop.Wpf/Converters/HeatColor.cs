@@ -24,8 +24,8 @@ public static class HeatColor
         new(1.00, Color.FromRgb(0xA8, 0x46, 0x25)),
     ];
 
-    private static readonly LinearGradientBrush DefaultHeatHorizontal = BuildSpectrum(DefaultSpectrumStops, horizontal: true);
-    private static readonly LinearGradientBrush DefaultHeatVertical = BuildSpectrum(DefaultSpectrumStops, horizontal: false);
+    private static readonly LinearGradientBrush DefaultHeatHorizontal = BuildSpectrum(DefaultSpectrumStops, true);
+    private static readonly LinearGradientBrush DefaultHeatVertical = BuildSpectrum(DefaultSpectrumStops, false);
 
     private static bool _themeSyncAttached;
 
@@ -55,14 +55,17 @@ public static class HeatColor
 
         app.Resources["HeatSpectrum"] = stops is null
             ? DefaultHeatHorizontal
-            : BuildSpectrum(stops, horizontal: true);
+            : BuildSpectrum(stops, true);
+
         app.Resources["HeatSpectrumVertical"] = stops is null
             ? DefaultHeatVertical
-            : BuildSpectrum(stops, horizontal: false);
+            : BuildSpectrum(stops, false);
     }
 
-    public static Color From(double fraction, double intensity) =>
-        From(fraction, intensity, Palette.Stops);
+    public static Color From(double fraction, double intensity)
+    {
+        return From(fraction, intensity, Palette.Stops);
+    }
 
     public static Color From(double fraction, double intensity, ReadOnlySpan<HeatStop> stops)
     {
@@ -82,8 +85,10 @@ public static class HeatColor
         return FromHsv(ClayHue, saturation, value);
     }
 
-    private static void OnThemeChanged(object? sender, ThemeDefinition theme) =>
+    private static void OnThemeChanged(object? sender, ThemeDefinition theme)
+    {
         SyncFromActiveTheme();
+    }
 
     private static HeatStop[]? ExtractStops(GradientStopCollection? collection)
     {
@@ -96,7 +101,7 @@ public static class HeatColor
         for (var i = 0; i < collection.Count; i++)
         {
             var stop = collection[i];
-            result[i] = new HeatStop(Math.Clamp(stop.Offset, 0, 1), stop.Color);
+            result[i] = new(Math.Clamp(stop.Offset, 0, 1), stop.Color);
         }
 
         Array.Sort(result, static (a, b) => a.Offset.CompareTo(b.Offset));
@@ -107,22 +112,22 @@ public static class HeatColor
     {
         var brush = new LinearGradientBrush
         {
-            StartPoint = new Point(0, 0),
-            EndPoint = horizontal ? new Point(1, 0) : new Point(0, 1),
+            StartPoint = new(0, 0),
+            EndPoint = horizontal ? new(1, 0) : new Point(0, 1),
         };
 
         if (horizontal)
         {
             for (var i = 0; i < stops.Length; i++)
             {
-                brush.GradientStops.Add(new GradientStop(stops[i].Color, stops[i].Offset));
+                brush.GradientStops.Add(new(stops[i].Color, stops[i].Offset));
             }
         }
         else
         {
             for (var i = stops.Length - 1; i >= 0; i--)
             {
-                brush.GradientStops.Add(new GradientStop(stops[i].Color, 1.0 - stops[i].Offset));
+                brush.GradientStops.Add(new(stops[i].Color, 1.0 - stops[i].Offset));
             }
         }
 
@@ -155,8 +160,10 @@ public static class HeatColor
         return stops[^1].Color;
     }
 
-    private static byte Lerp(byte a, byte b, double t) =>
-        (byte)Math.Round(a + ((b - a) * t));
+    private static byte Lerp(byte a, byte b, double t)
+    {
+        return (byte)Math.Round(a + ((b - a) * t));
+    }
 
     private static Color FromHsv(double hue, double saturation, double value)
     {
@@ -182,13 +189,12 @@ public static class HeatColor
     public sealed class HeatPaletteState : INotifyPropertyChanged
     {
         private HeatStop[]? _stops;
-        private int _revision;
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
         public bool HasCustomStops => _stops is { Length: >= 2 };
 
-        public int Revision => _revision;
+        public int Revision { get; private set; }
 
         internal ReadOnlySpan<HeatStop> Stops => _stops;
 
@@ -200,8 +206,8 @@ public static class HeatColor
             }
 
             _stops = stops;
-            _revision++;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Revision)));
+            Revision++;
+            PropertyChanged?.Invoke(this, new(nameof(Revision)));
         }
 
         private static bool StopsEqual(HeatStop[]? current, HeatStop[]? next)

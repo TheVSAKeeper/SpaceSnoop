@@ -51,8 +51,8 @@
                         ToolTip="{x:Static l:Strings.Chat_History_NewChat}"
                         AutomationProperties.Name="{x:Static l:Strings.Chat_History_NewChat}">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.Plus}"
-                                              Width="15"
-                                              Height="15" />
+                                      Width="15"
+                                      Height="15" />
                 </Button>
             </Grid>
 
@@ -87,8 +87,8 @@
                                         ToolTip="{x:Static l:Strings.Chat_History_DeleteChat}"
                                         AutomationProperties.Name="{x:Static l:Strings.Chat_History_DeleteChat}">
                                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.X}"
-                                                              Width="12"
-                                                              Height="12" />
+                                                      Width="12"
+                                                      Height="12" />
                                 </Button>
                             </Grid>
                         </Button>
@@ -112,10 +112,10 @@
                     Visibility="{Binding History.HasConversations, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.Trash2}"
-                                              Width="13"
-                                              Height="13"
-                                              VerticalAlignment="Center"
-                                              Margin="0,0,8,0" />
+                                      Width="13"
+                                      Height="13"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,8,0" />
                     <TextBlock Text="{x:Static l:Strings.Chat_History_Clear}"
                                FontSize="{DynamicResource Font.Size.S}"
                                VerticalAlignment="Center" />

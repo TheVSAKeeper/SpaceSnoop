@@ -85,7 +85,7 @@ internal sealed class NameTable
 
     internal static int ComputeResizeThreshold(int capacity)
     {
-        return (int)(((long)capacity * 65L) / 100L);
+        return (int)(capacity * 65L / 100L);
     }
 
     internal static bool NeedsOverflow(int totalBytes, int maxChunkSize, int chunkCount, int chunkOffset, int currentChunkLength)
@@ -168,6 +168,7 @@ internal sealed class NameTable
             var slotCapacity = initialSlotCapacity > 0
                 ? Math.Max(defaultSlotCapacity, (int)BitOperations.RoundUpToPowerOf2((uint)Math.Clamp(initialSlotCapacity, defaultSlotCapacity, 1 << 24)))
                 : defaultSlotCapacity;
+
             _slots = new int[slotCapacity];
             _resizeThreshold = ComputeResizeThreshold(slotCapacity);
         }
@@ -198,7 +199,7 @@ internal sealed class NameTable
                     var lastChunkIndex = _chunkCount - 1;
                     var lastChunk = _chunks[lastChunkIndex];
 
-                    if (lastChunk.Length - _chunkOffset >= FreezeTrimChunkThreshold)
+                    if ((lastChunk.Length - _chunkOffset) >= FreezeTrimChunkThreshold)
                     {
                         var trimmed = new byte[_chunkOffset];
                         Array.Copy(lastChunk, trimmed, _chunkOffset);
@@ -212,7 +213,7 @@ internal sealed class NameTable
                     var lastBlock = _offsets[lastBlockIndex];
                     var usedCount = _count - (lastBlockIndex << OffsetBlockShift);
 
-                    if (lastBlock.Length - usedCount >= FreezeTrimOffsetThreshold)
+                    if ((lastBlock.Length - usedCount) >= FreezeTrimOffsetThreshold)
                     {
                         var trimmed = new int[usedCount];
                         Array.Copy(lastBlock, trimmed, usedCount);
@@ -397,6 +398,7 @@ internal sealed class NameTable
                 var targetLength = _slots is null
                     ? Math.Min(doubled, currentBlock.Length + FrozenOffsetGrowStep)
                     : doubled;
+
                 var nextLength = Math.Min(OffsetBlockSize, Math.Max(indexInBlock + 1, targetLength));
                 var nextBlock = new int[nextLength];
                 Array.Copy(currentBlock, nextBlock, currentBlock.Length);

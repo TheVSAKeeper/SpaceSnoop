@@ -471,6 +471,20 @@ public class PerformanceTests
     }
 
     [Test]
+    public async Task Ожидание_кадра_завершается_сразу_без_видимого_окна_и_учитывает_отмену()
+    {
+        using var monitor = TestDiagnostics.Monitor();
+        var operations = new PerformanceOperations(monitor);
+
+        await operations.WaitForRenderedFrameAsync(CancellationToken.None);
+
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        await Assert.CatchAsync<OperationCanceledException>(() => operations.WaitForRenderedFrameAsync(cancelled.Token));
+    }
+
+    [Test]
     public void Основа_байтов_меряет_остаток_объёмом_а_не_штуками()
     {
         var operation = new PerformanceOperation(
@@ -784,20 +798,6 @@ public class PerformanceTests
         var operation = new PerformanceOperation("Синхронизация", 100, 2048, TimeSpan.FromSeconds(2));
 
         Assert.That(PerformanceText.Rate(operation), Is.EqualTo($"50 файлов/с · {SizeFormatter.Format(1024)}/с"));
-    }
-
-    [Test]
-    public async Task Ожидание_кадра_завершается_сразу_без_видимого_окна_и_учитывает_отмену()
-    {
-        using var monitor = TestDiagnostics.Monitor();
-        var operations = new PerformanceOperations(monitor);
-
-        await operations.WaitForRenderedFrameAsync(CancellationToken.None);
-
-        using var cancelled = new CancellationTokenSource();
-        await cancelled.CancelAsync();
-
-        await Assert.CatchAsync<OperationCanceledException>(() => operations.WaitForRenderedFrameAsync(cancelled.Token));
     }
 
     private static PerformanceOperation Page()

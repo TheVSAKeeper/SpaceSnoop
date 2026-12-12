@@ -70,10 +70,9 @@ public class DirectoryComparerTests
             Assert.That(
                 result.Root.Files.Select(x => x.Name),
                 Is.EquivalentTo(
-                    new[]
-                    {
-                        "Data", "data",
-                    }));
+                [
+                    "Data", "data",
+                ]));
 
             Assert.That(
                 result.Root.Files.Select(x => x.TypeConflict),
@@ -90,7 +89,11 @@ public class DirectoryComparerTests
         File.WriteAllText(Path.Combine(_rightDir, "Foo.txt"), "right side");
 
         var comparer = new DirectoryComparer(new(""), NullLogger<DirectoryComparer>.Instance);
-        var result = comparer.Compare(_leftDir, _rightDir, CancellationToken.None, caseRules: new PathCaseRules(StringComparer.OrdinalIgnoreCase, StringComparer.OrdinalIgnoreCase));
+        var result = comparer.Compare(
+            _leftDir,
+            _rightDir,
+            CancellationToken.None,
+            caseRules: new PathCaseRules(StringComparer.OrdinalIgnoreCase, StringComparer.OrdinalIgnoreCase));
 
         var file = result.Root.Files.Single();
         using (Assert.EnterMultipleScope())
@@ -427,10 +430,9 @@ public class DirectoryComparerTests
             Assert.That(
                 result.SkippedLinks(),
                 Is.EqualTo(
-                    new[]
-                    {
-                        "link",
-                    }),
+                [
+                    "link",
+                ]),
                 "пропуск ссылки должен доезжать до вызывающего");
         }
     }

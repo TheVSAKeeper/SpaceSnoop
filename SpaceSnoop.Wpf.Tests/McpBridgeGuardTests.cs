@@ -85,6 +85,23 @@ public class McpBridgeGuardTests
     }
 
     [Test]
+    public void Get_performance_возвращает_одинаковые_английские_операции_и_фазы_при_EN_и_RU()
+    {
+        var en = CapturePerformance("en-US", "Scan");
+        var ru = CapturePerformance("ru-RU", "Сканирование");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ru.Operation.GetRawText(), Is.EqualTo(en.Operation.GetRawText()));
+            Assert.That(ru.Operation.GetProperty("name").GetString(), Is.EqualTo("Scan"));
+            Assert.That(ru.Operation.GetProperty("items").GetInt64(), Is.EqualTo(1000));
+            Assert.That(ru.Operation.GetProperty("elapsedSeconds").GetDouble(), Is.EqualTo(2));
+            Assert.That(ru.Operation.GetProperty("summary").GetString(), Does.StartWith("Scan"));
+            Assert.That(ru.Phase, Is.EqualTo(en.Phase).And.EqualTo("Scan"));
+        });
+    }
+
+    [Test]
     public async Task MCP_переводит_отказ_устаревшего_плана_в_ошибку_с_тем_же_текстом()
     {
         const string message = "план уже исполнен, Run a comparison first заново.";
@@ -222,6 +239,56 @@ public class McpBridgeGuardTests
             Assert.That(_scan.ApplyCalls, Is.Zero);
             Assert.That(_scan.PageCalls, Is.Empty);
         });
+    }
+
+    [Test]
+    public async Task Отмена_токена_MCP_во_время_синхронизации_пробрасывает_отмену()
+    {
+        AllowMutations(true);
+        var report = new SyncReport
+        {
+            DeletedCount = 1,
+        };
+
+        report.MarkCancelled();
+
+        _sync.HasComparison = true;
+        _sync.PlanFreshness = SyncPlanFreshness.Fresh;
+        _sync.RunResult = new(report, TimeSpan.FromMilliseconds(100), SyncVerifyState.None);
+
+        using var cts = new CancellationTokenSource();
+        _sync.OnSync = cts.Cancel;
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => _bridge.Sync.SyncCurrentAsync(false, 20, cts.Token));
+        Assert.That(_sync.SyncCalls, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task Отменённая_синхронизация_в_окне_возвращает_частичный_отчёт_в_MCP()
+    {
+        AllowMutations(true);
+        var report = new SyncReport
+        {
+            DeletedCount = 1,
+        };
+
+        report.MarkCancelled();
+
+        _sync.HasComparison = true;
+        _sync.PlanFreshness = SyncPlanFreshness.Fresh;
+        _sync.SummaryText = "Отменено за 0.10 с. Успешно: 1, ошибок: 0";
+        _sync.RunResult = new(report, TimeSpan.FromMilliseconds(100), SyncVerifyState.None);
+
+        var json = await _bridge.Sync.SyncCurrentAsync(false, 20, CancellationToken.None);
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(root.GetProperty("deleted").GetInt32(), Is.EqualTo(1));
+            Assert.That(root.GetProperty("succeeded").GetInt32(), Is.EqualTo(1));
+            Assert.That(root.GetProperty("cancelled").GetBoolean(), Is.True);
+        }
     }
 
     [Test]
@@ -497,50 +564,6 @@ public class McpBridgeGuardTests
     }
 
     [Test]
-    public void Get_performance_возвращает_одинаковые_английские_операции_и_фазы_при_EN_и_RU()
-    {
-        var en = CapturePerformance("en-US", "Scan");
-        var ru = CapturePerformance("ru-RU", "Сканирование");
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(ru.Operation.GetRawText(), Is.EqualTo(en.Operation.GetRawText()));
-            Assert.That(ru.Operation.GetProperty("name").GetString(), Is.EqualTo("Scan"));
-            Assert.That(ru.Operation.GetProperty("items").GetInt64(), Is.EqualTo(1000));
-            Assert.That(ru.Operation.GetProperty("elapsedSeconds").GetDouble(), Is.EqualTo(2));
-            Assert.That(ru.Operation.GetProperty("summary").GetString(), Does.StartWith("Scan"));
-            Assert.That(ru.Phase, Is.EqualTo(en.Phase).And.EqualTo("Scan"));
-        });
-    }
-
-    private (JsonElement Operation, string? Phase) CapturePerformance(string cultureName, string label)
-    {
-        var previousCulture = CultureInfo.CurrentUICulture;
-        try
-        {
-            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(cultureName);
-            _monitor.Reset();
-            _monitor.Start();
-
-            var operation = new PerformanceOperation(label, 1000, 2048, TimeSpan.FromSeconds(2)) { EnglishName = "Scan" };
-            Assert.That(_operations.TryReport(operation, null), Is.True);
-            _dispatcher.Timers.Single().Tick();
-            using var busy = JsonDocument.Parse(_bridge.Insight.GetPerformance(10, 20));
-            _operations.Release(operation);
-
-            using var idle = JsonDocument.Parse(_bridge.Insight.GetPerformance(10, 20));
-            var phase = idle.RootElement.GetProperty("history").GetProperty("timeline").EnumerateArray().Last().GetProperty("operation").GetString();
-            Assert.That(idle.RootElement.TryGetProperty("operation", out _), Is.False);
-            Assert.That(_monitor.CaptureHistory(TimeSpan.FromSeconds(10), 20).Points[^1].Phase, Is.EqualTo(label));
-            return (busy.RootElement.GetProperty("operation").Clone(), phase);
-        }
-        finally
-        {
-            CultureInfo.CurrentUICulture = previousCulture;
-        }
-    }
-
-    [Test]
     public async Task Упавшая_очистка_возвращает_ошибку_а_не_отчёт()
     {
         var tools = ToolsOverRunnableTarget();
@@ -566,52 +589,39 @@ public class McpBridgeGuardTests
         }
     }
 
-    [Test]
-    public async Task Отменённая_синхронизация_в_окне_возвращает_частичный_отчёт_в_MCP()
+    private (JsonElement Operation, string? Phase) CapturePerformance(string cultureName, string label)
     {
-        AllowMutations(true);
-        var report = new SyncReport
+        var previousCulture = CultureInfo.CurrentUICulture;
+        try
         {
-            DeletedCount = 1,
-        };
-        report.MarkCancelled();
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(cultureName);
+            _monitor.Reset();
+            _monitor.Start();
 
-        _sync.HasComparison = true;
-        _sync.PlanFreshness = SyncPlanFreshness.Fresh;
-        _sync.SummaryText = "Отменено за 0.10 с. Успешно: 1, ошибок: 0";
-        _sync.RunResult = new(report, TimeSpan.FromMilliseconds(100), SyncVerifyState.None);
+            var operation = new PerformanceOperation(label, 1000, 2048, TimeSpan.FromSeconds(2))
+            {
+                EnglishName = "Scan",
+            };
 
-        var json = await _bridge.Sync.SyncCurrentAsync(false, 20, CancellationToken.None);
-        using var document = JsonDocument.Parse(json);
-        var root = document.RootElement;
+            Assert.That(_operations.TryReport(operation, null), Is.True);
+            _dispatcher.Timers.Single().Tick();
+            using var busy = JsonDocument.Parse(_bridge.Insight.GetPerformance(10, 20));
+            _operations.Release(operation);
 
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(root.GetProperty("deleted").GetInt32(), Is.EqualTo(1));
-            Assert.That(root.GetProperty("succeeded").GetInt32(), Is.EqualTo(1));
-            Assert.That(root.GetProperty("cancelled").GetBoolean(), Is.True);
+            using var idle = JsonDocument.Parse(_bridge.Insight.GetPerformance(10, 20));
+            var phase = idle.RootElement.GetProperty("history").GetProperty("timeline").EnumerateArray().Last().GetProperty("operation").GetString();
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(idle.RootElement.TryGetProperty("operation", out _), Is.False);
+                Assert.That(_monitor.CaptureHistory(TimeSpan.FromSeconds(10), 20).Points[^1].Phase, Is.EqualTo(label));
+            }
+
+            return (busy.RootElement.GetProperty("operation").Clone(), phase);
         }
-    }
-
-    [Test]
-    public async Task Отмена_токена_MCP_во_время_синхронизации_пробрасывает_отмену()
-    {
-        AllowMutations(true);
-        var report = new SyncReport
+        finally
         {
-            DeletedCount = 1,
-        };
-        report.MarkCancelled();
-
-        _sync.HasComparison = true;
-        _sync.PlanFreshness = SyncPlanFreshness.Fresh;
-        _sync.RunResult = new(report, TimeSpan.FromMilliseconds(100), SyncVerifyState.None);
-
-        using var cts = new CancellationTokenSource();
-        _sync.OnSync = cts.Cancel;
-
-        await Assert.ThrowsAsync<OperationCanceledException>(() => _bridge.Sync.SyncCurrentAsync(false, 20, cts.Token));
-        Assert.That(_sync.SyncCalls, Is.EqualTo(1));
+            CultureInfo.CurrentUICulture = previousCulture;
+        }
     }
 
     private McpCleanupTools ToolsOverRunnableTarget()

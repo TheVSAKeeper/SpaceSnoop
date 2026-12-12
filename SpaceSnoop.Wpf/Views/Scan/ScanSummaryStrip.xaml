@@ -139,11 +139,11 @@
                             Visibility="{Binding HasVolumeNote, Converter={StaticResource BoolToVisibility}}"
                             ToolTip="{Binding VolumeNoteHint}">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.Info}"
-                                              Width="13"
-                                              Height="13"
-                                              VerticalAlignment="Center"
-                                              Margin="0,0,6,0"
-                                              Foreground="{DynamicResource Fg.Muted}" />
+                                      Width="13"
+                                      Height="13"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,6,0"
+                                      Foreground="{DynamicResource Fg.Muted}" />
                     <TextBlock Text="{x:Static l:Strings.Scan_Summary_BeyondUsed}"
                                Style="{StaticResource Caption}"
                                Margin="0,0,7,0" />
@@ -157,11 +157,11 @@
                             Visibility="{Binding HasLinkNote, Converter={StaticResource BoolToVisibility}}"
                             ToolTip="{Binding LinkNoteHint}">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.Link}"
-                                              Width="13"
-                                              Height="13"
-                                              VerticalAlignment="Center"
-                                              Margin="0,0,6,0"
-                                              Foreground="{DynamicResource Fg.Muted}" />
+                                      Width="13"
+                                      Height="13"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,6,0"
+                                      Foreground="{DynamicResource Fg.Muted}" />
                     <TextBlock Text="{x:Static l:Strings.Scan_Summary_HardlinksDeduplicated}"
                                Style="{StaticResource Caption}"
                                Margin="0,0,7,0" />
@@ -175,11 +175,11 @@
                             Visibility="{Binding HasDropNote, Converter={StaticResource BoolToVisibility}}"
                             ToolTip="{Binding DropNoteHint}">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.TriangleAlert}"
-                                              Width="13"
-                                              Height="13"
-                                              VerticalAlignment="Center"
-                                              Margin="0,0,6,0"
-                                              Foreground="{DynamicResource State.ErrorText}" />
+                                      Width="13"
+                                      Height="13"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,6,0"
+                                      Foreground="{DynamicResource State.ErrorText}" />
                     <TextBlock Text="{x:Static l:Strings.Scan_Summary_NotInTree}"
                                Style="{StaticResource Caption}"
                                Margin="0,0,7,0" />
@@ -195,11 +195,11 @@
                                 Background="Transparent"
                                 ToolTip="{Binding UnreadNoteHint}">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.FolderLock}"
-                                                  Width="13"
-                                                  Height="13"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,6,0"
-                                                  Foreground="{DynamicResource State.WarningText}" />
+                                          Width="13"
+                                          Height="13"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,6,0"
+                                          Foreground="{DynamicResource State.WarningText}" />
                         <TextBlock Text="{Binding UnreadNote}"
                                    Style="{StaticResource StatValue}"
                                    Foreground="{DynamicResource State.WarningText}"

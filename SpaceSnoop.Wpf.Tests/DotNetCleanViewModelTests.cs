@@ -147,8 +147,12 @@ public sealed class DotNetCleanViewModelTests
         vm.ProjectPath = _project;
         vm.IsTrusted = true;
         await vm.InspectCommand.ExecuteAsync(null);
-        Assert.That(vm.DisplayPlan!.Command, Does.Contain("--configuration"));
-        Assert.That(_calls, Has.Count.EqualTo(1));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(vm.DisplayPlan!.Command, Does.Contain("--configuration"));
+            Assert.That(_calls, Has.Count.EqualTo(1));
+        }
+
         vm.Framework = "net10.0";
         Assert.Multiple(() =>
         {
@@ -266,8 +270,11 @@ public sealed class DotNetCleanViewModelTests
         vm.IsTrusted = true;
         await vm.InspectCommand.ExecuteAsync(null);
         await vm.CleanCommand.ExecuteAsync(null);
-        Assert.That(vm.ResultText, Does.Contain("Завершено"));
-        Assert.That(vm.LogPath, Does.Contain("run.log"));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(vm.ResultText, Does.Contain("Завершено"));
+            Assert.That(vm.LogPath, Does.Contain("run.log"));
+        }
 
         var failed = Create();
         failed.ProjectPath = _project;

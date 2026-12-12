@@ -1,6 +1,4 @@
-﻿using SpaceSnoop.Wpf.Bootstrap.Platform;
-
-namespace SpaceSnoop.Wpf.ViewModels.Sync;
+﻿namespace SpaceSnoop.Wpf.ViewModels.Sync;
 
 internal static class SyncProfileValidation
 {

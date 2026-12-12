@@ -20,10 +20,10 @@
                     ToolTip="{Binding RefreshTooltip}">
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.RefreshCw}"
-                                              Width="14"
-                                              Height="14"
-                                              VerticalAlignment="Center"
-                                              Margin="0,0,6,0" />
+                                      Width="14"
+                                      Height="14"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,6,0" />
                     <TextBlock Text="{x:Static l:Strings.Cleanup_Toolbar_Scan}" />
                 </StackPanel>
             </Button>
@@ -46,11 +46,11 @@
                         Orientation="Horizontal"
                         VerticalAlignment="Center">
                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.ShieldAlert}"
-                                          Width="15"
-                                          Height="15"
-                                          VerticalAlignment="Center"
-                                          Margin="0,0,8,0"
-                                          Foreground="{DynamicResource Fg.Secondary}" />
+                                  Width="15"
+                                  Height="15"
+                                  VerticalAlignment="Center"
+                                  Margin="0,0,8,0"
+                                  Foreground="{DynamicResource Fg.Secondary}" />
                 <TextBlock Text="{x:Static l:Strings.Cleanup_Toolbar_SkipNewerPrefix}"
                            VerticalAlignment="Center"
                            Margin="0,0,8,0"

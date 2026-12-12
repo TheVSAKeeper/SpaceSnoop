@@ -1,5 +1,4 @@
 ﻿using KeepShell.Bootstrap;
-using KeepShell.Services;
 using KeepShell.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using SpaceSnoop.Wpf.Bootstrap;
@@ -51,6 +50,51 @@ public class ScanSettingsFlushTests
         catch (IOException exception)
         {
             TestContext.Out.WriteLine($"Не удалось удалить каталог стенда {_root}: {exception.Message}");
+        }
+    }
+
+    [Test]
+    public async Task Отмена_сразу_после_записи_цели_всё_равно_сбрасывает_настройки_перед_выходом()
+    {
+        var spy = new SpySettings();
+        spy.SetValue(SettingsKeys.UpdateCheckOnStartup, "false");
+        spy.SetValue(SettingsKeys.ScanLastDrive, Path.Combine(_root, "other"));
+
+        using var services = App.ConfigureServices(spy, _logging);
+        var scan = ActivatorUtilities.CreateInstance<ScanViewModel>(services, new NoopDialogs());
+        await SettleDriveLabelsAsync(scan);
+        spy.ResetCounts();
+
+        using var cts = new CancellationTokenSource();
+        var uiThread = Environment.CurrentManagedThreadId;
+
+        spy.OnLastDriveSet = () => cts.Cancel();
+
+        scan.Progress.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ScanProgressViewModel.ScanCurrentPath)
+                && string.Equals(scan.Progress.ScanCurrentPath, _target, StringComparison.Ordinal))
+            {
+                spy.Events.Enqueue("begin");
+            }
+        };
+
+        await scan.ScanFromAutomationAsync(_target, cts.Token);
+        await SettleDriveLabelsAsync(scan);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(scan.ScanWasCancelled, Is.True);
+            Assert.That(spy.LastDriveWrites, Is.EqualTo(1));
+            Assert.That(spy.FlushCount, Is.EqualTo(1));
+            Assert.That(spy.LastFlushThreadId, Is.Not.EqualTo(uiThread));
+            Assert.That(
+                spy.Events.ToArray(),
+                Is.EqualTo(
+                    new[]
+                    {
+                        "set", "flush",
+                    }));
         }
     }
 
@@ -108,46 +152,13 @@ public class ScanSettingsFlushTests
             Assert.That(spy.LastDriveWrites, Is.EqualTo(1));
             Assert.That(spy.FlushCount, Is.EqualTo(1));
             Assert.That(spy.LastFlushThreadId, Is.Not.EqualTo(uiThread));
-            Assert.That(spy.Events.ToArray(), Is.EqualTo(new[] { "set", "flush", "begin" }));
-        }
-    }
-
-    [Test]
-    public async Task Отмена_сразу_после_записи_цели_всё_равно_сбрасывает_настройки_перед_выходом()
-    {
-        var spy = new SpySettings();
-        spy.SetValue(SettingsKeys.UpdateCheckOnStartup, "false");
-        spy.SetValue(SettingsKeys.ScanLastDrive, Path.Combine(_root, "other"));
-
-        using var services = App.ConfigureServices(spy, _logging);
-        var scan = ActivatorUtilities.CreateInstance<ScanViewModel>(services, new NoopDialogs());
-        await SettleDriveLabelsAsync(scan);
-        spy.ResetCounts();
-
-        using var cts = new CancellationTokenSource();
-        var uiThread = Environment.CurrentManagedThreadId;
-
-        spy.OnLastDriveSet = () => cts.Cancel();
-
-        scan.Progress.PropertyChanged += (_, args) =>
-        {
-            if (args.PropertyName == nameof(ScanProgressViewModel.ScanCurrentPath)
-                && string.Equals(scan.Progress.ScanCurrentPath, _target, StringComparison.Ordinal))
-            {
-                spy.Events.Enqueue("begin");
-            }
-        };
-
-        await scan.ScanFromAutomationAsync(_target, cts.Token);
-        await SettleDriveLabelsAsync(scan);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(scan.ScanWasCancelled, Is.True);
-            Assert.That(spy.LastDriveWrites, Is.EqualTo(1));
-            Assert.That(spy.FlushCount, Is.EqualTo(1));
-            Assert.That(spy.LastFlushThreadId, Is.Not.EqualTo(uiThread));
-            Assert.That(spy.Events.ToArray(), Is.EqualTo(new[] { "set", "flush" }));
+            Assert.That(
+                spy.Events.ToArray(),
+                Is.EqualTo(
+                    new[]
+                    {
+                        "set", "flush", "begin",
+                    }));
         }
     }
 
@@ -164,16 +175,6 @@ public class ScanSettingsFlushTests
         private int _flushCount;
         private int _lastFlushThreadId;
 
-        public ConcurrentQueue<string> Events { get; } = new();
-
-        public Action? OnLastDriveSet { get; set; }
-
-        public int LastDriveWrites => Volatile.Read(ref _lastDriveWrites);
-
-        public int FlushCount => Volatile.Read(ref _flushCount);
-
-        public int LastFlushThreadId => Volatile.Read(ref _lastFlushThreadId);
-
         public event EventHandler<string>? Changed
         {
             add => _inner.Changed += value;
@@ -186,9 +187,22 @@ public class ScanSettingsFlushTests
             remove => _inner.WriteFailed -= value;
         }
 
+        public ConcurrentQueue<string> Events { get; } = new();
+
+        public Action? OnLastDriveSet { get; set; }
+
+        public int LastDriveWrites => Volatile.Read(ref _lastDriveWrites);
+
+        public int FlushCount => Volatile.Read(ref _flushCount);
+
+        public int LastFlushThreadId => Volatile.Read(ref _lastFlushThreadId);
+
         public string FilePath => _inner.FilePath;
 
-        public string? GetStringValue(string key) => _inner.GetStringValue(key);
+        public string? GetStringValue(string key)
+        {
+            return _inner.GetStringValue(key);
+        }
 
         public void SetValue(string key, string value)
         {

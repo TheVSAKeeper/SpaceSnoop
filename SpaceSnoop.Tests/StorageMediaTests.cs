@@ -15,22 +15,24 @@ public class StorageMediaTests
         var calls = 0;
         var timeout = TimeSpan.FromMilliseconds(50);
 
-        var probe = new StorageMedia.VolumeProbe(
-            _ =>
-            {
-                Interlocked.Increment(ref calls);
-                entered.TrySetResult();
-                release.Task.GetAwaiter().GetResult();
-                return StorageKind.Rotational;
-            });
+        var probe = new StorageMedia.VolumeProbe(_ =>
+        {
+            Interlocked.Increment(ref calls);
+            entered.TrySetResult();
+            release.Task.GetAwaiter().GetResult();
+            return StorageKind.Rotational;
+        });
 
         try
         {
             var first = probe.LimitParallelismAsync(@"Z:\first", 8, timeout);
             await entered.Task.WaitAsync(Ceiling);
 
-            Assert.That(await first.WaitAsync(Ceiling), Is.EqualTo(8));
-            Assert.That(await probe.LimitParallelismAsync(@"z:\second", 8, timeout).WaitAsync(Ceiling), Is.EqualTo(8));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(await first.WaitAsync(Ceiling), Is.EqualTo(8));
+                Assert.That(await probe.LimitParallelismAsync(@"z:\second", 8, timeout).WaitAsync(Ceiling), Is.EqualTo(8));
+            }
         }
         finally
         {
@@ -39,9 +41,12 @@ public class StorageMediaTests
 
         var detected = await Task.Run(() => probe.Detect(@"Z:\third")).WaitAsync(Ceiling);
 
-        Assert.That(detected, Is.EqualTo(StorageKind.Rotational));
-        Assert.That(await probe.LimitParallelismAsync(@"Z:\fourth", 8, timeout).WaitAsync(Ceiling), Is.EqualTo(1));
-        Assert.That(Volatile.Read(ref calls), Is.EqualTo(1));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(detected, Is.EqualTo(StorageKind.Rotational));
+            Assert.That(await probe.LimitParallelismAsync(@"Z:\fourth", 8, timeout).WaitAsync(Ceiling), Is.EqualTo(1));
+            Assert.That(Volatile.Read(ref calls), Is.EqualTo(1));
+        }
     }
 
     [Test]
@@ -65,8 +70,11 @@ public class StorageMediaTests
             Assert.That(StorageMedia.ApplyLimit(StorageKind.Rotational, 8), Is.EqualTo(1));
         }
 
-        Assert.That(await probe.LimitParallelismAsync(@"Z:\projects", 16, Ceiling), Is.EqualTo(8));
-        Assert.That(await probe.LimitParallelismAsync(@"Z:\projects", 4, Ceiling), Is.EqualTo(4));
-        Assert.That(await probe.LimitParallelismAsync(@"\\nas\media", 16, Ceiling), Is.EqualTo(8));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await probe.LimitParallelismAsync(@"Z:\projects", 16, Ceiling), Is.EqualTo(8));
+            Assert.That(await probe.LimitParallelismAsync(@"Z:\projects", 4, Ceiling), Is.EqualTo(4));
+            Assert.That(await probe.LimitParallelismAsync(@"\\nas\media", 16, Ceiling), Is.EqualTo(8));
+        }
     }
 }

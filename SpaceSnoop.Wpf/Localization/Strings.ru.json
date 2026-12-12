@@ -23,14 +23,12 @@
   "App.StartupFailureLogsDir": "Если ошибка повторится, отправьте разработчику журнал из папки:{0}{1}",
   "App.StartupFailureSummary": "{0} не удалось запустить. {1}{2}{2}Попробуйте закрыть программу и открыть её снова. {3}",
   "App.UnexpectedErrorBody": "Произошла непредвиденная ошибка. Последнее действие могло не завершиться – проверьте его результат и при необходимости повторите.{0}{0}Если ошибка повторяется, отправьте разработчику журнал из папки:{0}{1}",
-
   "Language.System": "Как в системе",
   "Language.SystemTooltip": "Использовать язык интерфейса Windows (русский для русской Windows, иначе английский)",
   "Language.English": "English",
   "Language.EnglishTooltip": "Всегда использовать английский интерфейс",
   "Language.Russian": "Русский",
   "Language.RussianTooltip": "Всегда использовать русский интерфейс",
-
   "Settings.Appearance.Language.Label": "Язык интерфейса",
   "Settings.Appearance.Language.Hint": "При смене языка SpaceSnoop предложит перезапуск, чтобы применить настройку.",
   "Settings.Appearance.Language.ResetLabel": "язык интерфейса",
@@ -345,11 +343,8 @@
   "Settings.Mcp.AdminNotice": "Приложение запущено от администратора – с теми же правами работает и сервер.",
   "Settings.Mcp.TokenRiskHeader": "Чем рискует токен",
   "Settings.Mcp.TokenRiskBody": "Токен лежит в settings.toml вашего профиля – любая программа, запущенная от вашего имени, может его прочитать и обратиться к серверу с правами администратора. Держите сервер выключенным, когда он не нужен.",
-
   "Themes.SystemDisplayName": "Как в системе",
-
   "Toast.Undo": "Отменить",
-
   "Shell.Elevation.Admin": "Администратор",
   "Shell.Elevation.User": "Обычный режим",
   "Shell.Status.Ready": "Готов",
@@ -368,7 +363,6 @@
   "Shell.Nav.ExpandTip": "Развернуть навигацию",
   "Shell.Nav.SectionsName": "Разделы навигации",
   "Shell.Nav.ScrollName": "Прокрутка навигации",
-
   "UpdateBanner.Downloading": "Загрузка {0}%",
   "UpdateBanner.ReadyToApply": "Готово к установке",
   "UpdateBanner.Available": "Доступна версия {0}",
@@ -382,7 +376,6 @@
   "UpdateBanner.ConfirmRestartLine": "Приложение закроется, обновит файл и запустится заново.",
   "UpdateBanner.ConfirmNotNow": "Не сейчас",
   "UpdateBanner.ConfirmInstallNow": "Установить сейчас",
-
   "ScanNote.Drop.Hint": "Чтение $MFT разбирает разметку тома напрямую, и часть записей в дерево не попадает: запись повреждена, её родительский каталог недоступен либо ссылка на него устарела. Итог скана на эти объекты занижен, поэтому они названы числом, а не пропущены молча. Таблица читается целиком, поэтому при скане подкаталога числа относятся ко всему тому, а не только к выбранной ветке.",
   "ScanNote.Drop.Object.plural.one": "{0:N0} объект",
   "ScanNote.Drop.Object.plural.few": "{0:N0} объекта",
@@ -408,7 +401,6 @@
   "ScanNote.Unread.ExplainUser": "Файлы этих каталогов в итог не вошли. Скорее всего, часть из них закрыта для обычного режима, и после перезапуска с правами администратора прочитается больше. Остальные могли исчезнуть во время сканирования или быть закрыты для всех, пути записаны в журнал.",
   "ScanNote.Volume.Hint": "Скан складывает логический размер файлов, а диск считает занятые кластеры. Расходятся они на жёстких ссылках (WinSxS), сжатии Compact OS и разреженных файлах: одни и те же байты считаются под несколькими именами либо занимают на диске меньше. Двойной счёт ссылок снимает чтение таблицы NTFS – галка в настройках скана, нужны права администратора; сжатие и разреженность завышают итог и с ней.",
   "ScanNote.Volume.Explain": "Объём скана больше занятого на диске на {0}. {1}",
-
   "Overview.Timeout": "Сетевой каталог не отвечает (превышено время ожидания).",
   "Overview.MirrorSourceEmpty": "Зеркало отменено: источник пуст.",
   "Overview.PageTitle": "Все профили",
@@ -512,7 +504,6 @@
   "Overview.Row.DirectionName": "Направление синхронизации",
   "Overview.Row.Winner": "Победитель",
   "Overview.Row.WinnerName": "Победитель в двустороннем режиме",
-
   "ThemeUpdate.RestartTitle": "Перезапуск",
   "ThemeUpdate.RestartFailed": "Не удалось перезапустить программу – закройте и откройте её сами.",
   "ThemeUpdate.SingleUpdated": "Обновлена тема «{0}» – применится после перезапуска",
@@ -520,14 +511,12 @@
   "ThemeUpdate.RestartButton": "Перезапустить",
   "ThemeUpdate.Available": "Доступно обновление тем ({0})",
   "ThemeUpdate.OpenCatalogButton": "Открыть каталог",
-
   "HeadlessSync.AlreadyRunning": "другой прогон ещё выполняется",
   "HeadlessSync.ProfileNotFound": "профиль не найден: {0}",
   "HeadlessSync.GlobalSettings": "глобальные настройки",
   "HeadlessSync.DirsNotConfigured": "каталоги не настроены",
   "HeadlessSync.SourceUnavailable": "каталог-источник недоступен",
   "HeadlessSync.MirrorSourceEmpty": "зеркало отменено: источник пуст",
-
   "Schedule.Status.Success": "Успех",
   "Schedule.Status.Errors": "Завершилась с ошибками",
   "Schedule.Status.NotConfigured": "Каталоги не настроены",
@@ -681,14 +670,12 @@
   "Schedule.Batch.PairsName": "Пары профилей",
   "Schedule.Batch.IncludeNameFormat": "Создавать профиль {0}",
   "Schedule.Batch.AlreadyExists": "уже есть",
-
   "SyncLog.Origin.Scheduled": "Автосинхронизация",
   "SyncLog.Origin.Overview": "Обзор",
   "SyncLog.Origin.Mcp": "Синхронизация (запуск агентом через MCP)",
   "SyncLog.Origin.Manual": "Синхронизация",
   "SyncLog.Header": "[{0:yyyy-MM-dd HH:mm:ss}] {1}{2}: {3} успешно, {4} ошибок{5}{6}",
   "SyncLog.CancelledSuffix": ", отменено",
-
   "Perf.Summary.DelayPeak": "Отклик {0:N0} мс, пик {1:N0} мс",
   "Perf.Summary.Delay": "Отклик {0:N0} мс",
   "Perf.Summary.Memory": "Память {0}",
@@ -721,7 +708,6 @@
   "Perf.ElapsedSec": "{0:F1} с",
   "Perf.VolumeNotReported": "не докладывался",
   "Perf.RateTooEarly": "рано мерить",
-
   "Diag.Card.ClearRun": "Забыть прогон",
   "Diag.Card.Runs": "Прогоны",
   "Diag.Card.NotRun": "не запускались",
@@ -855,7 +841,6 @@
   "Diag.Canvas.SecondsUnit": "с",
   "Diag.Canvas.MinutesUnit": "мин",
   "Diag.Canvas.MillisecondsUnit": "мс",
-
   "Logs.Page.Title": "Логи",
   "Logs.Page.Description": "Живой поток событий приложения: фильтры по уровню, сообщению и источнику.",
   "Logs.Report.Subject": "Отчёт из раздела «Логи»",
@@ -889,7 +874,6 @@
   "Logs.ListName": "Журнал логов",
   "Logs.Copy": "Копировать",
   "Logs.SelectAll": "Выделить всё",
-
   "About.BuildBadgeMissing": "отметки сборки рядом нет, поэтому коммит и дата неизвестны",
   "About.Tagline": "Шнырь по твоим накопителям – покажет, где залёг весь хлам",
   "About.Elevation.Admin": "Админ на борту – шныряем где угодно",
@@ -950,7 +934,6 @@
   "About.Changelog.ReleasesTip": "Открыть релизы на GitHub",
   "About.Changelog.CompareTip": "Открыть сравнение на GitHub",
   "About.Changelog.Compare": "Полный список",
-
   "Scan.PageTitle": "Сканирование",
   "Scan.PageDescription": "Анализ занятого места по дискам и каталогам.",
   "Scan.Title": "Сканирование",
@@ -1265,7 +1248,6 @@
   "Scan.Picker.StartTip": "Посчитать занятое место в выбранной цели. Двойной щелчок или Enter на плитке – то же самое",
   "Scan.Picker.RemoveRecentTip": "Убрать из недавних",
   "Scan.Picker.RemoveRecentNameFormat": "Убрать {0} из недавних",
-
   "Sync.PageTitle": "Синхронизация",
   "Sync.PageDescription": "Сравнение и синхронизация двух каталогов.",
   "Sync.NotCompared": "Сравнение не выполнялось.",
@@ -1569,7 +1551,6 @@
   "Sync.Ctx.DirSkip": "Всё содержимое: пропустить",
   "Sync.Ctx.ExpandBranch": "Развернуть эту ветку",
   "Sync.Ctx.CollapseBranch": "Свернуть эту ветку",
-
   "Cleanup.PageTitle": "Очистка",
   "Cleanup.ElapsedText": "Время фоновой работы: {0}",
   "Cleanup.Section.Windows": "Windows",
@@ -1828,7 +1809,6 @@
   "Cleanup.Projects.SnapshotContents": "Содержимое снимка",
   "Cleanup.Projects.BytesFormat": "{0:N0} байт",
   "Cleanup.Projects.SnapshotFileName": "Путь файла в снимке артефактов",
-
   "Docker.Polling": "Опрашиваю Docker…",
   "Docker.Totals": "Итого по категориям: {0} · можно вернуть по оценке Docker: {1}",
   "Docker.BuildCacheLabel": "Кэш сборки",
@@ -1945,7 +1925,6 @@
   "Docker.Cleanup.BeforeRunHeading": "Что нужно знать до запуска",
   "Docker.Cleanup.BeforeRunText": "Операция экспериментальная и может занять много времени. После запуска diskpart безопасная отмена недоступна – дождитесь конца и запустите Docker заново. Если штатная остановка не сработает, приложение отдельно спросит про остановку всего WSL.",
   "Docker.Cleanup.CompactBtn": "Сжать диск Docker",
-
   "Agent.Persona.Name": "Шнырь",
   "Agent.Persona.NameGenitive": "Шныря",
   "Agent.Persona.AskHeader": "Спросить Шныря",
@@ -1981,7 +1960,6 @@
   "Agent.Error.UnknownUser": "Не определён пользователь агента.",
   "Agent.Error.McpDirLink": "Каталог MCP агента не может быть ссылкой.",
   "Agent.Error.UnknownBackend": "Неизвестный агент.",
-
   "Chat.Example1": "Куда делось место на диске C?",
   "Chat.Example2": "Что тут можно снести без последствий?",
   "Chat.Example3": "Сколько места занял Docker и сколько из него вернётся?",
@@ -2064,7 +2042,6 @@
   "Chat.Composer.EffortTip": "Глубина рассуждений – чем выше, тем дольше и дороже ответ",
   "Chat.Composer.EffortName": "Глубина рассуждений",
   "Chat.Composer.Hint": "Enter – отправить, Shift+Enter – перенос строки",
-
   "Dialog.Cleanup.Title": "Очистка диска",
   "Dialog.Cleanup.Action": "Очистить",
   "Dialog.Cleanup.Fate": "Файлы удаляются безвозвратно, мимо корзины – перенос временных файлов в корзину не освободил бы места.",
@@ -2243,7 +2220,6 @@
   "Dialog.Diff.LinesName": "Строки сравнения",
   "Dialog.Diff.ExpandGapTip": "Нажмите, чтобы развернуть скрытый неизменный фрагмент",
   "Dialog.Diff.HiddenLinesFormat": "Скрыто строк: {0}",
-
   "TitleBar.ElevationPillTip": "Режим запуска приложения",
   "TitleBar.RestartAdmin": "Перезапустить от администратора",
   "TitleBar.RestartAdminTip": "Перезапустить приложение с правами администратора",
@@ -2258,11 +2234,9 @@
   "TitleBar.MinimizeName": "Свернуть окно",
   "TitleBar.CloseTip": "Закрыть",
   "TitleBar.CloseName": "Закрыть окно",
-
   "StatusBar.StopTip": "Остановить операцию (Esc)",
   "StatusBar.StopName": "Остановить операцию",
   "StatusBar.Stop": "Остановить",
-
   "Mcp.Connect.CodexEnvComment": "# Токен – в переменную окружения: SPACESNOOP_MCP_TOKEN={0}",
   "Mcp.Connect.Endpoint": "Адрес: {0}{1}Транспорт: Streamable HTTP{1}Заголовок: Authorization: Bearer {2}",
   "Mcp.Server.TokenMissing": "Сервер не запущен: задайте токен доступа.",

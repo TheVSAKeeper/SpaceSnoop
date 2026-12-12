@@ -123,8 +123,10 @@ public sealed partial class CleanupProgressDialogViewModel : OperationDialogView
         return text;
     }
 
-    internal string DescribeAutomationOutcome() =>
-        McpCleanupText.Summarize(Deleted, FreedBytes, Cancelled, _cancelMissedIndivisible, Skipped, FirstError.Length > 0);
+    internal string DescribeAutomationOutcome()
+    {
+        return McpCleanupText.Summarize(Deleted, FreedBytes, Cancelled, _cancelMissedIndivisible, Skipped, FirstError.Length > 0);
+    }
 
     internal static string Summarize(int deleted, long freed, bool cancelled, bool binClearedDespiteCancel, int skipped, string firstError, bool includeFirstError = true)
     {
@@ -259,6 +261,7 @@ public sealed partial class CleanupProgressDialogViewModel : OperationDialogView
         var errors = report.UnavailableReason == CleanupAvailability.None
             ? report.Errors
             : [$"«{CleanupText.Name(target)}»: {CleanupText.Availability(report.UnavailableReason)}"];
+
         _reportedErrors.AddRange(errors.Take(available));
 
         if (FirstError.Length == 0 && errors.Count > 0)
@@ -298,6 +301,7 @@ public sealed partial class CleanupProgressDialogViewModel : OperationDialogView
         {
             EnglishName = englishName,
         };
+
         if (_operations.TryReport(operation, _reported))
         {
             _reported = operation;

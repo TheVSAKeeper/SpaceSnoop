@@ -24,8 +24,7 @@ public static class ScanDropNote
 
         if (partialRecords > 0)
         {
-            parts.Add(
-                Strings.Format_ScanNote_Drop_PartialRecords(Strings.Format_ScanNote_Drop_Record(partialRecords)));
+            parts.Add(Strings.Format_ScanNote_Drop_PartialRecords(Strings.Format_ScanNote_Drop_Record(partialRecords)));
         }
 
         if (unknownSizeFiles > 0)

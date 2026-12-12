@@ -1,5 +1,6 @@
 ﻿using ModelContextProtocol;
 using SpaceSnoop.Core.Export;
+using System.Globalization;
 using System.IO;
 using System.Security;
 
@@ -47,12 +48,12 @@ internal static class McpGuards
         }
         catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException or SecurityException)
         {
-            throw new McpException(string.Format(System.Globalization.CultureInfo.InvariantCulture, "Could not parse path \"{0}\": {1}", path, exception.Message));
+            throw new McpException(string.Format(CultureInfo.InvariantCulture, "Could not parse path \"{0}\": {1}", path, exception.Message));
         }
 
         if (!Directory.Exists(full))
         {
-            throw new McpException(string.Format(System.Globalization.CultureInfo.InvariantCulture, "Folder \"{0}\" was not found or is inaccessible.", path));
+            throw new McpException(string.Format(CultureInfo.InvariantCulture, "Folder \"{0}\" was not found or is inaccessible.", path));
         }
 
         if (refuseLink && DiskSpaceCalculator.DescribeRootRefusal(new(full)) is { } refusal)

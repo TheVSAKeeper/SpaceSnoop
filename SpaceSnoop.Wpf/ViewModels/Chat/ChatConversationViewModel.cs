@@ -19,5 +19,4 @@ public sealed partial class ChatConversationViewModel : ObservableObject
     {
         _record = record;
     }
-
 }

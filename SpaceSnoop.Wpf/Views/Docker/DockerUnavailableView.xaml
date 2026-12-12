@@ -35,11 +35,11 @@
         <StackPanel>
             <StackPanel Orientation="Horizontal">
                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.Unplug}"
-                                          Width="20"
-                                          Height="20"
-                                          VerticalAlignment="Center"
-                                          Margin="0,0,10,0"
-                                          Foreground="{DynamicResource State.WarningText}" />
+                                  Width="20"
+                                  Height="20"
+                                  VerticalAlignment="Center"
+                                  Margin="0,0,10,0"
+                                  Foreground="{DynamicResource State.WarningText}" />
                 <TextBlock Text="{x:Static l:Strings.Docker_Unavailable_Title}"
                            Style="{StaticResource Docker.SectionTitle}"
                            VerticalAlignment="Center" />
@@ -60,7 +60,7 @@
                     Margin="0,12,0,0">
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.RefreshCw}"
-                                              Style="{StaticResource Docker.ActionButtonContent}" />
+                                      Style="{StaticResource Docker.ActionButtonContent}" />
                     <TextBlock Text="{x:Static l:Strings.Docker_RefreshButton}"
                                VerticalAlignment="Center" />
                 </StackPanel>

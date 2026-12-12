@@ -16,6 +16,7 @@ public sealed class ArchiveProgressDialogFactory(
             var request = CreateRequest(dir, deleteOriginal, true);
             return (request, deleteOriginal && ArchiveProgressDialogViewModel.RequiresPermanentConfirmation(request.SourcePath));
         });
+
         return new(request, service, uiDispatcher, logger, service.DeleteDirectoryToRecycleBin, permanent);
     }
 

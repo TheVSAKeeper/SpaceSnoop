@@ -155,13 +155,12 @@
                                                Command="{Binding ToggleMarkCommand}"
                                                ToolTip="{x:Static l:Strings.Scan_Dup_MarkTip}">
                         <StackPanel Orientation="Horizontal">
-                            <icons:VectorIcon
-                                Glyph="{x:Static icons:IconKind.Check}"
-                                Width="12"
-                                Height="12"
-                                VerticalAlignment="Center"
-                                Margin="0,0,6,0"
-                                Visibility="{Binding IsMarked, Converter={StaticResource BoolToVisibility}}" />
+                            <icons:VectorIcon Glyph="{x:Static icons:IconKind.Check}"
+                                              Width="12"
+                                              Height="12"
+                                              VerticalAlignment="Center"
+                                              Margin="0,0,6,0"
+                                              Visibility="{Binding IsMarked, Converter={StaticResource BoolToVisibility}}" />
                             <TextBlock VerticalAlignment="Center">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
@@ -283,12 +282,12 @@
             </Grid.ColumnDefinitions>
 
             <icons:VectorIcon Grid.Column="0"
-                                      Glyph="{x:Static icons:IconKind.TriangleAlert}"
-                                      Width="14"
-                                      Height="14"
-                                      VerticalAlignment="Top"
-                                      Margin="0,2,8,0"
-                                      Foreground="{DynamicResource State.WarningText}" />
+                              Glyph="{x:Static icons:IconKind.TriangleAlert}"
+                              Width="14"
+                              Height="14"
+                              VerticalAlignment="Top"
+                              Margin="0,2,8,0"
+                              Foreground="{DynamicResource State.WarningText}" />
 
             <TextBlock Grid.Column="1"
                        Text="{Binding NoticeText}"
@@ -339,9 +338,10 @@
                                           ItemContainerStyle="{StaticResource DuplicateMemberContainer}"
                                           ItemTemplate="{StaticResource DuplicateMember}">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding ReclaimText, StringFormat={x:Static l:Strings.Scan_Dup_ReclaimFormat}}"
-                                   Style="{StaticResource StatValue}"
-                                   VerticalAlignment="Center" />
+                        <TextBlock
+                            Text="{Binding ReclaimText, StringFormat={x:Static l:Strings.Scan_Dup_ReclaimFormat}}"
+                            Style="{StaticResource StatValue}"
+                            VerticalAlignment="Center" />
                         <TextBlock Text="{Binding DetailText}"
                                    Style="{StaticResource Caption}"
                                    VerticalAlignment="Center"

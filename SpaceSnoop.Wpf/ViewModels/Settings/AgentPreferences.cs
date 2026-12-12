@@ -47,6 +47,7 @@ public sealed partial class AgentPreferences : ObservableObject
                 Backend = AppDefaults.AgentBackendDefault;
                 _settings.SetEnum(SettingsKeys.AgentBackend, Backend);
             }
+
             Consent = ConsentFor(Backend);
             Model = ModelFor(Backend);
             Effort = EffortFor(Backend);

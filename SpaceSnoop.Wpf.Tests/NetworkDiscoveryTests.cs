@@ -23,35 +23,6 @@ public class NetworkDiscoveryTests
         NetworkShares.Enumerator = DefaultSharesEnumerator();
     }
 
-    [TestCase("##nas#media", @"\\nas\media")]
-    [TestCase("##192.168.1.20#public", @"\\192.168.1.20\public")]
-    [TestCase("##nas#media#sub", @"\\nas\media")]
-    [TestCase("##nas", null)]
-    [TestCase("##", null)]
-    [TestCase("nas#media", null)]
-    public void Ключи_MountPoints2_разбираются_в_корни_UNC_шар(string keyName, string? expected)
-    {
-        Assert.That(NetworkDiscovery.ParseMountPointKey(keyName), Is.EqualTo(expected));
-    }
-
-    [Test]
-    public void Хосты_и_шары_сливаются_из_уровня_1_без_дубликатов_и_без_сети()
-    {
-        NetworkDiscovery.Remember(@"\\nas\media\movies");
-        NetworkDiscovery.Remember(@"\\NAS\Archive");
-        NetworkDiscovery.PersistentReader = static () => [@"\\backup\daily", @"\\nas\Media"];
-        NetworkDiscovery.MountPointsReader = static () => [@"\\synology\photos", @"\\nas\docs"];
-
-        var hosts = NetworkDiscovery.ListHosts();
-        var nasShares = NetworkDiscovery.ListKnownShares("NAS");
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(hosts, Is.EqualTo(new[] { "backup", "nas", "synology" }));
-            Assert.That(nasShares, Is.EqualTo(new[] { "Archive", "docs", "media" }));
-        }
-    }
-
     [Test]
     public async Task Активные_подключения_уровня_2_кэшируются_на_TTL_и_обновляются_после_истечения()
     {
@@ -67,13 +38,30 @@ public class NetworkDiscoveryTests
         };
 
         await NetworkDiscovery.RefreshActiveAsync();
-        Assert.That(NetworkDiscovery.ListHosts(), Is.EqualTo(new[] { "filesrv" }));
-        Assert.That(Volatile.Read(ref calls), Is.EqualTo(1));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                NetworkDiscovery.ListHosts(),
+                Is.EqualTo(
+                    new[]
+                    {
+                        "filesrv",
+                    }));
+
+            Assert.That(Volatile.Read(ref calls), Is.EqualTo(1));
+        }
 
         Volatile.Write(ref nowMs, 100_000 + ((AppDefaults.NetworkDiscoveryCacheSeconds - 1) * 1000L));
         active = [@"\\filesrv\share1", @"\\newbox\drop"];
 
-        Assert.That(NetworkDiscovery.ListHosts(), Is.EqualTo(new[] { "filesrv" }));
+        Assert.That(
+            NetworkDiscovery.ListHosts(),
+            Is.EqualTo(
+                new[]
+                {
+                    "filesrv",
+                }));
+
         await Task.Delay(40);
         Assert.That(Volatile.Read(ref calls), Is.EqualTo(1));
 
@@ -85,8 +73,25 @@ public class NetworkDiscoveryTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(Volatile.Read(ref calls), Is.EqualTo(2));
-            Assert.That(NetworkDiscovery.ListHosts(), Is.EqualTo(new[] { "filesrv", "newbox" }));
+            Assert.That(
+                NetworkDiscovery.ListHosts(),
+                Is.EqualTo(
+                    new[]
+                    {
+                        "filesrv", "newbox",
+                    }));
         }
+    }
+
+    [TestCase("##nas#media", @"\\nas\media")]
+    [TestCase("##192.168.1.20#public", @"\\192.168.1.20\public")]
+    [TestCase("##nas#media#sub", @"\\nas\media")]
+    [TestCase("##nas", null)]
+    [TestCase("##", null)]
+    [TestCase("nas#media", null)]
+    public void Ключи_MountPoints2_разбираются_в_корни_UNC_шар(string keyName, string? expected)
+    {
+        Assert.That(NetworkDiscovery.ParseMountPointKey(keyName), Is.EqualTo(expected));
     }
 
     [Test]
@@ -105,12 +110,49 @@ public class NetworkDiscoveryTests
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(enumerated, Is.Empty);
-                Assert.That(merged, Is.EqualTo(new[] { "backups", "media" }));
+                Assert.That(
+                    merged,
+                    Is.EqualTo(
+                        new[]
+                        {
+                            "backups", "media",
+                        }));
             }
         }
         finally
         {
             NetworkShares.Enumerator = previous;
+        }
+    }
+
+    [Test]
+    public void Хосты_и_шары_сливаются_из_уровня_1_без_дубликатов_и_без_сети()
+    {
+        NetworkDiscovery.Remember(@"\\nas\media\movies");
+        NetworkDiscovery.Remember(@"\\NAS\Archive");
+        NetworkDiscovery.PersistentReader = static () => [@"\\backup\daily", @"\\nas\Media"];
+        NetworkDiscovery.MountPointsReader = static () => [@"\\synology\photos", @"\\nas\docs"];
+
+        var hosts = NetworkDiscovery.ListHosts();
+        var nasShares = NetworkDiscovery.ListKnownShares("NAS");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                hosts,
+                Is.EqualTo(
+                    new[]
+                    {
+                        "backup", "nas", "synology",
+                    }));
+
+            Assert.That(
+                nasShares,
+                Is.EqualTo(
+                    new[]
+                    {
+                        "Archive", "docs", "media",
+                    }));
         }
     }
 

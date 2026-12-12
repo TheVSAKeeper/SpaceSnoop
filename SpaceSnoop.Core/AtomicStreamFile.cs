@@ -20,7 +20,7 @@ internal static class AtomicStreamFile
             }
 
             cancel.ThrowIfCancellationRequested();
-            File.Move(temporary, path, overwrite: true);
+            File.Move(temporary, path, true);
         }
         catch
         {

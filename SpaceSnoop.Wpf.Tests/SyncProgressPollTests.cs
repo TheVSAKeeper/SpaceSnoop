@@ -77,6 +77,30 @@ public class SyncProgressPollTests
     }
 
     [Test]
+    public async Task Сравнение_объединяет_обновления_прогресса_и_показывает_полный_счёт()
+    {
+        var dispatcher = new FakeUiDispatcher();
+        var page = CreatePage(dispatcher);
+        var updates = 0;
+
+        page.Session.PropertyChanged += (_, arguments) =>
+        {
+            if (arguments.PropertyName == nameof(page.Session.ProgressDetail))
+            {
+                updates++;
+            }
+        };
+
+        await CompareAsync(page);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(updates, Is.Positive.And.LessThan(Directories / 2), $"Экран обновился {updates} раз на {Directories} каталогах.");
+            Assert.That(page.Session.ProgressDetail, Does.StartWith("Сравнение каталогов: 61"), "Последний срез прогресса до экрана не доехал.");
+        }
+    }
+
+    [Test]
     public async Task Таймер_опроса_заводится_один_и_останавливается_после_сравнения()
     {
         var dispatcher = new FakeUiDispatcher();
@@ -115,30 +139,6 @@ public class SyncProgressPollTests
             Assert.That(page.Session.LastOperationCancelled, Is.True);
             Assert.That(dispatcher.Timers, Has.Count.EqualTo(1));
             Assert.That(dispatcher.Timers[0].IsRunning, Is.False, "Таймер опроса пережил отмену.");
-        }
-    }
-
-    [Test]
-    public async Task Сравнение_объединяет_обновления_прогресса_и_показывает_полный_счёт()
-    {
-        var dispatcher = new FakeUiDispatcher();
-        var page = CreatePage(dispatcher);
-        var updates = 0;
-
-        page.Session.PropertyChanged += (_, arguments) =>
-        {
-            if (arguments.PropertyName == nameof(page.Session.ProgressDetail))
-            {
-                updates++;
-            }
-        };
-
-        await CompareAsync(page);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(updates, Is.Positive.And.LessThan(Directories / 2), $"Экран обновился {updates} раз на {Directories} каталогах.");
-            Assert.That(page.Session.ProgressDetail, Does.StartWith("Сравнение каталогов: 61"), "Последний срез прогресса до экрана не доехал.");
         }
     }
 

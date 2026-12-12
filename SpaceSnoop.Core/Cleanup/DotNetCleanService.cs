@@ -200,8 +200,7 @@ public sealed class DotNetCleanService
                 RegexOptions.CultureInvariant,
                 TimeSpan.FromSeconds(1)))
         {
-            throw new DotNetCleanInspectionException(
-                $"{Strings.Cleanup_DotNet_SdkDetectFailed} {result.Error} {result.OutputTail}".Trim(), result);
+            throw new DotNetCleanInspectionException($"{Strings.Cleanup_DotNet_SdkDetectFailed} {result.Error} {result.OutputTail}".Trim(), result);
         }
 
         return result;

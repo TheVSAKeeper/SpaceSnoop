@@ -9,8 +9,8 @@ namespace SpaceSnoop.Wpf.Mcp;
 
 internal static class McpHttpProtocol
 {
-    private const string VersionHeader = "Mcp-Protocol-Version";
     internal const string PerRequestVersion = "2026-07-28";
+    private const string VersionHeader = "Mcp-Protocol-Version";
 
     internal static JsonRpcErrorDetail? Validate(NameValueCollection headers, JsonRpcMessage message)
     {
@@ -21,23 +21,29 @@ internal static class McpHttpProtocol
             {
                 Code = (int)McpErrorCode.UnsupportedProtocolVersion,
                 Message = "Unsupported Mcp-Protocol-Version.",
-                Data = JsonSerializer.SerializeToNode(new UnsupportedProtocolVersionErrorData
-                {
-                    Requested = version,
-                    Supported = [PerRequestVersion],
-                }, McpJsonUtilities.ProtocolOptions),
+                Data = JsonSerializer.SerializeToNode(
+                    new UnsupportedProtocolVersionErrorData
+                    {
+                        Requested = version,
+                        Supported = [PerRequestVersion],
+                    },
+                    McpJsonUtilities.ProtocolOptions),
             };
         }
 
         if (version is not null)
         {
             if (message is JsonRpcRequest { Method: RequestMethods.Initialize } init
-                && Text(init.Params, "protocolVersion") is { } requested && requested != version)
+                && Text(init.Params, "protocolVersion") is { } requested
+                && requested != version)
             {
                 return Error(McpErrorCode.HeaderMismatch, "Mcp-Protocol-Version does not match params.protocolVersion.");
             }
 
-            message.Context = new() { ProtocolVersion = version };
+            message.Context = new()
+            {
+                ProtocolVersion = version,
+            };
         }
 
         if (version != PerRequestVersion)
@@ -50,6 +56,17 @@ internal static class McpHttpProtocol
             JsonRpcRequest request => ValidateRouting(headers, request.Method, request.Params, true),
             JsonRpcNotification notification => ValidateRouting(headers, notification.Method, notification.Params, false),
             _ => null,
+        };
+    }
+
+    internal static HttpStatusCode StatusFor(McpErrorCode code)
+    {
+        return code switch
+        {
+            McpErrorCode.MethodNotFound => HttpStatusCode.NotFound,
+            McpErrorCode.MissingRequiredClientCapability or McpErrorCode.UnsupportedProtocolVersion or McpErrorCode.HeaderMismatch
+                => HttpStatusCode.BadRequest,
+            _ => HttpStatusCode.OK,
         };
     }
 
@@ -78,11 +95,14 @@ internal static class McpHttpProtocol
             RequestMethods.ResourcesRead => "uri",
             _ => null,
         };
+
         if (field is not null)
         {
             var name = headers["Mcp-Name"]?.Trim();
-            if (string.IsNullOrEmpty(name) || name.Any(static ch => ch is < ' ' or > '~')
-                || McpHeaderEncoder.DecodeValue(name) is not { } decoded || decoded != Text(parameters, field))
+            if (string.IsNullOrEmpty(name)
+                || name.Any(static ch => ch is < ' ' or > '~')
+                || McpHeaderEncoder.DecodeValue(name) is not { } decoded
+                || decoded != Text(parameters, field))
             {
                 return Error(McpErrorCode.HeaderMismatch, $"Mcp-Name is required and must match params.{field}.");
             }
@@ -93,8 +113,9 @@ internal static class McpHttpProtocol
             return Error(McpErrorCode.InvalidParams, $"Expected a JSON object at _meta/{MetaKeys.ClientCapabilities}.");
         }
 
-        if (isRequest && method is RequestMethods.Initialize or RequestMethods.Ping or "logging/setLevel"
-            or RequestMethods.ResourcesSubscribe or RequestMethods.ResourcesUnsubscribe)
+        if (isRequest
+            && method is RequestMethods.Initialize or RequestMethods.Ping or "logging/setLevel"
+                or RequestMethods.ResourcesSubscribe or RequestMethods.ResourcesUnsubscribe)
         {
             return Error(McpErrorCode.MethodNotFound, "Method unavailable for this protocol version.");
         }
@@ -102,16 +123,17 @@ internal static class McpHttpProtocol
         return null;
     }
 
-    internal static HttpStatusCode StatusFor(McpErrorCode code) => code switch
+    private static JsonRpcErrorDetail Error(McpErrorCode code, string message)
     {
-        McpErrorCode.MethodNotFound => HttpStatusCode.NotFound,
-        McpErrorCode.MissingRequiredClientCapability or McpErrorCode.UnsupportedProtocolVersion or McpErrorCode.HeaderMismatch
-            => HttpStatusCode.BadRequest,
-        _ => HttpStatusCode.OK,
-    };
+        return new()
+        {
+            Code = (int)code,
+            Message = message,
+        };
+    }
 
-    private static JsonRpcErrorDetail Error(McpErrorCode code, string message) => new() { Code = (int)code, Message = message };
-
-    private static string? Text(JsonNode? node, string key) =>
-        node is JsonObject obj && obj[key] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+    private static string? Text(JsonNode? node, string key)
+    {
+        return node is JsonObject obj && obj[key] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+    }
 }

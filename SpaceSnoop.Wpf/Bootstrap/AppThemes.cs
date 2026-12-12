@@ -11,15 +11,15 @@ public static class AppThemes
     public const string LightKey = "light";
     public const string DarkKey = "dark";
     public const string SystemKey = "system";
-    public static string SystemDisplayName => Strings.Themes_SystemDisplayName;
 
     private static readonly Lazy<ThemePackLoader> PackLoader = new(() =>
-        new ThemePackLoader(Path.Combine(AppStorage.DataDirectory, AppStorage.ThemesFolderName), LogThemeLoadFailure));
+        new(Path.Combine(AppStorage.DataDirectory, AppStorage.ThemesFolderName), LogThemeLoadFailure));
+
+    public static string SystemDisplayName => Strings.Themes_SystemDisplayName;
 
     internal static ThemePackLoader Packages => PackLoader.Value;
 
-    internal static ThemePackCatalog Catalog { get; } = new(
-        new Uri("https://github.com/TheVSAKeeper/KeepShell.Themes/releases/latest/download/themes.json"));
+    internal static ThemePackCatalog Catalog { get; } = new(new("https://github.com/TheVSAKeeper/KeepShell.Themes/releases/latest/download/themes.json"));
 
     public static void Register(Assembly? themeModules = null)
     {
@@ -50,11 +50,27 @@ public static class AppThemes
             });
     }
 
-    private static void LogThemeLoadFailure(string path, Exception error) =>
-        Log.Warning(error, "Theme pack skipped: {ThemePackPath}", path);
+    public static string StartupKey(ISettingsStore settings, bool freshProfile)
+    {
+        return StartupKey(settings, freshProfile, Packages);
+    }
 
-    public static string StartupKey(ISettingsStore settings, bool freshProfile) =>
-        StartupKey(settings, freshProfile, Packages);
+    public static void FollowSystem(bool appsUseLightTheme)
+    {
+        if (ThemeManager.Find(SystemKey)?.IsDark == !appsUseLightTheme)
+        {
+            return;
+        }
+
+        RegisterSystem(appsUseLightTheme);
+
+        if (!string.Equals(ThemeManager.Current?.Key, SystemKey, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        ThemeManager.Apply(SystemKey);
+    }
 
     internal static string StartupKey(ISettingsStore settings, bool freshProfile, ThemePackLoader loader)
     {
@@ -75,20 +91,8 @@ public static class AppThemes
         return loader.Restore(settings) ?? AppDefaults.ThemeDefault;
     }
 
-    public static void FollowSystem(bool appsUseLightTheme)
+    private static void LogThemeLoadFailure(string path, Exception error)
     {
-        if (ThemeManager.Find(SystemKey)?.IsDark == !appsUseLightTheme)
-        {
-            return;
-        }
-
-        RegisterSystem(appsUseLightTheme);
-
-        if (!string.Equals(ThemeManager.Current?.Key, SystemKey, StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
-        ThemeManager.Apply(SystemKey);
+        Log.Warning(error, "Theme pack skipped: {ThemePackPath}", path);
     }
 }

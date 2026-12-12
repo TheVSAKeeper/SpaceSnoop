@@ -35,9 +35,15 @@ internal sealed class ProgressChannelMeasurement
         var measurement = new ProgressChannelMeasurement();
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(measurement._dispatcher));
 
-        foreach (var rate in new[] { 0, ProductionRate })
+        foreach (var rate in new[]
         {
-            foreach (var bound in new[] { false, true })
+            0, ProductionRate,
+        })
+        {
+            foreach (var bound in new[]
+            {
+                false, true,
+            })
             {
                 measurement.Poll(rate, bound);
                 measurement.Push(rate, bound);
@@ -46,7 +52,10 @@ internal sealed class ProgressChannelMeasurement
 
         measurement.Poll(50_000, true);
 
-        foreach (var rate in new[] { 5_000, 10_000, 25_000, 50_000 })
+        foreach (var rate in new[]
+        {
+            5_000, 10_000, 25_000, 50_000,
+        })
         {
             measurement.Push(rate, true);
         }

@@ -24,6 +24,15 @@ public readonly record struct CleanupReport(
 
 public sealed class CleanupService(ILogger<CleanupService>? logger = null)
 {
+    private enum FileCheckOutcome
+    {
+        None = 0,
+        Ready = 1,
+        Missing = 2,
+        Changed = 3,
+        Failed = 4,
+    }
+
     private readonly ILogger<CleanupService> _logger = logger ?? NullLogger<CleanupService>.Instance;
 
     public Task<CleanupMeasurement> MeasureAsync(CleanupTarget target, CancellationToken token)
@@ -79,7 +88,10 @@ public sealed class CleanupService(ILogger<CleanupService>? logger = null)
         {
             _logger.CleanupTargetUnavailable(target.Id, resolution.Availability);
 
-            return new(0, 0, 1, []) { UnavailableReason = resolution.Availability };
+            return new(0, 0, 1, [])
+            {
+                UnavailableReason = resolution.Availability,
+            };
         }
 
         _logger.CleanupStarted(target.Id);
@@ -518,15 +530,6 @@ public sealed class CleanupService(ILogger<CleanupService>? logger = null)
         }
     }
 
-    private enum FileCheckOutcome
-    {
-        None = 0,
-        Ready = 1,
-        Missing = 2,
-        Changed = 3,
-        Failed = 4,
-    }
-
     private (int Skipped, bool Cancelled) RemoveEmptyDirectories(List<string> directories, List<string> errors, CancellationToken token)
     {
         directories.Sort(static (left, right) => right.Length.CompareTo(left.Length));
@@ -552,7 +555,6 @@ public sealed class CleanupService(ILogger<CleanupService>? logger = null)
             }
             catch (DirectoryNotFoundException)
             {
-                continue;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SecurityException)
             {

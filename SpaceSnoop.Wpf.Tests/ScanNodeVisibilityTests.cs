@@ -52,65 +52,6 @@ public class ScanNodeVisibilityTests
         }
     }
 
-    [TestCase(ScanSortField.Size, true)]
-    [TestCase(ScanSortField.Size, false)]
-    [TestCase(ScanSortField.Name, false)]
-    [TestCase(ScanSortField.FileCount, true)]
-    [TestCase(ScanSortField.CreationDate, true)]
-    [TestCase(ScanSortField.LastAccessTime, false)]
-    public void Скрытие_и_возврат_крайних_элементов_совпадают_с_ReloadChildren_без_сброса_коллекции(ScanSortField field, bool invert)
-    {
-        _scan.Sort.State.Field = field;
-        _scan.Sort.State.Invert = invert;
-
-        var rootDomain = BuildFlatTree("flat", 600, 300, 300, 100);
-        _scan.ApplyScanResult(rootDomain, TimeSpan.FromSeconds(1), null, ScanNotes.ForTraversal(1));
-        var rootNode = _scan.Roots[0];
-        var collectionEvents = 0;
-        rootNode.Children.CollectionChanged += (_, _) => collectionEvents++;
-
-        var beforeNames = rootNode.Children.Select(static c => c.Name).ToArray();
-        var first = rootNode.Children[0];
-        var last = rootNode.Children[^1];
-        _scan.SelectSingle(last);
-
-        first.IgnoreCommand.Execute(null);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(collectionEvents, Is.Zero);
-            Assert.That(rootNode.Children.Select(static c => c.Name), Is.EqualTo(beforeNames));
-            Assert.That(first.IsIgnored, Is.True);
-            Assert.That(first.Fraction, Is.Zero);
-            Assert.That(first.Share, Is.Zero);
-            Assert.That(_scan.SelectedNode, Is.SameAs(last));
-            Assert.That(last.IsSelected, Is.True);
-        }
-
-        var expectedAfterIgnore = SnapshotByReload(rootDomain);
-        AssertSnapshotMatches(rootNode, expectedAfterIgnore);
-
-        last.IgnoreCommand.Execute(null);
-        Assert.That(collectionEvents, Is.Zero);
-        AssertSnapshotMatches(rootNode, SnapshotByReload(rootDomain));
-
-        first.UnignoreCommand.Execute(null);
-        Assert.That(collectionEvents, Is.Zero);
-        AssertSnapshotMatches(rootNode, SnapshotByReload(rootDomain));
-
-        _scan.ResetIgnoredCommand.Execute(null);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(collectionEvents, Is.Zero);
-            Assert.That(rootNode.Children.Select(static c => c.Name), Is.EqualTo(beforeNames));
-            Assert.That(_scan.SelectedNode, Is.SameAs(last));
-            Assert.That(last.IsSelected, Is.True);
-        }
-
-        AssertSnapshotMatches(rootNode, SnapshotByReload(rootDomain));
-    }
-
     [Test]
     public void Групповое_скрытие_и_возврат_сохраняют_мультивыбор_доли_и_порядок()
     {
@@ -152,7 +93,14 @@ public class ScanNodeVisibilityTests
             Assert.That(rootNode.Children[1].Fraction, Is.EqualTo(1));
             Assert.That(rootNode.Children[1].Share, Is.EqualTo(400d / 600).Within(0.0001));
             Assert.That(rootNode.Children[3].Fraction, Is.EqualTo(200d / 400).Within(0.0001));
-            Assert.That(_scan.SelectedNodes, Is.EqualTo(new[] { first, third, last }));
+            Assert.That(
+                _scan.SelectedNodes,
+                Is.EqualTo(
+                    new[]
+                    {
+                        first, third, last,
+                    }));
+
             Assert.That(_scan.SelectedNode, Is.SameAs(last));
             Assert.That(first.IsSelected, Is.True);
             Assert.That(third.IsSelected, Is.True);
@@ -170,8 +118,59 @@ public class ScanNodeVisibilityTests
             Assert.That(last.IsIgnored, Is.False);
             Assert.That(first.Fraction, Is.EqualTo(1));
             Assert.That(rootNode.Children[1].Fraction, Is.EqualTo(400d / 500).Within(0.0001));
-            Assert.That(_scan.SelectedNodes, Is.EqualTo(new[] { first, third, last }));
+            Assert.That(
+                _scan.SelectedNodes,
+                Is.EqualTo(
+                    new[]
+                    {
+                        first, third, last,
+                    }));
+
             Assert.That(_scan.SelectedNode, Is.SameAs(last));
+        }
+    }
+
+    [Test]
+    public void Карта_и_инспектор_сохраняют_порядок_равных_элементов_поверх_порога_плиток()
+    {
+        var dirPath = Path.Combine(_root, "ties");
+        Directory.CreateDirectory(dirPath);
+        var rootDomain = new DirectorySpace(dirPath, null, DateTime.Today, DateTime.Today);
+
+        for (var i = 0; i < (AppDefaults.TreemapTileLimit + 20); i++)
+        {
+            var filePath = Path.Combine(dirPath, $"f{i:D3}.bin");
+            File.WriteAllBytes(filePath, new byte[100 + (i % 3)]);
+            rootDomain.AddFile(new(filePath));
+        }
+
+        _scan.ViewMode = ScanViewMode.Treemap;
+        _scan.ApplyScanResult(rootDomain, TimeSpan.FromSeconds(1), null, ScanNotes.ForTraversal(1));
+        var rootNode = _scan.Roots[0];
+        _scan.SelectSingle(rootNode);
+
+        var expectedTiles = rootNode.Children
+            .Where(static c => c.Weight > 0)
+            .OrderByDescending(static c => c.Weight)
+            .Take(AppDefaults.TreemapTileLimit)
+            .ToArray();
+
+        Assert.That(_scan.Treemap.TreemapTiles, Is.EqualTo(expectedTiles));
+
+        rootNode.Children[0].IgnoreCommand.Execute(null);
+
+        var expectedAfterIgnore = rootNode.Children
+            .Where(static c => c.Weight > 0)
+            .OrderByDescending(static c => c.Weight)
+            .Take(AppDefaults.TreemapTileLimit)
+            .ToArray();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_scan.Treemap.TreemapTiles, Is.EqualTo(expectedAfterIgnore));
+            Assert.That(_scan.Treemap.TreemapTruncated, Is.True);
+            Assert.That(_scan.Inspector.TopChildren, Has.Count.EqualTo(AppDefaults.TopChildrenLimit));
+            Assert.That(_scan.Inspector.MoreChildrenCount, Is.EqualTo(rootNode.Children.Count - 1 - AppDefaults.TopChildrenLimit));
         }
     }
 
@@ -251,48 +250,63 @@ public class ScanNodeVisibilityTests
         }
     }
 
-    [Test]
-    public void Карта_и_инспектор_сохраняют_порядок_равных_элементов_поверх_порога_плиток()
+    [TestCase(ScanSortField.Size, true)]
+    [TestCase(ScanSortField.Size, false)]
+    [TestCase(ScanSortField.Name, false)]
+    [TestCase(ScanSortField.FileCount, true)]
+    [TestCase(ScanSortField.CreationDate, true)]
+    [TestCase(ScanSortField.LastAccessTime, false)]
+    public void Скрытие_и_возврат_крайних_элементов_совпадают_с_ReloadChildren_без_сброса_коллекции(ScanSortField field, bool invert)
     {
-        var dirPath = Path.Combine(_root, "ties");
-        Directory.CreateDirectory(dirPath);
-        var rootDomain = new DirectorySpace(dirPath, null, DateTime.Today, DateTime.Today);
+        _scan.Sort.State.Field = field;
+        _scan.Sort.State.Invert = invert;
 
-        for (var i = 0; i < AppDefaults.TreemapTileLimit + 20; i++)
-        {
-            var filePath = Path.Combine(dirPath, $"f{i:D3}.bin");
-            File.WriteAllBytes(filePath, new byte[100 + (i % 3)]);
-            rootDomain.AddFile(new(filePath));
-        }
-
-        _scan.ViewMode = ScanViewMode.Treemap;
+        var rootDomain = BuildFlatTree("flat", 600, 300, 300, 100);
         _scan.ApplyScanResult(rootDomain, TimeSpan.FromSeconds(1), null, ScanNotes.ForTraversal(1));
         var rootNode = _scan.Roots[0];
-        _scan.SelectSingle(rootNode);
+        var collectionEvents = 0;
+        rootNode.Children.CollectionChanged += (_, _) => collectionEvents++;
 
-        var expectedTiles = rootNode.Children
-            .Where(static c => c.Weight > 0)
-            .OrderByDescending(static c => c.Weight)
-            .Take(AppDefaults.TreemapTileLimit)
-            .ToArray();
+        var beforeNames = rootNode.Children.Select(static c => c.Name).ToArray();
+        var first = rootNode.Children[0];
+        var last = rootNode.Children[^1];
+        _scan.SelectSingle(last);
 
-        Assert.That(_scan.Treemap.TreemapTiles, Is.EqualTo(expectedTiles));
-
-        rootNode.Children[0].IgnoreCommand.Execute(null);
-
-        var expectedAfterIgnore = rootNode.Children
-            .Where(static c => c.Weight > 0)
-            .OrderByDescending(static c => c.Weight)
-            .Take(AppDefaults.TreemapTileLimit)
-            .ToArray();
+        first.IgnoreCommand.Execute(null);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(_scan.Treemap.TreemapTiles, Is.EqualTo(expectedAfterIgnore));
-            Assert.That(_scan.Treemap.TreemapTruncated, Is.True);
-            Assert.That(_scan.Inspector.TopChildren, Has.Count.EqualTo(AppDefaults.TopChildrenLimit));
-            Assert.That(_scan.Inspector.MoreChildrenCount, Is.EqualTo(rootNode.Children.Count - 1 - AppDefaults.TopChildrenLimit));
+            Assert.That(collectionEvents, Is.Zero);
+            Assert.That(rootNode.Children.Select(static c => c.Name), Is.EqualTo(beforeNames));
+            Assert.That(first.IsIgnored, Is.True);
+            Assert.That(first.Fraction, Is.Zero);
+            Assert.That(first.Share, Is.Zero);
+            Assert.That(_scan.SelectedNode, Is.SameAs(last));
+            Assert.That(last.IsSelected, Is.True);
         }
+
+        var expectedAfterIgnore = SnapshotByReload(rootDomain);
+        AssertSnapshotMatches(rootNode, expectedAfterIgnore);
+
+        last.IgnoreCommand.Execute(null);
+        Assert.That(collectionEvents, Is.Zero);
+        AssertSnapshotMatches(rootNode, SnapshotByReload(rootDomain));
+
+        first.UnignoreCommand.Execute(null);
+        Assert.That(collectionEvents, Is.Zero);
+        AssertSnapshotMatches(rootNode, SnapshotByReload(rootDomain));
+
+        _scan.ResetIgnoredCommand.Execute(null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(collectionEvents, Is.Zero);
+            Assert.That(rootNode.Children.Select(static c => c.Name), Is.EqualTo(beforeNames));
+            Assert.That(_scan.SelectedNode, Is.SameAs(last));
+            Assert.That(last.IsSelected, Is.True);
+        }
+
+        AssertSnapshotMatches(rootNode, SnapshotByReload(rootDomain));
     }
 
     private DirectorySpace BuildFlatTree(string folderName, params int[] sizes)

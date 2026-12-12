@@ -20,6 +20,7 @@ public static class SyncLog
 {
     private const int SchemaVersion = 1;
     private const string FileGlob = "sync-log*.jsonl";
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -27,9 +28,11 @@ public static class SyncLog
 
     public static string FilePath => Path.Combine(AppStorage.DataDirectory, AppInfo.SyncLogFileName);
 
-    internal static IEnumerable<string> EnumerateFiles(string directory) =>
-        Directory.EnumerateFiles(directory, LegacySyncLog.FileGlob)
+    internal static IEnumerable<string> EnumerateFiles(string directory)
+    {
+        return Directory.EnumerateFiles(directory, LegacySyncLog.FileGlob)
             .Concat(Directory.EnumerateFiles(directory, FileGlob));
+    }
 
     internal static void AppendSafe(SyncLogOrigin origin, string? name, SyncReport report, SyncVerifyState verify, ILogger logger)
     {
@@ -51,8 +54,16 @@ public static class SyncLog
         SyncVerifyState verify,
         DateTimeOffset timestamp)
     {
-        var run = new SyncLogRun(timestamp, origin, name, report.SuccessCount, report.Errors.Count,
-            report.Mismatches.Count, verify, report.Cancelled);
+        var run = new SyncLogRun(
+            timestamp,
+            origin,
+            name,
+            report.SuccessCount,
+            report.Errors.Count,
+            report.Mismatches.Count,
+            verify,
+            report.Cancelled);
+
         var entry = new
         {
             Version = SchemaVersion,
@@ -84,6 +95,7 @@ public static class SyncLog
         var files = EnumerateFiles(directory)
             .OrderByDescending(static file => Path.GetExtension(file).Equals(".jsonl", StringComparison.OrdinalIgnoreCase))
             .ThenByDescending(Path.GetFileName, StringComparer.Ordinal);
+
         var tail = new List<SyncLogRun>(count);
 
         foreach (var file in files)

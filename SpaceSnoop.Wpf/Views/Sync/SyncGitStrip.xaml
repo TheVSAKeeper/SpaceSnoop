@@ -160,10 +160,10 @@
                                 Orientation="Horizontal"
                                 VerticalAlignment="Center">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.FolderGit2}"
-                                                  Width="13"
-                                                  Height="13"
-                                                  VerticalAlignment="Center"
-                                                  Foreground="{DynamicResource Fg.Muted}" />
+                                          Width="13"
+                                          Height="13"
+                                          VerticalAlignment="Center"
+                                          Foreground="{DynamicResource Fg.Muted}" />
                         <TextBlock Text="{Binding LeftGitBranch}"
                                    Style="{StaticResource GitBranchText}" />
                         <TextBlock Text="{Binding LeftGitHead}"
@@ -191,10 +191,10 @@
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center">
                         <icons:VectorIcon Kind="{Binding GitVerdictIconKind}"
-                                                  Width="13"
-                                                  Height="13"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,7,0">
+                                          Width="13"
+                                          Height="13"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,7,0">
                             <icons:VectorIcon.Style>
                                 <Style TargetType="icons:VectorIcon">
                                     <Setter Property="Foreground"
@@ -217,21 +217,21 @@
                         <TextBlock Text="{Binding GitVerdictText}"
                                    Style="{StaticResource Caption}" />
                         <icons:VectorIcon Kind="{Binding GitHistoryIconKind}"
-                                                  Width="13"
-                                                  Height="13"
-                                                  VerticalAlignment="Center"
-                                                  Margin="10,0,0,0"
-                                                  Foreground="{DynamicResource Fg.Muted}" />
+                                          Width="13"
+                                          Height="13"
+                                          VerticalAlignment="Center"
+                                          Margin="10,0,0,0"
+                                          Foreground="{DynamicResource Fg.Muted}" />
                     </StackPanel>
 
                     <StackPanel HorizontalAlignment="Right"
                                 Orientation="Horizontal"
                                 VerticalAlignment="Center">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.FolderGit2}"
-                                                  Width="13"
-                                                  Height="13"
-                                                  VerticalAlignment="Center"
-                                                  Foreground="{DynamicResource Fg.Muted}" />
+                                          Width="13"
+                                          Height="13"
+                                          VerticalAlignment="Center"
+                                          Foreground="{DynamicResource Fg.Muted}" />
                         <TextBlock Text="{Binding RightGitBranch}"
                                    Style="{StaticResource GitBranchText}" />
                         <TextBlock Text="{Binding RightGitHead}"

@@ -18,8 +18,11 @@ public sealed class DockerCompactTests
 
         var result = await service.CompactAsync();
 
-        Assert.That(result.Status, Is.EqualTo(DockerCompactStatus.Succeeded));
-        Assert.That(result.VhdxPath, Is.EqualTo(normalizedPath));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Status, Is.EqualTo(DockerCompactStatus.Succeeded));
+            Assert.That(result.VhdxPath, Is.EqualTo(normalizedPath));
+        }
     }
 
     [Test]
@@ -63,9 +66,12 @@ public sealed class DockerCompactTests
 
         var result = await service.CompactAsync();
 
-        Assert.That(result.Status, Is.EqualTo(DockerCompactStatus.Failed));
-        Assert.That(result.Summary, Does.Contain("только WSL2"));
-        Assert.That(runner.Calls, Is.Empty);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Status, Is.EqualTo(DockerCompactStatus.Failed));
+            Assert.That(result.Summary, Does.Contain("только WSL2"));
+            Assert.That(runner.Calls, Is.Empty);
+        }
     }
 
     [Test]
@@ -80,9 +86,12 @@ public sealed class DockerCompactTests
 
         var result = await service.CompactAsync();
 
-        Assert.That(result.Status, Is.EqualTo(DockerCompactStatus.Failed));
-        Assert.That(result.Summary, Does.Contain("права администратора"));
-        Assert.That(runner.Calls, Is.Empty);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Status, Is.EqualTo(DockerCompactStatus.Failed));
+            Assert.That(result.Summary, Does.Contain("права администратора"));
+            Assert.That(runner.Calls, Is.Empty);
+        }
     }
 
     [Test]
@@ -146,9 +155,12 @@ public sealed class DockerCompactTests
 
         var result = await service.CompactAsync();
 
-        Assert.That(result.Status, Is.EqualTo(DockerCompactStatus.Failed));
-        Assert.That(result.Summary, Does.Contain("settings-store.json"));
-        Assert.That(runner.Calls, Is.Empty);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Status, Is.EqualTo(DockerCompactStatus.Failed));
+            Assert.That(result.Summary, Does.Contain("settings-store.json"));
+            Assert.That(runner.Calls, Is.Empty);
+        }
     }
 
     [Test]
@@ -167,10 +179,13 @@ public sealed class DockerCompactTests
 
         var result = await service.CompactAsync();
 
-        Assert.That(result.Status, Is.EqualTo(DockerCompactStatus.Failed));
-        Assert.That(result.Succeeded, Is.False);
-        Assert.That(result.Summary, Does.Contain("error"));
-        Assert.That(result.DockerStopped, Is.True);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Status, Is.EqualTo(DockerCompactStatus.Failed));
+            Assert.That(result.Succeeded, Is.False);
+            Assert.That(result.Summary, Does.Contain("error"));
+            Assert.That(result.DockerStopped, Is.True);
+        }
     }
 
     [Test]
@@ -187,9 +202,12 @@ public sealed class DockerCompactTests
 
         var result = await service.CompactAsync();
 
-        Assert.That(result.Status, Is.EqualTo(DockerCompactStatus.RequiresWslShutdownConfirmation));
-        Assert.That(result.WslDistributions, Is.EqualTo(["docker-desktop", "KeepBench-Kimi"]));
-        Assert.That(runner.Calls.Any(call => call.FileName == "wsl" && call.Arguments == "--shutdown"), Is.False);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Status, Is.EqualTo(DockerCompactStatus.RequiresWslShutdownConfirmation));
+            Assert.That(result.WslDistributions, Is.EqualTo(["docker-desktop", "KeepBench-Kimi"]));
+            Assert.That(runner.Calls.Any(call => call.FileName == "wsl" && call.Arguments == "--shutdown"), Is.False);
+        }
     }
 
     [Test]
@@ -208,9 +226,12 @@ public sealed class DockerCompactTests
 
         var result = await service.CompactAsync(allowWslShutdownFallback: true);
 
-        Assert.That(result.Status, Is.EqualTo(DockerCompactStatus.Succeeded));
-        Assert.That(runner.Calls.Any(call => call.FileName == "wsl" && call.Arguments == "--shutdown"), Is.True);
-        Assert.That(runner.Calls.Count(call => call.FileName == "docker" && call.Arguments == "desktop stop"), Is.Zero);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Status, Is.EqualTo(DockerCompactStatus.Succeeded));
+            Assert.That(runner.Calls.Any(call => call.FileName == "wsl" && call.Arguments == "--shutdown"), Is.True);
+            Assert.That(runner.Calls.Count(call => call.FileName == "docker" && call.Arguments == "desktop stop"), Is.Zero);
+        }
     }
 
     [Test]
@@ -223,8 +244,11 @@ public sealed class DockerCompactTests
 
         var result = await service.CompactAsync();
 
-        Assert.That(result.Status, Is.EqualTo(DockerCompactStatus.Succeeded));
-        Assert.That(result.VhdxPath, Is.EqualTo(VhdxPath));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Status, Is.EqualTo(DockerCompactStatus.Succeeded));
+            Assert.That(result.VhdxPath, Is.EqualTo(VhdxPath));
+        }
     }
 
     [Test]
@@ -244,8 +268,11 @@ public sealed class DockerCompactTests
 
         var result = await service.CompactAsync();
 
-        Assert.That(result.Status, Is.EqualTo(DockerCompactStatus.Succeeded));
-        Assert.That(result.VhdxPath, Is.EqualTo(path));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Status, Is.EqualTo(DockerCompactStatus.Succeeded));
+            Assert.That(result.VhdxPath, Is.EqualTo(path));
+        }
     }
 
     [Test]
@@ -268,18 +295,24 @@ public sealed class DockerCompactTests
 
         var result = await service.CompactAsync();
 
-        Assert.That(result.Status, Is.EqualTo(DockerCompactStatus.Succeeded));
-        Assert.That(result.VhdxPath, Is.EqualTo(VhdxPath));
-        Assert.That(result.FreedAllocatedBytes, Is.EqualTo(400));
-        Assert.That(runner.Calls.Any(call => call.Arguments.Contains("--set-sparse", StringComparison.Ordinal)), Is.False);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Status, Is.EqualTo(DockerCompactStatus.Succeeded));
+            Assert.That(result.VhdxPath, Is.EqualTo(VhdxPath));
+            Assert.That(result.FreedAllocatedBytes, Is.EqualTo(400));
+            Assert.That(runner.Calls.Any(call => call.Arguments.Contains("--set-sparse", StringComparison.Ordinal)), Is.False);
+        }
 
         var diskpart = runner.Calls.Single(call => call.FileName == "diskpart");
         Assert.That(diskpart.Options.StandardInput, Does.Contain("select vdisk file=\"C:\\Docker\\wsl\\disk\\docker_data.vhdx\""));
         Assert.That(diskpart.Options.StandardInput, Does.Contain("compact vdisk"));
         Assert.That(diskpart.Options.StandardInput, Does.Not.Contain("attach vdisk"));
-        Assert.That(diskpart.Options.StandardInput, Does.Not.Contain("detach vdisk"));
-        Assert.That(diskpart.Options.Timeout, Is.EqualTo(Timeout.InfiniteTimeSpan));
-        Assert.That(diskpart.Cancel, Is.EqualTo(CancellationToken.None));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(diskpart.Options.StandardInput, Does.Not.Contain("detach vdisk"));
+            Assert.That(diskpart.Options.Timeout, Is.EqualTo(Timeout.InfiniteTimeSpan));
+            Assert.That(diskpart.Cancel, Is.EqualTo(CancellationToken.None));
+        }
     }
 
     [Test]
@@ -293,9 +326,12 @@ public sealed class DockerCompactTests
 
         var result = await service.CompactAsync();
 
-        Assert.That(result.Status, Is.EqualTo(DockerCompactStatus.Succeeded));
-        Assert.That(result.After, Is.Null);
-        Assert.That(result.Summary, Does.Contain("не удалось измерить"));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Status, Is.EqualTo(DockerCompactStatus.Succeeded));
+            Assert.That(result.After, Is.Null);
+            Assert.That(result.Summary, Does.Contain("не удалось измерить"));
+        }
     }
 
     [Test]
@@ -338,8 +374,11 @@ public sealed class DockerCompactTests
 
         var result = await service.CompactAsync();
 
-        Assert.That(result.Status, Is.EqualTo(DockerCompactStatus.Succeeded));
-        Assert.That(result.VhdxPath, Is.EqualTo(legacyPath));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Status, Is.EqualTo(DockerCompactStatus.Succeeded));
+            Assert.That(result.VhdxPath, Is.EqualTo(legacyPath));
+        }
     }
 
     private static DockerService CreateService(

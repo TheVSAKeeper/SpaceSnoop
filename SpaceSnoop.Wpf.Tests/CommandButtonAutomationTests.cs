@@ -17,6 +17,7 @@ public class CommandButtonAutomationTests
         {
             Command = new RelayCommand(() => runs++),
         };
+
         var peer = UIElementAutomationPeer.CreatePeerForElement(button);
 
         ((IToggleProvider)peer.GetPattern(PatternInterface.Toggle)).Toggle();

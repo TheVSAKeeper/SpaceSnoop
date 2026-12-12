@@ -23,14 +23,12 @@
   "App.StartupFailureLogsDir": "If the error persists, send the developer the log from folder:{0}{1}",
   "App.StartupFailureSummary": "{0} failed to start. {1}{2}{2}Try closing and reopening the program. {3}",
   "App.UnexpectedErrorBody": "An unexpected error occurred. The last action may not have finished – check its result and retry if needed.{0}{0}If the error repeats, send the developer the log from folder:{0}{1}",
-
   "Language.System": "System default",
   "Language.SystemTooltip": "Follow the Windows display language (Russian for Russian Windows, English otherwise)",
   "Language.English": "English",
   "Language.EnglishTooltip": "Always use English interface",
   "Language.Russian": "Русский",
   "Language.RussianTooltip": "Always use Russian interface",
-
   "Settings.Appearance.Language.Label": "Language",
   "Settings.Appearance.Language.Hint": "When you change the language, SpaceSnoop asks you to restart to apply it.",
   "Settings.Appearance.Language.ResetLabel": "interface language",
@@ -345,11 +343,8 @@
   "Settings.Mcp.AdminNotice": "The app is running as administrator – the server runs with those same privileges.",
   "Settings.Mcp.TokenRiskHeader": "Token security risks",
   "Settings.Mcp.TokenRiskBody": "The token is saved in settings.toml in your profile – any process running under your account can read it and invoke the server with administrator rights. Keep the server turned off when not in use.",
-
   "Themes.SystemDisplayName": "System",
-
   "Toast.Undo": "Undo",
-
   "Shell.Elevation.Admin": "Administrator",
   "Shell.Elevation.User": "Standard user",
   "Shell.Status.Ready": "Ready",
@@ -368,7 +363,6 @@
   "Shell.Nav.ExpandTip": "Expand navigation",
   "Shell.Nav.SectionsName": "Navigation sections",
   "Shell.Nav.ScrollName": "Navigation scroll",
-
   "UpdateBanner.Downloading": "Downloading {0}%",
   "UpdateBanner.ReadyToApply": "Ready to install",
   "UpdateBanner.Available": "Version {0} available",
@@ -382,7 +376,6 @@
   "UpdateBanner.ConfirmRestartLine": "The application will close, update its file, and restart.",
   "UpdateBanner.ConfirmNotNow": "Not now",
   "UpdateBanner.ConfirmInstallNow": "Install now",
-
   "ScanNote.Drop.Hint": "Reading $MFT parses volume metadata directly, and some records are omitted from the tree: the record is damaged, its parent folder is unavailable, or its parent reference is stale. The scan total is lower by these objects, so they are reported as a count rather than skipped silently. The table is read as a whole, so when scanning a subfolder the numbers apply to the entire volume, not only the selected branch.",
   "ScanNote.Drop.Object.plural.one": "{0:N0} item",
   "ScanNote.Drop.Object.plural.other": "{0:N0} items",
@@ -404,7 +397,6 @@
   "ScanNote.Unread.ExplainUser": "Files in these folders were excluded from the total. Most likely some are restricted in standard mode and more will be readable after restarting as administrator. Others may have disappeared during scanning or be inaccessible to everyone; paths were written to the log.",
   "ScanNote.Volume.Hint": "The scan sums logical file sizes, whereas the disk counts allocated clusters. They diverge on hard links (WinSxS), Compact OS compression, and sparse files: the same bytes are counted under multiple names or occupy less space on disk. Reading the NTFS table removes double counting of hard links (scan setting, requires administrator rights); compression and sparse files still inflate logical totals.",
   "ScanNote.Volume.Explain": "Scan total exceeds disk space used by {0}. {1}",
-
   "Overview.Timeout": "Network directory did not respond (timed out).",
   "Overview.MirrorSourceEmpty": "Mirror cancelled: source is empty.",
   "Overview.PageTitle": "All profiles",
@@ -507,7 +499,6 @@
   "Overview.Row.DirectionName": "Sync direction",
   "Overview.Row.Winner": "Winner",
   "Overview.Row.WinnerName": "Two-way winner",
-
   "ThemeUpdate.RestartTitle": "Restart",
   "ThemeUpdate.RestartFailed": "Could not restart the application – please close and reopen it manually.",
   "ThemeUpdate.SingleUpdated": "Theme \"{0}\" updated – will take effect after restart",
@@ -515,14 +506,12 @@
   "ThemeUpdate.RestartButton": "Restart",
   "ThemeUpdate.Available": "Theme updates available ({0})",
   "ThemeUpdate.OpenCatalogButton": "Open catalog",
-
   "HeadlessSync.AlreadyRunning": "another run is already in progress",
   "HeadlessSync.ProfileNotFound": "profile not found: {0}",
   "HeadlessSync.GlobalSettings": "global settings",
   "HeadlessSync.DirsNotConfigured": "directories are not configured",
   "HeadlessSync.SourceUnavailable": "source directory is unavailable",
   "HeadlessSync.MirrorSourceEmpty": "mirror cancelled: source is empty",
-
   "Schedule.Status.Success": "Success",
   "Schedule.Status.Errors": "Completed with errors",
   "Schedule.Status.NotConfigured": "Directories not configured",
@@ -675,14 +664,12 @@
   "Schedule.Batch.PairsName": "Profile pairs",
   "Schedule.Batch.IncludeNameFormat": "Create profile {0}",
   "Schedule.Batch.AlreadyExists": "already exists",
-
   "SyncLog.Origin.Scheduled": "Scheduled Sync",
   "SyncLog.Origin.Overview": "Overview",
   "SyncLog.Origin.Mcp": "Sync (started by agent via MCP)",
   "SyncLog.Origin.Manual": "Sync",
   "SyncLog.Header": "[{0:yyyy-MM-dd HH:mm:ss}] {1}{2}: {3} succeeded, {4} errors{5}{6}",
   "SyncLog.CancelledSuffix": ", cancelled",
-
   "Perf.Summary.DelayPeak": "Delay {0:N0} ms, peak {1:N0} ms",
   "Perf.Summary.Delay": "Delay {0:N0} ms",
   "Perf.Summary.Memory": "Memory {0}",
@@ -712,7 +699,6 @@
   "Perf.ElapsedSec": "{0:F1} s",
   "Perf.VolumeNotReported": "not reported",
   "Perf.RateTooEarly": "too early to measure",
-
   "Diag.Card.ClearRun": "Clear run",
   "Diag.Card.Runs": "Runs",
   "Diag.Card.NotRun": "none yet",
@@ -839,7 +825,6 @@
   "Diag.Canvas.SecondsUnit": "s",
   "Diag.Canvas.MinutesUnit": "min",
   "Diag.Canvas.MillisecondsUnit": "ms",
-
   "Logs.Page.Title": "Logs",
   "Logs.Page.Description": "Live application event stream: filter by level, message, and source.",
   "Logs.Report.Subject": "Report from Logs section",
@@ -873,7 +858,6 @@
   "Logs.ListName": "Event log",
   "Logs.Copy": "Copy",
   "Logs.SelectAll": "Select all",
-
   "About.BuildBadgeMissing": "build stamp is missing nearby, so commit and date are unknown",
   "About.Tagline": "Your storage snooper – shows where all the clutter is hiding",
   "About.Elevation.Admin": "Admin on board – snooping everywhere",
@@ -934,7 +918,6 @@
   "About.Changelog.ReleasesTip": "Open releases on GitHub",
   "About.Changelog.CompareTip": "Open compare view on GitHub",
   "About.Changelog.Compare": "Full list",
-
   "Scan.PageTitle": "Scan",
   "Scan.PageDescription": "Analyze disk space usage across drives and folders.",
   "Scan.Title": "Scan",
@@ -1245,7 +1228,6 @@
   "Scan.Picker.StartTip": "Measure used space in the selected target. Double-click or press Enter on a tile to start",
   "Scan.Picker.RemoveRecentTip": "Remove from recent",
   "Scan.Picker.RemoveRecentNameFormat": "Remove {0} from recent",
-
   "Sync.PageTitle": "Sync",
   "Sync.PageDescription": "Compare and synchronize two folders.",
   "Sync.NotCompared": "Comparison has not been run yet.",
@@ -1546,7 +1528,6 @@
   "Sync.Ctx.DirSkip": "All contents: skip",
   "Sync.Ctx.ExpandBranch": "Expand this branch",
   "Sync.Ctx.CollapseBranch": "Collapse this branch",
-
   "Cleanup.PageTitle": "Cleanup",
   "Cleanup.ElapsedText": "Background time: {0}",
   "Cleanup.Section.Windows": "Windows",
@@ -1803,7 +1784,6 @@
   "Cleanup.Projects.SnapshotContents": "Snapshot contents",
   "Cleanup.Projects.BytesFormat": "{0:N0} bytes",
   "Cleanup.Projects.SnapshotFileName": "File path in artifact snapshot",
-
   "Docker.Polling": "Querying Docker…",
   "Docker.Totals": "Category total: {0} · reclaimable per Docker estimate: {1}",
   "Docker.BuildCacheLabel": "Build cache",
@@ -1920,7 +1900,6 @@
   "Docker.Cleanup.BeforeRunHeading": "What to know before starting",
   "Docker.Cleanup.BeforeRunText": "This operation is experimental and may take a long time. Once diskpart starts, safe cancellation is unavailable – wait for completion and restart Docker. If normal shutdown fails, the app will prompt before shutting down all of WSL.",
   "Docker.Cleanup.CompactBtn": "Compact Docker disk",
-
   "Agent.Persona.Name": "Shnyr",
   "Agent.Persona.NameGenitive": "Shnyr",
   "Agent.Persona.AskHeader": "Ask Shnyr",
@@ -1956,7 +1935,6 @@
   "Agent.Error.UnknownUser": "Could not determine the current agent user.",
   "Agent.Error.McpDirLink": "Agent MCP directory cannot be a symlink or junction.",
   "Agent.Error.UnknownBackend": "Unknown agent backend.",
-
   "Chat.Example1": "Where did all the space on drive C go?",
   "Chat.Example2": "What can I safely clean up here?",
   "Chat.Example3": "How much space is Docker taking and how much can be reclaimed?",
@@ -2038,7 +2016,6 @@
   "Chat.Composer.EffortTip": "Reasoning effort – higher takes longer and costs more",
   "Chat.Composer.EffortName": "Reasoning effort",
   "Chat.Composer.Hint": "Enter to send, Shift+Enter for new line",
-
   "Dialog.Cleanup.Title": "Disk cleanup",
   "Dialog.Cleanup.Action": "Clean",
   "Dialog.Cleanup.Fate": "Files are deleted permanently, bypassing the Recycle Bin – moving temp files there would not free disk space.",
@@ -2215,7 +2192,6 @@
   "Dialog.Diff.LinesName": "Comparison lines",
   "Dialog.Diff.ExpandGapTip": "Click to expand hidden unchanged lines",
   "Dialog.Diff.HiddenLinesFormat": "Hidden lines: {0}",
-
   "TitleBar.ElevationPillTip": "Application privilege mode",
   "TitleBar.RestartAdmin": "Restart as administrator",
   "TitleBar.RestartAdminTip": "Restart the application with administrator rights",
@@ -2230,11 +2206,9 @@
   "TitleBar.MinimizeName": "Minimize window",
   "TitleBar.CloseTip": "Close",
   "TitleBar.CloseName": "Close window",
-
   "StatusBar.StopTip": "Stop operation (Esc)",
   "StatusBar.StopName": "Stop operation",
   "StatusBar.Stop": "Stop",
-
   "Mcp.Connect.CodexEnvComment": "# Token – in environment variable: SPACESNOOP_MCP_TOKEN={0}",
   "Mcp.Connect.Endpoint": "Endpoint: {0}{1}Transport: Streamable HTTP{1}Header: Authorization: Bearer {2}",
   "Mcp.Server.TokenMissing": "Server not started: configure an access token.",

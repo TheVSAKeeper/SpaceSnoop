@@ -228,6 +228,110 @@ public class MftLinksTests
     }
 
     [Test]
+    public void Параллельная_сборка_и_отсечение_сохраняют_связи_и_детерминированные_образцы_отрыва()
+    {
+        const int count = 70_000;
+        var store = new ScanTreeStore(16);
+        var entries = new MftEntry[count];
+        var names = store.Names;
+        entries[Root] = Folder(names, ".", Root, 1, 1);
+        entries[Target] = Folder(names, "цель", Root, 1, 7);
+        entries[Outside] = Folder(names, "чужой", Root, 1, 9);
+
+        var fileName = names.Intern("файл.bin");
+        var detachedDirName = names.Intern("оторванная");
+        var cascadeName = names.Intern("каскад.bin");
+
+        for (var i = 100; i < count; i++)
+        {
+            var entry = new MftEntry
+            {
+                Parent = i % 2 == 0 ? Target : Outside,
+                ParentSequence = i % 2 == 0 ? (ushort)7 : (ushort)9,
+                Sequence = 1,
+                Size = 10,
+                SizeKnown = true,
+                Names = 1,
+                Present = true,
+            };
+
+            entry.SetName(fileName);
+            entries[i] = entry;
+        }
+
+        entries[40] = Folder(names, "оторванный", 69_999, 99, 5);
+        entries[41] = Leaf(names, "каскад.bin", 40, 5, 500);
+        entries[69_998] = new()
+        {
+            Parent = Target,
+            ParentSequence = 7,
+            Sequence = 1,
+            IsDirectory = true,
+            Names = 1,
+            Present = true,
+        };
+
+        entries[69_998].SetName(detachedDirName);
+        entries[69_998].Parent = 69_995;
+        entries[69_998].ParentSequence = 99;
+        entries[69_997] = new()
+        {
+            Parent = 69_998,
+            ParentSequence = 1,
+            Sequence = 1,
+            Size = 333,
+            SizeKnown = true,
+            Names = 1,
+            Present = true,
+        };
+
+        entries[69_997].SetName(cascadeName);
+        entries[69_995] = Folder(names, "каталог", Root, 1, 2);
+
+        var table = new MftTable(entries, new(), [], store);
+        var links = MftLinks.Build(table, CancellationToken.None);
+        links.DropUnreachable(table, CancellationToken.None);
+
+        var targetChildren = 0;
+
+        for (var c = links.FirstChild[Target]; c >= 0; c = links.NextSibling[c])
+        {
+            targetChildren++;
+        }
+
+        var outsideChildren = 0;
+
+        for (var c = links.FirstChild[Outside]; c >= 0; c = links.NextSibling[c])
+        {
+            outsideChildren++;
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(targetChildren, Is.GreaterThan(34_000));
+            Assert.That(outsideChildren, Is.GreaterThan(34_000));
+            Assert.That(table.Statistics.StaleParents, Is.EqualTo(2));
+            Assert.That(table.Statistics.Unreachable, Is.EqualTo(2));
+            Assert.That(table.Statistics.Detached, Is.EqualTo(4));
+            Assert.That(table.Statistics.OrphanFiles, Is.EqualTo(2));
+            Assert.That(table.Statistics.OrphanBytes, Is.EqualTo(833));
+            Assert.That(entries[40].Exists, Is.False);
+            Assert.That(entries[41].Exists, Is.False);
+            Assert.That(entries[69_998].Exists, Is.False);
+            Assert.That(entries[69_997].Exists, Is.False);
+            Assert.That(
+                table.Statistics.DetachedSamples.Select(static x => x.Text),
+                Is.EqualTo(
+                [
+                    "69998->69995[gen 99!=2]",
+                    "40->69999[gen 99!=1]",
+                    "41->40[branch]",
+                    "69997->69998[branch]",
+                ]));
+        }
+    }
+
+    [Test]
     public void Повреждённая_запись_корня_отменяет_скан_вместо_пустого_дерева()
     {
         var table = Table();
@@ -265,10 +369,9 @@ public class MftLinksTests
             Assert.That(
                 table.Statistics.DetachedSamples.Select(static x => x.Text),
                 Is.EqualTo(
-                    new[]
-                    {
-                        "40->63[free]", "37->20[gen 3!=7]", "36->61[free]", "41->40[branch]",
-                    }));
+                [
+                    "40->63[free]", "37->20[gen 3!=7]", "36->61[free]", "41->40[branch]",
+                ]));
 
             Assert.That(report, Does.Contain("missing parents 3"));
             Assert.That(report, Does.Contain("stale parents 1"));
@@ -447,110 +550,9 @@ public class MftLinksTests
         }
     }
 
-    [Test]
-    public void Параллельная_сборка_и_отсечение_сохраняют_связи_и_детерминированные_образцы_отрыва()
-    {
-        const int count = 70_000;
-        var store = new ScanTreeStore(16);
-        var entries = new MftEntry[count];
-        var names = store.Names;
-        entries[Root] = Folder(names, ".", Root, 1, 1);
-        entries[Target] = Folder(names, "цель", Root, 1, 7);
-        entries[Outside] = Folder(names, "чужой", Root, 1, 9);
-
-        var fileName = names.Intern("файл.bin");
-        var detachedDirName = names.Intern("оторванная");
-        var cascadeName = names.Intern("каскад.bin");
-
-        for (var i = 100; i < count; i++)
-        {
-            var entry = new MftEntry
-            {
-                Parent = i % 2 == 0 ? Target : Outside,
-                ParentSequence = i % 2 == 0 ? (ushort)7 : (ushort)9,
-                Sequence = 1,
-                Size = 10,
-                SizeKnown = true,
-                Names = 1,
-                Present = true,
-            };
-            entry.SetName(fileName);
-            entries[i] = entry;
-        }
-
-        entries[40] = Folder(names, "оторванный", 69_999, 99, 5);
-        entries[41] = Leaf(names, "каскад.bin", 40, 5, 500);
-        entries[69_998] = new()
-        {
-            Parent = Target,
-            ParentSequence = 7,
-            Sequence = 1,
-            IsDirectory = true,
-            Names = 1,
-            Present = true,
-        };
-        entries[69_998].SetName(detachedDirName);
-        entries[69_998].Parent = 69_995;
-        entries[69_998].ParentSequence = 99;
-        entries[69_997] = new()
-        {
-            Parent = 69_998,
-            ParentSequence = 1,
-            Sequence = 1,
-            Size = 333,
-            SizeKnown = true,
-            Names = 1,
-            Present = true,
-        };
-        entries[69_997].SetName(cascadeName);
-        entries[69_995] = Folder(names, "каталог", Root, 1, 2);
-
-        var table = new MftTable(entries, new(), [], store);
-        var links = MftLinks.Build(table, CancellationToken.None);
-        links.DropUnreachable(table, CancellationToken.None);
-
-        var targetChildren = 0;
-
-        for (var c = links.FirstChild[Target]; c >= 0; c = links.NextSibling[c])
-        {
-            targetChildren++;
-        }
-
-        var outsideChildren = 0;
-
-        for (var c = links.FirstChild[Outside]; c >= 0; c = links.NextSibling[c])
-        {
-            outsideChildren++;
-        }
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(targetChildren, Is.GreaterThan(34_000));
-            Assert.That(outsideChildren, Is.GreaterThan(34_000));
-            Assert.That(table.Statistics.StaleParents, Is.EqualTo(2));
-            Assert.That(table.Statistics.Unreachable, Is.EqualTo(2));
-            Assert.That(table.Statistics.Detached, Is.EqualTo(4));
-            Assert.That(table.Statistics.OrphanFiles, Is.EqualTo(2));
-            Assert.That(table.Statistics.OrphanBytes, Is.EqualTo(833));
-            Assert.That(entries[40].Exists, Is.False);
-            Assert.That(entries[41].Exists, Is.False);
-            Assert.That(entries[69_998].Exists, Is.False);
-            Assert.That(entries[69_997].Exists, Is.False);
-            Assert.That(
-                table.Statistics.DetachedSamples.Select(static x => x.Text),
-                Is.EqualTo(new[]
-                {
-                    "69998->69995[gen 99!=2]",
-                    "40->69999[gen 99!=1]",
-                    "41->40[branch]",
-                    "69997->69998[branch]",
-                }));
-        }
-    }
-
     private static MftTable Table()
     {
-        var store = new ScanTreeStore(1);
+        var store = new ScanTreeStore();
         var entries = new MftEntry[64];
         entries[Root] = Folder(store.Names, ".", Root, 1, 1);
         entries[Target] = Folder(store.Names, "цель", Root, 1, 7);
@@ -570,6 +572,7 @@ public class MftLinksTests
             Names = 1,
             Present = true,
         };
+
         entry.SetName(names.Intern(name));
         return entry;
     }
@@ -586,6 +589,7 @@ public class MftLinksTests
             Names = 1,
             Present = true,
         };
+
         entry.SetName(names.Intern(name));
         return entry;
     }

@@ -17,11 +17,10 @@
                 <StackPanel>
                     <TextBlock Text="{x:Static l:Strings.Cleanup_Workload_Heading}"
                                Style="{StaticResource SectionTitle}" />
-                    <TextBlock
-                        Text="{x:Static l:Strings.Cleanup_Workload_Desc}"
-                        TextWrapping="Wrap"
-                        Style="{StaticResource TextBlock.Subtle}"
-                        Margin="0,6,0,12" />
+                    <TextBlock Text="{x:Static l:Strings.Cleanup_Workload_Desc}"
+                               TextWrapping="Wrap"
+                               Style="{StaticResource TextBlock.Subtle}"
+                               Margin="0,6,0,12" />
                     <WrapPanel>
                         <Button Content="{x:Static l:Strings.Cleanup_Workload_CheckBtn}"
                                 Style="{StaticResource Button.Secondary}"
@@ -60,11 +59,13 @@
                                        TextWrapping="Wrap"
                                        Style="{StaticResource TextBlock.Mono}"
                                        Margin="0,6,0,0" />
-                            <TextBlock Text="{Binding DisplayPlan.WorkingDirectory, StringFormat={x:Static l:Strings.Cleanup_DotNet_WorkDirLine}}"
-                                       TextWrapping="Wrap"
-                                       Margin="0,4,0,0" />
-                            <TextBlock Text="{Binding DisplayPlan.SdkVersion, StringFormat={x:Static l:Strings.Cleanup_DotNet_SdkLine}}"
-                                       Margin="0,4,0,0" />
+                            <TextBlock
+                                Text="{Binding DisplayPlan.WorkingDirectory, StringFormat={x:Static l:Strings.Cleanup_DotNet_WorkDirLine}}"
+                                TextWrapping="Wrap"
+                                Margin="0,4,0,0" />
+                            <TextBlock
+                                Text="{Binding DisplayPlan.SdkVersion, StringFormat={x:Static l:Strings.Cleanup_DotNet_SdkLine}}"
+                                Margin="0,4,0,0" />
                             <Expander Style="{StaticResource Expander.Section}"
                                       Header="{x:Static l:Strings.Cleanup_Workload_CliOutput}"
                                       Margin="-6,4,0,0">
@@ -76,9 +77,10 @@
                                          MaxHeight="180"
                                          VerticalScrollBarVisibility="Auto" />
                             </Expander>
-                            <TextBlock Text="{Binding DisplayPlan.Command, StringFormat={x:Static l:Strings.Cleanup_Workload_CommandFormat}}"
-                                       Style="{StaticResource TextBlock.Mono}"
-                                       Margin="0,8,0,0" />
+                            <TextBlock
+                                Text="{Binding DisplayPlan.Command, StringFormat={x:Static l:Strings.Cleanup_Workload_CommandFormat}}"
+                                Style="{StaticResource TextBlock.Mono}"
+                                Margin="0,8,0,0" />
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}"

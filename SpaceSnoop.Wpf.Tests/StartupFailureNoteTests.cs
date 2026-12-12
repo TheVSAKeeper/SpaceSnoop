@@ -30,7 +30,9 @@ public class StartupFailureNoteTests
     [Test]
     public void Сбой_до_старта_журнала_не_отправляет_за_журналом_в_папку()
     {
-        var failure = Thrown(() => throw new TypeInitializationException("SpaceSnoop.Wpf.Bootstrap.Storage.AppStorage", new UnauthorizedAccessException("Access to the path is denied")));
+        var failure = Thrown(() => throw new TypeInitializationException(
+            "SpaceSnoop.Wpf.Bootstrap.Storage.AppStorage",
+            new UnauthorizedAccessException("Access to the path is denied")));
 
         var text = StartupFailureNote.Describe(failure, null);
 
@@ -54,7 +56,11 @@ public class StartupFailureNoteTests
         yield return new TestCaseData(Thrown(() => throw new AggregateException(new UnauthorizedAccessException("Access to the path is denied"))), true)
             .SetArgDisplayNames("нет прав на папку");
 
-        yield return new TestCaseData(Thrown(() => throw new AggregateException(new InvalidOperationException("Sequence contains no elements"), new IOException("The process cannot access the file 'settings.toml'"))), true)
+        yield return new TestCaseData(
+                Thrown(() => throw new AggregateException(
+                    new InvalidOperationException("Sequence contains no elements"),
+                    new IOException("The process cannot access the file 'settings.toml'"))),
+                true)
             .SetArgDisplayNames("файловая ошибка второй в наборе");
     }
 

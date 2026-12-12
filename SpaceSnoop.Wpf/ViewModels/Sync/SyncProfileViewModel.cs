@@ -189,7 +189,7 @@ public sealed partial class SyncProfileViewModel : ObservableObject
 
         _time = model.Time;
         _enabled = model.Enabled;
-        _confirmedEnabled = model.Enabled;
+        HasConfirmedSchedule = model.Enabled;
         _suppress = false;
     }
 
@@ -215,7 +215,7 @@ public sealed partial class SyncProfileViewModel : ObservableObject
                 _ => ScheduleInterval.Daily,
             },
             Time = Time.Trim(),
-            Enabled = _confirmedEnabled,
+            Enabled = HasConfirmedSchedule,
         };
     }
 
@@ -291,7 +291,7 @@ public sealed partial class SyncProfileViewModel : ObservableObject
 
             Time = model.Time;
             Enabled = model.Enabled;
-            _confirmedEnabled = model.Enabled;
+            HasConfirmedSchedule = model.Enabled;
             _suppress = false;
         }
 
@@ -316,7 +316,7 @@ public sealed partial class SyncProfileViewModel : ObservableObject
             return;
         }
 
-        _confirmedEnabled = Enabled;
+        HasConfirmedSchedule = Enabled;
         _savedPermanentNetworkDeleteTarget = AllowPermanentNetworkDelete ? MirrorTarget : null;
         _draftPermanentNetworkDeleteTarget = _savedPermanentNetworkDeleteTarget;
         NetworkDiscovery.Remember(LeftPath);

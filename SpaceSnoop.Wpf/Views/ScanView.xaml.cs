@@ -58,7 +58,10 @@ public partial class ScanView : UserControl, IView<ScanViewModel>
         }
     }
 
-    private void OnStructureHeaderSizeChanged(object sender, SizeChangedEventArgs e) => QueueFit();
+    private void OnStructureHeaderSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        QueueFit();
+    }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {

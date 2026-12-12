@@ -1,6 +1,6 @@
-﻿using System.Globalization;
+﻿using KeepShell.Localization;
+using System.Globalization;
 using System.Runtime.CompilerServices;
-using KeepShell.Localization;
 
 namespace SpaceSnoop.Tests;
 

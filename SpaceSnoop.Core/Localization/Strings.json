@@ -4,10 +4,8 @@
   "Size.MB": "MB",
   "Size.GB": "GB",
   "Size.TB": "TB",
-
   "ScanSummary.ElapsedUnderTenth": "< {0:F1} s",
   "ScanSummary.ElapsedSeconds": "{0:F1} s",
-
   "NetworkError.FallbackTarget": "network path",
   "NetworkError.AccessDeniedElevated": "Access denied to \"{0}\": an administrator session cannot see temporary File Explorer logins. Save credentials for the server in Windows Credential Manager or run SpaceSnoop without administrator rights – $MFT reading is not used for network paths anyway.",
   "NetworkError.AccessDenied": "Access denied to \"{0}\". Check permissions and credentials for the server in Windows Credential Manager.",
@@ -19,20 +17,16 @@
   "NetworkError.BadNetPathNoHost": "Network path \"{0}\" is unreachable. Check the server name and network connection.",
   "NetworkError.BadNetPath": "Server \"{0}\" or path \"{1}\" is unreachable. Check the server name and network connection.",
   "NetworkError.BadNetName": "Network share \"{0}\" was not found on the server. Check the share name and permissions.",
-
   "ScanRootLink.Describe": "Folder \"{0}\" is a link to another location. Links are not followed during scanning so the same files are not counted twice. Select the target folder instead.",
   "ScanRootLink.Unverified": "Could not inspect folder \"{0}\": Windows did not report where it points. Such folders are not opened during scanning so the same files are not counted twice. Check folder permissions or choose another folder.",
-
   "SyncPlanFreshness.Applied": "The plan has already been applied – run comparison again.",
   "SyncPlanFreshness.PartiallyAppliedCancelled": "The plan was partially applied (cancelled, errors: {0:N0}, verification mismatches: {1:N0}) – run comparison again.",
   "SyncPlanFreshness.PartiallyApplied": "The plan was partially applied (errors: {0:N0}, verification mismatches: {1:N0}) – run comparison again.",
   "SyncPlanFreshness.InterruptedCancelled": "The run was cancelled and some files may have been transferred – run comparison again.",
   "SyncPlanFreshness.Interrupted": "The run was interrupted by an error and some files may have been transferred – run comparison again.",
   "SyncPlanFreshness.None": "Comparison has not been run yet.",
-
   "SyncRoots.Overlap": "Directories are the same or nested inside each other – synchronization is not possible.",
   "SyncRoots.UnresolvedLink": "The directory path passes through a link whose target is currently unavailable. Synchronization is cancelled while the link cannot be verified.",
-
   "RecycleBin.Unsupported": "Path \"{0}\" does not support the Windows Recycle Bin – safe deletion to the Recycle Bin is not possible.",
   "RecycleBin.EmptyPath": "Empty path to delete.",
   "RecycleBin.EmptyPathInList": "Empty path in the deletion list.",
@@ -42,7 +36,6 @@
   "RecycleBin.InvalidChar": "Path contains an invalid character.",
   "RecycleBin.TrailingSpaceOrDot": "Path \"{0}\" ends with a space or dot – Recycle Bin deletion cancelled.",
   "RecycleBin.ShellChangedPath": "Windows Shell changed path \"{0}\" to \"{1}\" – Recycle Bin deletion cancelled.",
-
   "Tooltip.Name": "Name: {0}",
   "Tooltip.Path": "Path: {0}",
   "Tooltip.Created": "Created: {0}",
@@ -51,7 +44,6 @@
   "Tooltip.TotalSize": "Total size: {0}",
   "Tooltip.DirectoryFilesSize": "Files in directory: {0}",
   "Tooltip.ContainedCounts": "Files: {0:N0} · folders: {1:N0}",
-
   "Cleanup.Availability.Available": "available",
   "Cleanup.Availability.Missing": "folder missing",
   "Cleanup.Availability.NeedsAdmin": "administrator rights required",
@@ -150,7 +142,6 @@
   "Cleanup.Workload.PlanUsed": "Plan has already been used or belongs to another session. Repeat check.",
   "Cleanup.Workload.PlanStale": "Plan is stale. Repeat check.",
   "Cleanup.Workload.ContextChanged": "SDK or workload list changed after check. Repeat check.",
-
   "Docker.Category.Images": "Images",
   "Docker.Category.Containers": "Containers",
   "Docker.Category.Volumes": "Volumes",
@@ -238,7 +229,6 @@
   "Docker.Display.After": "After: logical size {0}, allocated on disk {1}.",
   "Docker.Display.StepOk": "OK",
   "Docker.Display.StepError": "Error",
-
   "Archive.CaseCollision": "archive cannot distinguish path by case",
   "Archive.ZipInsideSource": "Archive must be located outside the source directory when deleting the original.",
   "Archive.EntryCountMismatch": "archive has {0} files, expected {1}",
@@ -260,7 +250,6 @@
   "Archive.EntryChecksumMismatch": "\"{0}\": checksum mismatch",
   "Archive.VerifyFileReadFailed": "file could not be read for archive verification \"{0}\": {1}",
   "Archive.VerifyFileChanged": "file content changed after packing \"{0}\"",
-
   "SyncEngine.Verify.DestinationMissing": "destination is missing after copy",
   "SyncEngine.Verify.SourceMissing": "source disappeared after copy",
   "SyncEngine.Verify.ContentMismatch": "content differs after copy",
@@ -283,7 +272,6 @@
   "SyncEngine.PermanentDelete.FileChanged": "File \"{0}\" changed after comparison – permanent deletion cancelled.",
   "SyncEngine.Log.Error": "  ERROR: {0} ({1}): {2}",
   "SyncEngine.Log.Mismatch": "  MISMATCH: {0} ({1}): {2}",
-
   "Mft.Stage.ReadingVolume": "Reading $MFT of volume {0}: {1} %",
   "Mft.Stage.ResolvingLinks": "Resolving links of volume {0}:",
   "Mft.Error.NotLocalVolume": "Path {0} is not on a local drive with a volume letter",

@@ -69,7 +69,7 @@ public sealed partial class ScanPreferences : ObservableObject
         RevealFiles = _settings.GetBool(SettingsKeys.ScanRevealFiles);
         MftEnabled = _settings.GetBool(SettingsKeys.ScanMftEnabled);
         MftRootOnly = _settings.GetBool(SettingsKeys.ScanMftRootOnly, AppDefaults.ScanMftRootOnlyDefault);
-        MftRawDisk = _settings.GetBool(SettingsKeys.ScanMftRawDisk, AppDefaults.ScanMftRawDiskDefault);
+        MftRawDisk = _settings.GetBool(SettingsKeys.ScanMftRawDisk);
         ReleaseBeforeRescan = _settings.GetBool(SettingsKeys.ScanReleaseBeforeRescan, AppDefaults.ScanReleaseBeforeRescanDefault);
         ConfirmRescan = _settings.GetBool(SettingsKeys.ScanConfirmRescan, AppDefaults.ScanConfirmRescanDefault);
         ReturnMemoryAfterScan = _settings.GetBool(SettingsKeys.ScanReturnMemoryAfterScan);

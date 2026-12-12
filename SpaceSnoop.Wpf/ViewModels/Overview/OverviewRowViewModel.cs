@@ -10,7 +10,15 @@ public sealed partial class OverviewRowViewModel : ObservableObject
     private FreshnessSummary _freshness;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StatusText), nameof(StatusIconKind), nameof(HasCounts), nameof(ShowNewerBadge), nameof(SyncHadErrors), nameof(IsUnchanged), nameof(GroupOrder), nameof(GroupKey))]
+    [NotifyPropertyChangedFor(
+        nameof(StatusText),
+        nameof(StatusIconKind),
+        nameof(HasCounts),
+        nameof(ShowNewerBadge),
+        nameof(SyncHadErrors),
+        nameof(IsUnchanged),
+        nameof(GroupOrder),
+        nameof(GroupKey))]
     private OverviewRunStatus _status;
 
     [ObservableProperty]
@@ -47,11 +55,25 @@ public sealed partial class OverviewRowViewModel : ObservableObject
     private int _syncErrors;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StatusText), nameof(StatusIconKind), nameof(SyncHadErrors), nameof(SyncNotConverged), nameof(IsUnchanged), nameof(GroupOrder), nameof(GroupKey))]
+    [NotifyPropertyChangedFor(
+        nameof(StatusText),
+        nameof(StatusIconKind),
+        nameof(SyncHadErrors),
+        nameof(SyncNotConverged),
+        nameof(IsUnchanged),
+        nameof(GroupOrder),
+        nameof(GroupKey))]
     private int _syncMismatches;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StatusText), nameof(StatusIconKind), nameof(SyncHadErrors), nameof(SyncNotConverged), nameof(IsUnchanged), nameof(GroupOrder), nameof(GroupKey))]
+    [NotifyPropertyChangedFor(
+        nameof(StatusText),
+        nameof(StatusIconKind),
+        nameof(SyncHadErrors),
+        nameof(SyncNotConverged),
+        nameof(IsUnchanged),
+        nameof(GroupOrder),
+        nameof(GroupKey))]
     private SyncVerifyState _syncVerify;
 
     [ObservableProperty]
@@ -233,8 +255,14 @@ public sealed partial class OverviewRowViewModel : ObservableObject
     };
 
     public string NewerBadgeTooltip =>
-        Strings.Format_Overview_Row_NewerTooltip(FormatStamp(_freshness.LeftChangedMax), FormatStamp(_freshness.RightChangedMax), Environment.NewLine,
-            _freshness.LeftNewer.ToString("N0"), _freshness.RightNewer.ToString("N0"), _freshness.LeftOnly.ToString("N0"), _freshness.RightOnly.ToString("N0"));
+        Strings.Format_Overview_Row_NewerTooltip(
+            FormatStamp(_freshness.LeftChangedMax),
+            FormatStamp(_freshness.RightChangedMax),
+            Environment.NewLine,
+            _freshness.LeftNewer.ToString("N0"),
+            _freshness.RightNewer.ToString("N0"),
+            _freshness.LeftOnly.ToString("N0"),
+            _freshness.RightOnly.ToString("N0"));
 
     public string BreakdownText =>
         Strings.Format_Overview_Row_Breakdown(LeftOnlyCount, RightOnlyCount, ModifiedCount)
@@ -276,14 +304,6 @@ public sealed partial class OverviewRowViewModel : ObservableObject
         _persist = persist;
     }
 
-    internal void ApplyComparison(ComparisonResult comparison, SyncComparisonSummary summary)
-    {
-        ApplyStatistics(summary.Files, summary.Directories);
-        ApplyFreshness(summary.Freshness);
-        Comparison = comparison;
-        Status = OverviewRunStatus.Compared;
-    }
-
     public void ApplyStatistics(IReadOnlyDictionary<ComparisonStatus, int> files, IReadOnlyDictionary<ComparisonStatus, int> directories)
     {
         LeftOnlyCount = files.GetValueOrDefault(ComparisonStatus.LeftOnly);
@@ -312,6 +332,14 @@ public sealed partial class OverviewRowViewModel : ObservableObject
         SyncMismatches = report.Mismatches.Count;
         SyncVerify = verify;
         Status = report.Cancelled ? OverviewRunStatus.Cancelled : OverviewRunStatus.Synced;
+    }
+
+    internal void ApplyComparison(ComparisonResult comparison, SyncComparisonSummary summary)
+    {
+        ApplyStatistics(summary.Files, summary.Directories);
+        ApplyFreshness(summary.Freshness);
+        Comparison = comparison;
+        Status = OverviewRunStatus.Compared;
     }
 
     internal void ApplyFreshness(FreshnessSummary freshness)

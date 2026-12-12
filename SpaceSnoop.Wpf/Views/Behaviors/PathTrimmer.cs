@@ -68,11 +68,13 @@ public static class PathTrimmer
         {
             textBlock.SizeChanged += OnSizeChanged;
             textBlock.Loaded += OnLoaded;
-            textBlock.SetBinding(ObservedTrimmingProperty, new Binding(nameof(TextBlock.TextTrimming))
-            {
-                RelativeSource = RelativeSource.Self,
-                Mode = BindingMode.OneWay,
-            });
+            textBlock.SetBinding(
+                ObservedTrimmingProperty,
+                new Binding(nameof(TextBlock.TextTrimming))
+                {
+                    RelativeSource = RelativeSource.Self,
+                    Mode = BindingMode.OneWay,
+                });
         }
 
         Apply(textBlock);
@@ -112,7 +114,16 @@ public static class PathTrimmer
 
         var state = States.GetOrCreateValue(textBlock);
 
-        if (state.Matches(full, available, fontFamily, fontStyle, fontWeight, fontStretch, fontSize, flowDirection, pixelsPerDip)
+        if (state.Matches(
+                full,
+                available,
+                fontFamily,
+                fontStyle,
+                fontWeight,
+                fontStretch,
+                fontSize,
+                flowDirection,
+                pixelsPerDip)
             && string.Equals(textBlock.Text, state.Result, StringComparison.Ordinal))
         {
             return;

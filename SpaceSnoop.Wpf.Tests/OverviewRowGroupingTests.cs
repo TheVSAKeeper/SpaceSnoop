@@ -8,24 +8,6 @@ namespace SpaceSnoop.Wpf.Tests;
 
 public class OverviewRowGroupingTests
 {
-    [Test]
-    public void Профили_с_изменениями_показываются_перед_группой_без_изменений()
-    {
-        var unchanged = Row();
-        unchanged.Status = OverviewRunStatus.Compared;
-
-        var changed = Row();
-        changed.LeftOnlyCount = 3;
-        changed.Status = OverviewRunStatus.Compared;
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(changed.GroupOrder, Is.LessThan(unchanged.GroupOrder));
-            Assert.That(unchanged.GroupKey, Is.EqualTo("Без изменений"));
-            Assert.That(changed.GroupKey, Is.EqualTo("Профили"));
-        }
-    }
-
     [TestCase(OverviewRunStatus.Compared, 0, 0, 0, 0, ExpectedResult = true)]
     [TestCase(OverviewRunStatus.Compared, 1, 0, 0, 0, ExpectedResult = false)]
     [TestCase(OverviewRunStatus.Synced, 0, 0, 0, 0, ExpectedResult = true)]
@@ -67,29 +49,16 @@ public class OverviewRowGroupingTests
         }
     }
 
-    [TestCase(SyncVerifyState.Completed, 0, true)]
-    [TestCase(SyncVerifyState.Completed, 2, false)]
-    [TestCase(SyncVerifyState.Interrupted, 0, false)]
-    public void Расхождения_и_прерванная_проверка_выводят_строку_из_группы_без_изменений(SyncVerifyState verify, int mismatches, bool unchanged)
-    {
-        var row = Row();
-        row.SyncMismatches = mismatches;
-        row.SyncVerify = verify;
-        row.Status = OverviewRunStatus.Synced;
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(row.IsUnchanged, Is.EqualTo(unchanged));
-            Assert.That(row.SyncHadErrors, Is.EqualTo(!unchanged));
-            Assert.That(row.StatusIconKind, Is.EqualTo(unchanged ? PackIconLucideKind.FolderCheck : PackIconLucideKind.TriangleAlert));
-        }
-    }
-
     [Test]
     public void Отменённый_отчёт_переводит_строку_в_Cancelled_и_не_считает_её_без_изменений()
     {
         var partial = Row();
-        var partialReport = new SyncReport { CopiedCount = 2, DeletedCount = 1 };
+        var partialReport = new SyncReport
+        {
+            CopiedCount = 2,
+            DeletedCount = 1,
+        };
+
         partialReport.MarkCancelled();
         partial.ApplySyncReport(partialReport, SyncVerifyState.Interrupted);
 
@@ -99,7 +68,11 @@ public class OverviewRowGroupingTests
         empty.ApplySyncReport(emptyReport, SyncVerifyState.None);
 
         var errored = Row();
-        var erroredReport = new SyncReport { DeletedCount = 1 };
+        var erroredReport = new SyncReport
+        {
+            DeletedCount = 1,
+        };
+
         erroredReport.Errors.Add(new("a.txt", SyncAction.DeleteRight, "отказано"));
         erroredReport.MarkCancelled();
         errored.ApplySyncReport(erroredReport, SyncVerifyState.Interrupted);
@@ -121,6 +94,42 @@ public class OverviewRowGroupingTests
             Assert.That(errored.Status, Is.EqualTo(OverviewRunStatus.Cancelled));
             Assert.That(errored.SyncHadErrors, Is.True);
             Assert.That(errored.StatusText, Is.EqualTo("Синхронизация отменена: удалено 1 · ошибок 1"));
+        }
+    }
+
+    [Test]
+    public void Профили_с_изменениями_показываются_перед_группой_без_изменений()
+    {
+        var unchanged = Row();
+        unchanged.Status = OverviewRunStatus.Compared;
+
+        var changed = Row();
+        changed.LeftOnlyCount = 3;
+        changed.Status = OverviewRunStatus.Compared;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(changed.GroupOrder, Is.LessThan(unchanged.GroupOrder));
+            Assert.That(unchanged.GroupKey, Is.EqualTo("Без изменений"));
+            Assert.That(changed.GroupKey, Is.EqualTo("Профили"));
+        }
+    }
+
+    [TestCase(SyncVerifyState.Completed, 0, true)]
+    [TestCase(SyncVerifyState.Completed, 2, false)]
+    [TestCase(SyncVerifyState.Interrupted, 0, false)]
+    public void Расхождения_и_прерванная_проверка_выводят_строку_из_группы_без_изменений(SyncVerifyState verify, int mismatches, bool unchanged)
+    {
+        var row = Row();
+        row.SyncMismatches = mismatches;
+        row.SyncVerify = verify;
+        row.Status = OverviewRunStatus.Synced;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(row.IsUnchanged, Is.EqualTo(unchanged));
+            Assert.That(row.SyncHadErrors, Is.EqualTo(!unchanged));
+            Assert.That(row.StatusIconKind, Is.EqualTo(unchanged ? PackIconLucideKind.FolderCheck : PackIconLucideKind.TriangleAlert));
         }
     }
 

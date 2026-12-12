@@ -1,6 +1,4 @@
 ﻿using KeepShell.Bootstrap;
-using KeepShell.Diagnostics;
-using KeepShell.Services;
 using KeepShell.Testing;
 using KeepShell.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
@@ -85,16 +83,23 @@ public class ScanMarksNetworkDeleteTests
         var folder = new MovingFolder(Path.Combine(_root, "before"));
         folder.Delete();
         var settings = new MemorySettings();
-        var preferences = new OperationPreferences(settings) { ConfirmBeforeDelete = true, DeleteMode = DeleteMode.RecycleBin };
+        var preferences = new OperationPreferences(settings)
+        {
+            ConfirmBeforeDelete = true,
+            DeleteMode = DeleteMode.RecycleBin,
+        };
+
         var factory = new ScanNodeFactory(new(settings), new(settings), new FakeShellLauncher());
         ObservableCollection<ScanNodeViewModel> roots = [factory.CreateRoot(folder, new(), null)];
         var probed = false;
         var shown = false;
-        var dialogs = new NoopDialogs(show: _ =>
-        {
-            shown = true;
-            return false;
-        });
+        var dialogs = new NoopDialogs(
+            show: _ =>
+            {
+                shown = true;
+                return false;
+            });
+
         var marks = new ScanMarksViewModel(
             dialogs,
             _services.GetRequiredService<DeleteProgressDialogFactory>(),
@@ -102,13 +107,14 @@ public class ScanMarksNetworkDeleteTests
             NullLogger.Instance,
             factory,
             roots,
-            new ScanSummaryViewModel(),
-            new ScanTreemapViewModel(roots),
+            new(),
+            new(roots),
             static () => null,
             static _ => { },
             static () => { },
             static () => false,
             static () => { });
+
         marks.RecountMarked();
         try
         {
@@ -119,12 +125,15 @@ public class ScanMarksNetworkDeleteTests
                     case nameof(DirectorySpace.AbsolutePath):
                         folder.CurrentPath = Path.Combine(_root, "after");
                         break;
+
                     case nameof(DirectorySpace.TotalSize):
                         folder.AddFile("new.txt", 1, DateTime.Today, DateTime.Today);
                         break;
+
                     case nameof(OperationPreferences.DeleteMode):
                         preferences.DeleteMode = DeleteMode.Permanent;
                         break;
+
                     default:
                         throw new AssertionException($"Тест не предусматривает изменение свойства {property}.");
                 }
@@ -132,10 +141,14 @@ public class ScanMarksNetworkDeleteTests
                 probed = true;
                 return true;
             };
+
             await marks.DeleteMarkedCommand.ExecuteAsync(null);
-            Assert.That(probed, Is.True);
-            Assert.That(shown, Is.False);
-            Assert.That(marks.MarkedCount, Is.EqualTo(1));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(probed, Is.True);
+                Assert.That(shown, Is.False);
+                Assert.That(marks.MarkedCount, Is.EqualTo(1));
+            }
         }
         finally
         {
@@ -143,11 +156,150 @@ public class ScanMarksNetworkDeleteTests
         }
     }
 
-    private sealed class MovingFolder(string path) : DirectorySpace(path, null, DateTime.Today, DateTime.Today)
+    [Test]
+    public void Исключение_последнего_сетевого_элемента_возвращает_режим_корзины_при_настройке_корзины()
     {
-        public string CurrentPath { get; set; } = path;
+        var netRoot = new DirectorySpace(@"\\nas\media", null, DateTime.Now, DateTime.Now);
+        var netItem = new DirectorySpace("clips", netRoot, DateTime.Now, DateTime.Now);
+        netRoot.Add(netItem);
 
-        protected override string GetAbsolutePath() => CurrentPath;
+        var localRoot = new DirectorySpace(_root, null, DateTime.Now, DateTime.Now);
+        var localItem = new DirectorySpace("notes", localRoot, DateTime.Now, DateTime.Now);
+        localRoot.Add(localItem);
+
+        HashSet<SpaceBase> withoutRecycleBin = [netItem];
+
+        using var monitor = TestDiagnostics.Monitor();
+        var recycleDialog = new DeleteProgressDialogViewModel(
+            [netItem, localItem],
+            false,
+            monitor,
+            new(monitor),
+            new(new MemorySettings()),
+            new FakeUiDispatcher(),
+            NullLogger.Instance,
+            withoutRecycleBin: withoutRecycleBin);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(recycleDialog.ForcedByNetwork, Is.True);
+            Assert.That(recycleDialog.IsMixed, Is.True);
+            Assert.That(recycleDialog.FreedCaption, Is.EqualTo("Освобождено"));
+            Assert.That(recycleDialog.StartButtonText, Is.EqualTo("Удалить (часть безвозвратно)"));
+            Assert.That(recycleDialog.IntroText, Does.Contain("В корзину: 1 объект").And.Contain("безвозвратно: 1 объект"));
+            Assert.That(recycleDialog.NetworkWarningText, Does.Contain("сетевые объекты будут удалены безвозвратно").And.Contain("локальные – в корзину"));
+            Assert.That(recycleDialog.Items[0].IsPermanent, Is.True);
+            Assert.That(recycleDialog.Items[0].ModeBadgeText, Is.EqualTo("Безвозвратно"));
+            Assert.That(recycleDialog.Items[1].IsPermanent, Is.False);
+            Assert.That(recycleDialog.Items[1].ModeBadgeText, Is.EqualTo("В корзину"));
+        }
+
+        recycleDialog.ExcludeCommand.Execute(recycleDialog.Items[0]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(recycleDialog.ForcedByNetwork, Is.False);
+            Assert.That(recycleDialog.IsMixed, Is.False);
+            Assert.That(recycleDialog.FreedCaption, Is.EqualTo("В корзину"));
+            Assert.That(recycleDialog.StartButtonText, Is.EqualTo("Удалить"));
+            Assert.That(recycleDialog.ActionVerb, Is.EqualTo("перемещены в корзину"));
+            Assert.That(recycleDialog.IntroText, Does.Contain("перемещены в корзину"));
+            Assert.That(recycleDialog.CancelHint, Does.Contain("пачки"));
+        }
+
+        var mixedExcludeLocalDialog = new DeleteProgressDialogViewModel(
+            [netItem, localItem],
+            false,
+            monitor,
+            new(monitor),
+            new(new MemorySettings()),
+            new FakeUiDispatcher(),
+            NullLogger.Instance,
+            withoutRecycleBin: withoutRecycleBin);
+
+        mixedExcludeLocalDialog.ExcludeCommand.Execute(mixedExcludeLocalDialog.Items[1]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(mixedExcludeLocalDialog.ForcedByNetwork, Is.True);
+            Assert.That(mixedExcludeLocalDialog.IsMixed, Is.False);
+            Assert.That(mixedExcludeLocalDialog.FreedCaption, Is.EqualTo("Освобождено"));
+            Assert.That(mixedExcludeLocalDialog.StartButtonText, Is.EqualTo("Удалить безвозвратно"));
+            Assert.That(mixedExcludeLocalDialog.ActionVerb, Is.EqualTo("удалены безвозвратно"));
+            Assert.That(mixedExcludeLocalDialog.NetworkWarningText, Is.EqualTo("На сетевом хранилище нет корзины Windows – удаление необратимо"));
+            Assert.That(mixedExcludeLocalDialog.CancelHint, Does.Contain("после текущего объекта"));
+        }
+
+        var permanentDialog = new DeleteProgressDialogViewModel(
+            [netItem, localItem],
+            true,
+            monitor,
+            new(monitor),
+            new(new MemorySettings()),
+            new FakeUiDispatcher(),
+            NullLogger.Instance,
+            withoutRecycleBin: withoutRecycleBin);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(permanentDialog.IsMixed, Is.False);
+            Assert.That(permanentDialog.Items.Select(static row => row.IsPermanent), Is.All.True);
+        }
+
+        permanentDialog.ExcludeCommand.Execute(permanentDialog.Items[0]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(permanentDialog.ForcedByNetwork, Is.False);
+            Assert.That(permanentDialog.IsMixed, Is.False);
+            Assert.That(permanentDialog.StartButtonText, Is.EqualTo("Удалить безвозвратно"));
+            Assert.That(permanentDialog.ActionVerb, Is.EqualTo("удалены безвозвратно"));
+        }
+    }
+
+    [Test]
+    public async Task Ошибка_корзины_для_симлинка_фиксируется_в_ошибке_строки_без_потери_данных()
+    {
+        var previousChunk = DeleteOperationDiagnostics.RecycleChunk;
+        var previousSingle = DeleteOperationDiagnostics.RecycleSingle;
+
+        var testFile = Path.Combine(_root, "keep-me.txt");
+        await File.WriteAllTextAsync(testFile, "intact");
+
+        DeleteOperationDiagnostics.RecycleChunk = static paths => throw new RecycleBinUnavailableException(paths[0]);
+        DeleteOperationDiagnostics.RecycleSingle = static path => throw new RecycleBinUnavailableException(path);
+
+        try
+        {
+            var rootSpace = new DirectorySpace(_root, null, DateTime.Now, DateTime.Now);
+            var fileSpace = rootSpace.AddFile(new(testFile));
+
+            using var monitor = TestDiagnostics.Monitor();
+            var dialog = new DeleteProgressDialogViewModel(
+                [fileSpace],
+                false,
+                monitor,
+                new(monitor),
+                new(new MemorySettings()),
+                new FakeUiDispatcher(),
+                NullLogger.Instance);
+
+            await dialog.StartCommand.ExecuteAsync(null);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(File.Exists(testFile), Is.True);
+                Assert.That(dialog.DeletedItems, Is.Empty);
+                Assert.That(dialog.HasErrors, Is.True);
+                Assert.That(dialog.Items[0].State, Is.EqualTo(DeleteRowState.Failed));
+                Assert.That(dialog.Items[0].Error, Does.Contain("не поддерживает корзину Windows"));
+            }
+        }
+        finally
+        {
+            DeleteOperationDiagnostics.RecycleChunk = previousChunk;
+            DeleteOperationDiagnostics.RecycleSingle = previousSingle;
+        }
     }
 
     [Test]
@@ -173,11 +325,12 @@ public class ScanMarksNetworkDeleteTests
         var summary = new ScanSummaryViewModel(false, static () => Task.FromResult(false));
 
         DeleteProgressDialogViewModel? captured = null;
-        var dialogs = new NoopDialogs(show: modal =>
-        {
-            captured = modal as DeleteProgressDialogViewModel;
-            return false;
-        });
+        var dialogs = new NoopDialogs(
+            show: modal =>
+            {
+                captured = modal as DeleteProgressDialogViewModel;
+                return false;
+            });
 
         var marks = new ScanMarksViewModel(
             dialogs,
@@ -227,149 +380,6 @@ public class ScanMarksNetworkDeleteTests
     }
 
     [Test]
-    public async Task Ошибка_корзины_для_симлинка_фиксируется_в_ошибке_строки_без_потери_данных()
-    {
-        var previousChunk = DeleteOperationDiagnostics.RecycleChunk;
-        var previousSingle = DeleteOperationDiagnostics.RecycleSingle;
-
-        var testFile = Path.Combine(_root, "keep-me.txt");
-        await File.WriteAllTextAsync(testFile, "intact");
-
-        DeleteOperationDiagnostics.RecycleChunk = static paths => throw new RecycleBinUnavailableException(paths[0]);
-        DeleteOperationDiagnostics.RecycleSingle = static path => throw new RecycleBinUnavailableException(path);
-
-        try
-        {
-            var rootSpace = new DirectorySpace(_root, null, DateTime.Now, DateTime.Now);
-            var fileSpace = rootSpace.AddFile(new FileInfo(testFile));
-
-            using var monitor = TestDiagnostics.Monitor();
-            var dialog = new DeleteProgressDialogViewModel(
-                [fileSpace],
-                permanent: false,
-                monitor,
-                new(monitor),
-                new(new MemorySettings()),
-                new FakeUiDispatcher(),
-                NullLogger.Instance);
-
-            await dialog.StartCommand.ExecuteAsync(null);
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(File.Exists(testFile), Is.True);
-                Assert.That(dialog.DeletedItems, Is.Empty);
-                Assert.That(dialog.HasErrors, Is.True);
-                Assert.That(dialog.Items[0].State, Is.EqualTo(DeleteRowState.Failed));
-                Assert.That(dialog.Items[0].Error, Does.Contain("не поддерживает корзину Windows"));
-            }
-        }
-        finally
-        {
-            DeleteOperationDiagnostics.RecycleChunk = previousChunk;
-            DeleteOperationDiagnostics.RecycleSingle = previousSingle;
-        }
-    }
-
-    [Test]
-    public void Исключение_последнего_сетевого_элемента_возвращает_режим_корзины_при_настройке_корзины()
-    {
-        var netRoot = new DirectorySpace(@"\\nas\media", null, DateTime.Now, DateTime.Now);
-        var netItem = new DirectorySpace("clips", netRoot, DateTime.Now, DateTime.Now);
-        netRoot.Add(netItem);
-
-        var localRoot = new DirectorySpace(_root, null, DateTime.Now, DateTime.Now);
-        var localItem = new DirectorySpace("notes", localRoot, DateTime.Now, DateTime.Now);
-        localRoot.Add(localItem);
-
-        HashSet<SpaceBase> withoutRecycleBin = [netItem];
-
-        using var monitor = TestDiagnostics.Monitor();
-        var recycleDialog = new DeleteProgressDialogViewModel(
-            [netItem, localItem],
-            permanent: false,
-            monitor,
-            new(monitor),
-            new(new MemorySettings()),
-            new FakeUiDispatcher(),
-            NullLogger.Instance,
-            withoutRecycleBin: withoutRecycleBin);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(recycleDialog.ForcedByNetwork, Is.True);
-            Assert.That(recycleDialog.IsMixed, Is.True);
-            Assert.That(recycleDialog.FreedCaption, Is.EqualTo("Освобождено"));
-            Assert.That(recycleDialog.StartButtonText, Is.EqualTo("Удалить (часть безвозвратно)"));
-            Assert.That(recycleDialog.IntroText, Does.Contain("В корзину: 1 объект").And.Contain("безвозвратно: 1 объект"));
-            Assert.That(recycleDialog.NetworkWarningText, Does.Contain("сетевые объекты будут удалены безвозвратно").And.Contain("локальные – в корзину"));
-            Assert.That(recycleDialog.Items[0].IsPermanent, Is.True);
-            Assert.That(recycleDialog.Items[0].ModeBadgeText, Is.EqualTo("Безвозвратно"));
-            Assert.That(recycleDialog.Items[1].IsPermanent, Is.False);
-            Assert.That(recycleDialog.Items[1].ModeBadgeText, Is.EqualTo("В корзину"));
-        }
-
-        recycleDialog.ExcludeCommand.Execute(recycleDialog.Items[0]);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(recycleDialog.ForcedByNetwork, Is.False);
-            Assert.That(recycleDialog.IsMixed, Is.False);
-            Assert.That(recycleDialog.FreedCaption, Is.EqualTo("В корзину"));
-            Assert.That(recycleDialog.StartButtonText, Is.EqualTo("Удалить"));
-            Assert.That(recycleDialog.ActionVerb, Is.EqualTo("перемещены в корзину"));
-            Assert.That(recycleDialog.IntroText, Does.Contain("перемещены в корзину"));
-            Assert.That(recycleDialog.CancelHint, Does.Contain("пачки"));
-        }
-
-        var mixedExcludeLocalDialog = new DeleteProgressDialogViewModel(
-            [netItem, localItem],
-            permanent: false,
-            monitor,
-            new(monitor),
-            new(new MemorySettings()),
-            new FakeUiDispatcher(),
-            NullLogger.Instance,
-            withoutRecycleBin: withoutRecycleBin);
-
-        mixedExcludeLocalDialog.ExcludeCommand.Execute(mixedExcludeLocalDialog.Items[1]);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(mixedExcludeLocalDialog.ForcedByNetwork, Is.True);
-            Assert.That(mixedExcludeLocalDialog.IsMixed, Is.False);
-            Assert.That(mixedExcludeLocalDialog.FreedCaption, Is.EqualTo("Освобождено"));
-            Assert.That(mixedExcludeLocalDialog.StartButtonText, Is.EqualTo("Удалить безвозвратно"));
-            Assert.That(mixedExcludeLocalDialog.ActionVerb, Is.EqualTo("удалены безвозвратно"));
-            Assert.That(mixedExcludeLocalDialog.NetworkWarningText, Is.EqualTo("На сетевом хранилище нет корзины Windows – удаление необратимо"));
-            Assert.That(mixedExcludeLocalDialog.CancelHint, Does.Contain("после текущего объекта"));
-        }
-
-        var permanentDialog = new DeleteProgressDialogViewModel(
-            [netItem, localItem],
-            permanent: true,
-            monitor,
-            new(monitor),
-            new(new MemorySettings()),
-            new FakeUiDispatcher(),
-            NullLogger.Instance,
-            withoutRecycleBin: withoutRecycleBin);
-
-        Assert.That(permanentDialog.IsMixed, Is.False);
-        Assert.That(permanentDialog.Items.Select(static row => row.IsPermanent), Is.All.True);
-
-        permanentDialog.ExcludeCommand.Execute(permanentDialog.Items[0]);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(permanentDialog.ForcedByNetwork, Is.False);
-            Assert.That(permanentDialog.IsMixed, Is.False);
-            Assert.That(permanentDialog.StartButtonText, Is.EqualTo("Удалить безвозвратно"));
-            Assert.That(permanentDialog.ActionVerb, Is.EqualTo("удалены безвозвратно"));
-        }
-    }
-
-    [Test]
     public async Task Смешанная_пометка_не_автозапускает_диалог_показывает_метки_и_удаляет_локальное_в_корзину()
     {
         using var sink = BindingErrorSink.Attach();
@@ -402,6 +412,7 @@ public class ScanMarksNetworkDeleteTests
                 File.Delete(path);
             }
         };
+
         DeleteOperationDiagnostics.RecycleSingle = path =>
         {
             recycledSingles.Add(path);
@@ -422,10 +433,10 @@ public class ScanMarksNetworkDeleteTests
             var rootSpace = new DirectorySpace(_root, null, DateTime.Now, DateTime.Now);
             var localSpace = new DirectorySpace("mix-local", rootSpace, DateTime.Now, DateTime.Now);
             var netSpace = new DirectorySpace("mix-net", rootSpace, DateTime.Now, DateTime.Now);
-            var localFile1 = localSpace.AddFile(new FileInfo(local1));
-            var localFile2 = localSpace.AddFile(new FileInfo(local2));
-            var netFile1 = netSpace.AddFile(new FileInfo(net1));
-            var netFile2 = netSpace.AddFile(new FileInfo(net2));
+            var localFile1 = localSpace.AddFile(new(local1));
+            var localFile2 = localSpace.AddFile(new(local2));
+            var netFile1 = netSpace.AddFile(new(net1));
+            var netFile2 = netSpace.AddFile(new(net2));
             localFile1.Delete();
             localFile2.Delete();
             netFile1.Delete();
@@ -439,11 +450,12 @@ public class ScanMarksNetworkDeleteTests
             var summary = new ScanSummaryViewModel(false, static () => Task.FromResult(false));
 
             DeleteProgressDialogViewModel? captured = null;
-            var dialogs = new NoopDialogs(show: modal =>
-            {
-                captured = modal as DeleteProgressDialogViewModel;
-                return false;
-            });
+            var dialogs = new NoopDialogs(
+                show: modal =>
+                {
+                    captured = modal as DeleteProgressDialogViewModel;
+                    return false;
+                });
 
             var marks = new ScanMarksViewModel(
                 dialogs,
@@ -509,7 +521,14 @@ public class ScanMarksNetworkDeleteTests
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(recycledChunks, Has.Count.EqualTo(1));
-                Assert.That(recycledChunks[0], Is.EquivalentTo(new[] { local1, local2 }));
+                Assert.That(
+                    recycledChunks[0],
+                    Is.EquivalentTo(
+                        new[]
+                        {
+                            local1, local2,
+                        }));
+
                 Assert.That(recycledSingles, Is.Empty);
                 Assert.That(File.Exists(local1), Is.False);
                 Assert.That(File.Exists(local2), Is.False);
@@ -557,6 +576,7 @@ public class ScanMarksNetworkDeleteTests
                 File.Delete(path);
             }
         };
+
         DeleteOperationDiagnostics.RecycleSingle = path =>
         {
             recycled.Add(path);
@@ -566,27 +586,38 @@ public class ScanMarksNetworkDeleteTests
         try
         {
             var rootSpace = new DirectorySpace(modeDir, null, DateTime.Now, DateTime.Now);
-            var recycleSpace = rootSpace.AddFile(new FileInfo(recycleFile));
-            var permLocalSpace = rootSpace.AddFile(new FileInfo(permLocalFile));
-            var permNetSpace = rootSpace.AddFile(new FileInfo(permNetFile));
+            var recycleSpace = rootSpace.AddFile(new(recycleFile));
+            var permLocalSpace = rootSpace.AddFile(new(permLocalFile));
+            var permNetSpace = rootSpace.AddFile(new(permNetFile));
 
             using var monitor = TestDiagnostics.Monitor();
             var recycleDialog = new DeleteProgressDialogViewModel(
                 [recycleSpace],
-                permanent: false,
+                false,
                 monitor,
                 new(monitor),
                 new(new MemorySettings()),
                 new FakeUiDispatcher(),
                 NullLogger.Instance);
 
-            Assert.That(recycleDialog.IsMixed, Is.False);
-            Assert.That(recycleDialog.ForcedByNetwork, Is.False);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(recycleDialog.IsMixed, Is.False);
+                Assert.That(recycleDialog.ForcedByNetwork, Is.False);
+            }
+
             await recycleDialog.StartCommand.ExecuteAsync(null);
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(recycled, Is.EqualTo(new[] { recycleFile }));
+                Assert.That(
+                    recycled,
+                    Is.EqualTo(
+                        new[]
+                        {
+                            recycleFile,
+                        }));
+
                 Assert.That(File.Exists(recycleFile), Is.False);
                 Assert.That(recycleDialog.FreedCaption, Is.EqualTo("В корзину"));
                 Assert.That(recycleDialog.FreedText, Is.EqualTo(SizeFormatter.Format(recycleSpace.TotalSize)));
@@ -598,7 +629,7 @@ public class ScanMarksNetworkDeleteTests
             HashSet<SpaceBase> withoutRecycleBin = [permNetSpace];
             var permanentDialog = new DeleteProgressDialogViewModel(
                 [permLocalSpace, permNetSpace],
-                permanent: true,
+                true,
                 monitor,
                 new(monitor),
                 new(new MemorySettings()),
@@ -649,6 +680,16 @@ public class ScanMarksNetworkDeleteTests
             {
                 yield return nested;
             }
+        }
+    }
+
+    private sealed class MovingFolder(string path) : DirectorySpace(path, null, DateTime.Today, DateTime.Today)
+    {
+        public string CurrentPath { get; set; } = path;
+
+        protected override string GetAbsolutePath()
+        {
+            return CurrentPath;
         }
     }
 }

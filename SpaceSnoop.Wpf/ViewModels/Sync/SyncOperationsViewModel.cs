@@ -6,8 +6,6 @@ namespace SpaceSnoop.Wpf.ViewModels.Sync;
 
 public sealed partial class SyncOperationsViewModel : ObservableObject
 {
-    internal static string CompareCaption => Strings.Sync_Op_CompareCaption;
-
     private readonly ISettingsStore _settings;
     private readonly IDialogService _dialogs;
     private readonly ILogger _logger;
@@ -34,6 +32,7 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
     internal event Action<SyncComparisonChange, SyncComparisonSummary?>? ComparisonChanged;
 
     internal event Action<SyncProfileRun>? ProfileRunCompleted;
+    internal static string CompareCaption => Strings.Sync_Op_CompareCaption;
 
     internal ComparisonResult? Result { get; private set; }
 
@@ -427,7 +426,11 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
     {
         if (profileId is not null)
         {
-            ProfileRunCompleted?.Invoke(new(profileId, comparison, report, elapsedMs, verify) { Summary = summary });
+            ProfileRunCompleted?.Invoke(
+                new(profileId, comparison, report, elapsedMs, verify)
+                {
+                    Summary = summary,
+                });
         }
     }
 

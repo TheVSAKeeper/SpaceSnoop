@@ -56,7 +56,7 @@ internal sealed class HeadlessSync
             var recycleOverwritten = settings.GetBool(SettingsKeys.SyncRecycleOverwritten, AppDefaults.SyncRecycleOverwrittenDefault);
             var verify = settings.GetBool(SettingsKeys.SyncVerify, AppDefaults.SyncVerifyDefault);
             var report = sync.Execute(
-                new(result, SyncConflictPolicy.SkipUnresolved, SyncDeleteUi.Silent, verify, recycleOverwritten, AllowPermanentNetworkDelete: ShouldAllowPermanentNetworkDelete(profileId, options)),
+                new(result, SyncConflictPolicy.SkipUnresolved, SyncDeleteUi.Silent, verify, recycleOverwritten, ShouldAllowPermanentNetworkDelete(profileId, options)),
                 CancellationToken.None);
 
             stopwatch.Stop();
@@ -119,7 +119,15 @@ internal sealed class HeadlessSync
                 return null;
             }
 
-            return new(profile.Name, profile.Left.Trim(), profile.Right.Trim(), MapMode(profile.Mode), profile.Mirror, profile.Winner, profile.Exclusions, profile.PermanentNetworkDeleteTarget);
+            return new(
+                profile.Name,
+                profile.Left.Trim(),
+                profile.Right.Trim(),
+                MapMode(profile.Mode),
+                profile.Mirror,
+                profile.Winner,
+                profile.Exclusions,
+                profile.PermanentNetworkDeleteTarget);
         }
 
         var exclusions = settings.GetStringValue(SettingsKeys.SyncExclusions) ?? string.Empty;

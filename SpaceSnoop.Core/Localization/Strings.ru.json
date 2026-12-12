@@ -4,10 +4,8 @@
   "Size.MB": "МБ",
   "Size.GB": "ГБ",
   "Size.TB": "ТБ",
-
   "ScanSummary.ElapsedUnderTenth": "< {0:F1} с",
   "ScanSummary.ElapsedSeconds": "{0:F1} с",
-
   "NetworkError.FallbackTarget": "сетевой путь",
   "NetworkError.AccessDeniedElevated": "Нет доступа к «{0}»: сеанс администратора не видит временный вход Проводника. Сохраните учётные данные для сервера в Диспетчере учётных данных Windows или запустите SpaceSnoop без прав администратора – чтение $MFT для сети всё равно не используется.",
   "NetworkError.AccessDenied": "Нет доступа к «{0}». Проверьте права и учётные данные для сервера в Диспетчере учётных данных Windows.",
@@ -19,20 +17,16 @@
   "NetworkError.BadNetPathNoHost": "Сетевой путь «{0}» недоступен. Проверьте имя сервера и подключение к сети.",
   "NetworkError.BadNetPath": "Сервер «{0}» или путь «{1}» недоступен. Проверьте имя сервера и подключение к сети.",
   "NetworkError.BadNetName": "Сетевая папка «{0}» не найдена на сервере. Проверьте имя общей папки и права доступа.",
-
   "ScanRootLink.Describe": "Папка «{0}» – ссылка на другое место. Ссылки при сканировании не открываются, чтобы одни и те же файлы не посчитались дважды. Выберите папку, на которую она указывает.",
   "ScanRootLink.Unverified": "Не удалось проверить папку «{0}»: Windows не сообщила, куда она ведёт. Такие папки при сканировании не открываются, чтобы одни и те же файлы не посчитались дважды. Проверьте доступ к папке или выберите другую.",
-
   "SyncPlanFreshness.Applied": "План уже исполнен – выполните сравнение заново.",
   "SyncPlanFreshness.PartiallyAppliedCancelled": "План исполнен частично (отменён, ошибок: {0:N0}, расхождений проверки: {1:N0}) – выполните сравнение заново.",
   "SyncPlanFreshness.PartiallyApplied": "План исполнен частично (ошибок: {0:N0}, расхождений проверки: {1:N0}) – выполните сравнение заново.",
   "SyncPlanFreshness.InterruptedCancelled": "Прогон отменён, часть файлов могла быть перенесена – выполните сравнение заново.",
   "SyncPlanFreshness.Interrupted": "Прогон прерван ошибкой, часть файлов могла быть перенесена – выполните сравнение заново.",
   "SyncPlanFreshness.None": "Сравнение ещё не выполнялось.",
-
   "SyncRoots.Overlap": "Каталоги совпадают или вложены друг в друга – синхронизация невозможна.",
   "SyncRoots.UnresolvedLink": "Путь к каталогу проходит через ссылку, цель которой сейчас недоступна. Синхронизация отменена, пока ссылку нельзя проверить.",
-
   "RecycleBin.Unsupported": "Путь «{0}» не поддерживает корзину Windows – безопасное удаление в корзину невозможно.",
   "RecycleBin.EmptyPath": "Пустой путь на удаление.",
   "RecycleBin.EmptyPathInList": "Пустой путь в списке на удаление.",
@@ -42,7 +36,6 @@
   "RecycleBin.InvalidChar": "Путь содержит недопустимый символ.",
   "RecycleBin.TrailingSpaceOrDot": "Путь «{0}» содержит пробел или точку в конце имени – удаление в корзину отменено.",
   "RecycleBin.ShellChangedPath": "Оболочка Windows изменила путь «{0}» на «{1}» – удаление в корзину отменено.",
-
   "Tooltip.Name": "Название: {0}",
   "Tooltip.Path": "Путь: {0}",
   "Tooltip.Created": "Дата создания: {0}",
@@ -51,7 +44,6 @@
   "Tooltip.TotalSize": "Общий размер: {0}",
   "Tooltip.DirectoryFilesSize": "Размер файлов в директории: {0}",
   "Tooltip.ContainedCounts": "Вложенных файлов: {0:N0} · каталогов: {1:N0}",
-
   "Cleanup.Availability.Available": "доступна",
   "Cleanup.Availability.Missing": "каталога нет",
   "Cleanup.Availability.NeedsAdmin": "нужны права администратора",
@@ -150,7 +142,6 @@
   "Cleanup.Workload.PlanUsed": "План уже использован или принадлежит другому сеансу. Повторите проверку.",
   "Cleanup.Workload.PlanStale": "План устарел. Повторите проверку.",
   "Cleanup.Workload.ContextChanged": "SDK или список workloads изменились после проверки. Повторите проверку.",
-
   "Docker.Category.Images": "Образы",
   "Docker.Category.Containers": "Контейнеры",
   "Docker.Category.Volumes": "Тома",
@@ -245,7 +236,6 @@
   "Docker.Display.After": "После: логический размер {0}, занято на диске {1}.",
   "Docker.Display.StepOk": "OK",
   "Docker.Display.StepError": "Ошибка",
-
   "Archive.CaseCollision": "в архиве не отличить по регистру путь",
   "Archive.ZipInsideSource": "Архив для удаления исходника должен находиться вне исходного каталога.",
   "Archive.EntryCountMismatch": "файлов в архиве {0}, ожидалось {1}",
@@ -267,7 +257,6 @@
   "Archive.EntryChecksumMismatch": "«{0}»: контрольная сумма не сошлась",
   "Archive.VerifyFileReadFailed": "файл не прочитан для сверки с архивом «{0}»: {1}",
   "Archive.VerifyFileChanged": "после упаковки изменилось содержимое файла «{0}»",
-
   "SyncEngine.Verify.DestinationMissing": "приёмник отсутствует после копирования",
   "SyncEngine.Verify.SourceMissing": "источник исчез после копирования",
   "SyncEngine.Verify.ContentMismatch": "содержимое расходится после копирования",
@@ -290,7 +279,6 @@
   "SyncEngine.PermanentDelete.FileChanged": "Файл «{0}» изменился после сравнения – безвозвратное удаление отменено.",
   "SyncEngine.Log.Error": "  ОШИБКА: {0} ({1}): {2}",
   "SyncEngine.Log.Mismatch": "  РАСХОЖДЕНИЕ: {0} ({1}): {2}",
-
   "Mft.Stage.ReadingVolume": "Чтение $MFT тома {0}: {1} %",
   "Mft.Stage.ResolvingLinks": "Разбор связей тома {0}:",
   "Mft.Error.NotLocalVolume": "Путь {0} не лежит на локальном томе с буквой",

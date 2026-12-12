@@ -16,8 +16,6 @@ public sealed partial class ScheduleViewModel : ObservableObject, IPageHeader, I
     private Task? _refresh;
     private int _profileRevision;
 
-    internal string? HistoryDirectory { get; set; }
-
     public ISettingsStore Settings { get; }
 
     public IFilePicker FilePicker { get; }
@@ -57,6 +55,8 @@ public sealed partial class ScheduleViewModel : ObservableObject, IPageHeader, I
         Strings.Schedule_PageDescription;
 
     public string? RefreshTooltip => Strings.Schedule_RefreshTooltip;
+
+    internal string? HistoryDirectory { get; set; }
 
     ICommand IPageRefresh.RefreshCommand => RefreshStatusesCommand;
 
@@ -106,6 +106,55 @@ public sealed partial class ScheduleViewModel : ObservableObject, IPageHeader, I
         return _refresh;
     }
 
+    public void Persist()
+    {
+        _persisting = true;
+
+        try
+        {
+            SyncProfileStore.Save(Settings, Profiles.Select(profile => profile.ToModel()));
+        }
+        finally
+        {
+            _persisting = false;
+        }
+    }
+
+    public void RemoveProfile(SyncProfileViewModel profile)
+    {
+        Profiles.Remove(profile);
+        Persist();
+        _logger.ScheduleProfileRemoved(profile.DisplayName);
+    }
+
+    public void LogSaved(string name, bool enabled)
+    {
+        _logger.ScheduleProfileSaved(name, enabled);
+    }
+
+    public void LogRunNow(string name)
+    {
+        _logger.ScheduleProfileRunNow(name);
+    }
+
+    public void LogTaskFailed(string name, string error)
+    {
+        _logger.ScheduleTaskFailed(name, error);
+    }
+
+    internal void RemoveProfiles(IReadOnlyCollection<SyncProfileViewModel> removed)
+    {
+        if (removed.Count == 0)
+        {
+            return;
+        }
+
+        var deleted = removed.ToHashSet();
+        var kept = Profiles.Where(profile => !deleted.Contains(profile)).ToArray();
+        Profiles.ReplaceAll(kept);
+        Persist();
+    }
+
     private async Task RefreshProfilesAsync()
     {
         await EnsureMigratedAsync();
@@ -135,57 +184,7 @@ public sealed partial class ScheduleViewModel : ObservableObject, IPageHeader, I
                     break;
                 }
             }
-        }
-        while (revision != _profileRevision);
-    }
-
-    public void Persist()
-    {
-        _persisting = true;
-
-        try
-        {
-            SyncProfileStore.Save(Settings, Profiles.Select(profile => profile.ToModel()));
-        }
-        finally
-        {
-            _persisting = false;
-        }
-    }
-
-    public void RemoveProfile(SyncProfileViewModel profile)
-    {
-        Profiles.Remove(profile);
-        Persist();
-        _logger.ScheduleProfileRemoved(profile.DisplayName);
-    }
-
-    internal void RemoveProfiles(IReadOnlyCollection<SyncProfileViewModel> removed)
-    {
-        if (removed.Count == 0)
-        {
-            return;
-        }
-
-        var deleted = removed.ToHashSet();
-        var kept = Profiles.Where(profile => !deleted.Contains(profile)).ToArray();
-        Profiles.ReplaceAll(kept);
-        Persist();
-    }
-
-    public void LogSaved(string name, bool enabled)
-    {
-        _logger.ScheduleProfileSaved(name, enabled);
-    }
-
-    public void LogRunNow(string name)
-    {
-        _logger.ScheduleProfileRunNow(name);
-    }
-
-    public void LogTaskFailed(string name, string error)
-    {
-        _logger.ScheduleTaskFailed(name, error);
+        } while (revision != _profileRevision);
     }
 
     private void OnSettingsChanged(object? sender, string key)
@@ -318,8 +317,14 @@ public sealed partial class ScheduleViewModel : ObservableObject, IPageHeader, I
             var verify = SyncPlanNarrative.DescribeVerify(run.Verify, run.MismatchCount);
             var cancelled = run.Cancelled ? Strings.SyncLog_CancelledSuffix : string.Empty;
             var text = Strings.Format_SyncLog_Header(
-                run.Timestamp, Strings.SyncLog_Origin_Scheduled, name,
-                run.SuccessCount, run.ErrorCount, verify, cancelled);
+                run.Timestamp,
+                Strings.SyncLog_Origin_Scheduled,
+                name,
+                run.SuccessCount,
+                run.ErrorCount,
+                verify,
+                cancelled);
+
             entries.Add(new(text, run.HasErrors));
         }
 

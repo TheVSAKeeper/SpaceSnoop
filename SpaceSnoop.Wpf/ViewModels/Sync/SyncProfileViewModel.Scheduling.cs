@@ -5,7 +5,8 @@ namespace SpaceSnoop.Wpf.ViewModels.Sync;
 public sealed partial class SyncProfileViewModel
 {
     private bool _suppress;
-    private bool _confirmedEnabled;
+
+    public bool IsRemoving { get; private set; }
 
     internal int ProbeTimeoutMs { get; set; } = AppDefaults.PathProbeTimeoutMs;
 
@@ -13,11 +14,9 @@ public sealed partial class SyncProfileViewModel
 
     internal Task PendingEnable { get; private set; } = Task.CompletedTask;
 
-    internal bool HasConfirmedSchedule => _confirmedEnabled;
+    internal bool HasConfirmedSchedule { get; private set; }
 
     internal int StatusVersion { get; private set; }
-
-    public bool IsRemoving { get; private set; }
 
     internal string TaskName => SyncScheduler.TaskNameFor(Id);
 
@@ -53,7 +52,7 @@ public sealed partial class SyncProfileViewModel
     {
         _suppress = true;
         Enabled = value;
-        _confirmedEnabled = value;
+        HasConfirmedSchedule = value;
         _suppress = false;
     }
 
@@ -99,7 +98,7 @@ public sealed partial class SyncProfileViewModel
     {
         TimeSpan.TryParse(Time, CultureInfo.InvariantCulture, out var time);
 
-        return new(enabled ?? _confirmedEnabled, TaskName, ToModel().Interval, time, $"{AppInfo.SyncArgument} {Id}");
+        return new(enabled ?? HasConfirmedSchedule, TaskName, ToModel().Interval, time, $"{AppInfo.SyncArgument} {Id}");
     }
 
     private void ApplyScheduleOutcome(ScheduleOutcome outcome)
@@ -144,7 +143,7 @@ public sealed partial class SyncProfileViewModel
 
             if (reason is null)
             {
-                _confirmedEnabled = value;
+                HasConfirmedSchedule = value;
                 _parent.Persist();
                 await ApplyScheduleAsync();
                 return;

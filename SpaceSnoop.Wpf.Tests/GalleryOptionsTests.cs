@@ -17,17 +17,6 @@ public class GalleryOptionsTests
         AppThemes.Register();
     }
 
-    [TestCase("--culture", "pl-PL", "pl-PL")]
-    [TestCase("--language", "fr-ca", "fr-CA")]
-    public void Галерея_принимает_произвольный_тег_культуры(string key, string tag, string expected)
-    {
-        var options = GalleryOptions.Parse([key, tag], Default);
-
-        Assert.That(options.Arguments.Culture, Is.EqualTo(expected));
-        Assert.That(GalleryOptions.ReadCulture(["--themes", "dark", key, tag]).Name, Is.EqualTo(expected));
-        Assert.That(options.Arguments.Unknown, Is.Empty);
-    }
-
     [Test]
     public void Без_аргументов_снимаются_все_страницы_в_двух_темах()
     {
@@ -52,6 +41,20 @@ public class GalleryOptionsTests
         });
     }
 
+    [TestCase("--culture", "pl-PL", "pl-PL")]
+    [TestCase("--language", "fr-ca", "fr-CA")]
+    public void Галерея_принимает_произвольный_тег_культуры(string key, string tag, string expected)
+    {
+        var options = GalleryOptions.Parse([key, tag], Default);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(options.Arguments.Culture, Is.EqualTo(expected));
+            Assert.That(GalleryOptions.ReadCulture(["--themes", "dark", key, tag]).Name, Is.EqualTo(expected));
+            Assert.That(options.Arguments.Unknown, Is.Empty);
+        }
+    }
+
     [Test]
     public void Диалоги_разбираются_без_повторов_а_none_отключает_их_съёмку()
     {
@@ -70,6 +73,29 @@ public class GalleryOptionsTests
 
             Assert.That(off.Dialogs, Is.Empty);
             Assert.That(off.Arguments.Unknown, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void Зарегистрированная_дополнительная_тема_снимается_по_ключу()
+    {
+        const string theme = "gallery-test-theme";
+        ThemeManager.Register(
+            ThemeManager.DefaultDark with
+            {
+                Key = theme,
+            });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(GalleryOptions.Parse([], Default).Themes, Does.Not.Contain(theme));
+            Assert.That(
+                GalleryOptions.Parse(["--themes", theme], Default).Themes,
+                Is.EqualTo(
+                    new[]
+                    {
+                        theme,
+                    }));
         });
     }
 
@@ -150,6 +176,36 @@ public class GalleryOptionsTests
     }
 
     [Test]
+    public async Task Параллельные_запуски_галереи_используют_разные_деревья_для_сканирования_и_сравнения()
+    {
+        var first = Task.Run(GalleryFixtures.Create);
+        var second = Task.Run(GalleryFixtures.Create);
+
+        try
+        {
+            await Task.WhenAll(first, second);
+            var firstFixture = await first;
+            var secondFixture = await second;
+            var probe = Guid.NewGuid().ToString("N");
+            await File.WriteAllTextAsync(Path.Combine(firstFixture.Left, probe), "только в первом запуске");
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(firstFixture.Root, Is.Not.EqualTo(secondFixture.Root).IgnoreCase);
+                Assert.That(Directory.Exists(secondFixture.Left), Is.True);
+                Assert.That(File.Exists(Path.Combine(secondFixture.Left, probe)), Is.False);
+                Assert.That(firstFixture.Right, Is.Not.EqualTo(secondFixture.Right).IgnoreCase);
+                Assert.That(Directory.Exists(secondFixture.Right), Is.True);
+            }
+        }
+        finally
+        {
+            DeleteIfCreated(first);
+            DeleteIfCreated(second);
+        }
+    }
+
+    [Test]
     public void Подсказки_разбираются_отдельно_от_диалогов()
     {
         var picked = GalleryOptions.Parse(["--tips", "treemap-corner,treemap-corner"], Default);
@@ -226,24 +282,6 @@ public class GalleryOptionsTests
     }
 
     [Test]
-    public void Зарегистрированная_дополнительная_тема_снимается_по_ключу()
-    {
-        const string theme = "gallery-test-theme";
-        ThemeManager.Register(ThemeManager.DefaultDark with { Key = theme });
-        Assert.Multiple(() =>
-        {
-            Assert.That(GalleryOptions.Parse([], Default).Themes, Does.Not.Contain(theme));
-            Assert.That(
-                GalleryOptions.Parse(["--themes", theme], Default).Themes,
-                Is.EqualTo(
-                    new[]
-                    {
-                        theme,
-                    }));
-        });
-    }
-
-    [Test]
     public void Целиком_незнакомый_список_откатывается_к_дефолту()
     {
         var options = GalleryOptions.Parse(["--pages", "неон", "--themes", "сепия"], Default);
@@ -253,36 +291,6 @@ public class GalleryOptionsTests
             Assert.That(options.Pages, Is.EqualTo(SectionKey.All));
             Assert.That(options.Themes, Is.EqualTo(GalleryOptions.DefaultThemes));
         });
-    }
-
-    [Test]
-    public async Task Параллельные_запуски_галереи_используют_разные_деревья_для_сканирования_и_сравнения()
-    {
-        var first = Task.Run(GalleryFixtures.Create);
-        var second = Task.Run(GalleryFixtures.Create);
-
-        try
-        {
-            await Task.WhenAll(first, second);
-            var firstFixture = await first;
-            var secondFixture = await second;
-            var probe = Guid.NewGuid().ToString("N");
-            await File.WriteAllTextAsync(Path.Combine(firstFixture.Left, probe), "только в первом запуске");
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(firstFixture.Root, Is.Not.EqualTo(secondFixture.Root).IgnoreCase);
-                Assert.That(Directory.Exists(secondFixture.Left), Is.True);
-                Assert.That(File.Exists(Path.Combine(secondFixture.Left, probe)), Is.False);
-                Assert.That(firstFixture.Right, Is.Not.EqualTo(secondFixture.Right).IgnoreCase);
-                Assert.That(Directory.Exists(secondFixture.Right), Is.True);
-            }
-        }
-        finally
-        {
-            DeleteIfCreated(first);
-            DeleteIfCreated(second);
-        }
     }
 
     private static void DeleteIfCreated(Task<GalleryFixture> fixture)

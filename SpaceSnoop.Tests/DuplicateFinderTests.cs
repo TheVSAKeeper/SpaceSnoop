@@ -46,10 +46,9 @@ public class DuplicateFinderTests
             Assert.That(
                 report.Groups[0].Members.Select(static x => x.Kind),
                 Is.EquivalentTo(
-                    new[]
-                    {
-                        DuplicateMemberKind.Copy, DuplicateMemberKind.HardLink,
-                    }));
+                [
+                    DuplicateMemberKind.Copy, DuplicateMemberKind.HardLink,
+                ]));
 
             Assert.That(report.Groups[0].DistinctFiles, Is.EqualTo(1));
             Assert.That(report.ReclaimableBytes, Is.Zero);

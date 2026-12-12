@@ -7,17 +7,6 @@ namespace SpaceSnoop.Wpf.Tests;
 public class XamlBindingRuleTests
 {
     [Test]
-    public void Видимый_текст_XAML_берётся_из_каталога()
-    {
-        var frontend = Frontend();
-        var offenders = MarkupFiles(frontend)
-            .SelectMany(file => LocalizedMarkupRule.Find(file, frontend))
-            .ToList();
-
-        Assert.That(offenders, Is.Empty, () => RuleViolation.Report(offenders));
-    }
-
-    [Test]
     public void Pack_URI_несёт_имя_сборки()
     {
         var frontend = Frontend();
@@ -28,7 +17,19 @@ public class XamlBindingRuleTests
         Assert.That(
             offenders,
             Is.Empty,
-            () => $"Запись без ;component/ резолвится через Application.ResourceAssembly, а в тест-процессе это testhost – ресурс не находится:{Environment.NewLine}{RuleViolation.Report(offenders)}");
+            () =>
+                $"Запись без ;component/ резолвится через Application.ResourceAssembly, а в тест-процессе это testhost – ресурс не находится:{Environment.NewLine}{RuleViolation.Report(offenders)}");
+    }
+
+    [Test]
+    public void Видимый_текст_XAML_берётся_из_каталога()
+    {
+        var frontend = Frontend();
+        var offenders = MarkupFiles(frontend)
+            .SelectMany(file => LocalizedMarkupRule.Find(file, frontend))
+            .ToList();
+
+        Assert.That(offenders, Is.Empty, () => RuleViolation.Report(offenders));
     }
 
     [Test]
@@ -42,7 +43,8 @@ public class XamlBindingRuleTests
         Assert.That(
             offenders,
             Is.Empty,
-            () => $"Привязка Value без Mode=OneWay бросает InvalidOperationException при отрисовке, если свойство только для чтения:{Environment.NewLine}{RuleViolation.Report(offenders)}");
+            () =>
+                $"Привязка Value без Mode=OneWay бросает InvalidOperationException при отрисовке, если свойство только для чтения:{Environment.NewLine}{RuleViolation.Report(offenders)}");
     }
 
     private static IEnumerable<string> MarkupFiles(string frontend)

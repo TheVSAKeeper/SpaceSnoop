@@ -23,32 +23,6 @@ namespace SpaceSnoop.Wpf.Tests;
 
 public partial class BindingSmokeTests
 {
-    [Test]
-    public void Раскрытие_причины_обновляется_из_модели_и_обратно()
-    {
-        var issue = CleanupIssue.From("«C:\\Temp\\файл.tmp»: файл изменился после обхода");
-        var expander = new Expander();
-        try
-        {
-            expander.SetBinding(Expander.IsExpandedProperty, new Binding(nameof(CleanupIssue.IsExpanded))
-            {
-                Source = issue,
-                Mode = BindingMode.TwoWay,
-            });
-
-            issue.IsExpanded = true;
-            Settle();
-            Assert.That(expander.IsExpanded, Is.True);
-
-            expander.SetCurrentValue(Expander.IsExpandedProperty, false);
-            Assert.That(issue.IsExpanded, Is.False);
-        }
-        finally
-        {
-            BindingOperations.ClearAllBindings(expander);
-        }
-    }
-
     [TestCase(AppThemes.LightKey, 1, 900, 600, false)]
     [TestCase(AppThemes.DarkKey, 1, 900, 600, false)]
     [TestCase(AppThemes.LightKey, 1.6, 900, 600, false)]
@@ -197,6 +171,34 @@ public partial class BindingSmokeTests
             (_window.Width, _window.Height) = (width, height);
             ThemeManager.Apply(AppThemes.LightKey);
             Settle();
+        }
+    }
+
+    [Test]
+    public void Раскрытие_причины_обновляется_из_модели_и_обратно()
+    {
+        var issue = CleanupIssue.From("«C:\\Temp\\файл.tmp»: файл изменился после обхода");
+        var expander = new Expander();
+        try
+        {
+            expander.SetBinding(
+                Expander.IsExpandedProperty,
+                new Binding(nameof(CleanupIssue.IsExpanded))
+                {
+                    Source = issue,
+                    Mode = BindingMode.TwoWay,
+                });
+
+            issue.IsExpanded = true;
+            Settle();
+            Assert.That(expander.IsExpanded, Is.True);
+
+            expander.SetCurrentValue(Expander.IsExpandedProperty, false);
+            Assert.That(issue.IsExpanded, Is.False);
+        }
+        finally
+        {
+            BindingOperations.ClearAllBindings(expander);
         }
     }
 

@@ -26,6 +26,251 @@ public class MftBitmapTests
         LowResidentOffset = 5,
     }
 
+    [TestCase((ushort)2, 0, (ushort)1, TestName = "AttributeListBitmap_StaleExtensionSequence_FallsBackToFullRead")]
+    [TestCase((ushort)1, 42, (ushort)1, TestName = "AttributeListBitmap_ForeignBaseRecordNumber_FallsBackToFullRead")]
+    [TestCase((ushort)1, 0, (ushort)2, TestName = "AttributeListBitmap_ForeignBaseRecordSequence_FallsBackToFullRead")]
+    public void AttributeListBitmap_InvalidExtensionOwnershipOrSequence_FallsBackToFullRead(
+        ushort extensionSequence,
+        int baseRecord,
+        ushort baseSequence)
+    {
+        const int records = 256;
+        var bitmap = new byte[records / 8];
+        SetBit(bitmap, 0);
+        SetBit(bitmap, MftLayout.RootRecord);
+        SetBit(bitmap, 20);
+        SetBit(bitmap, 220);
+
+        var mftClusters = ((records * (long)RecordSize) + ClusterSize - 1) / ClusterSize;
+        var bitmapCluster = FirstCluster + mftClusters + 4;
+        const int bitmapExtRecord = 10;
+
+        var image = BuildImageWithCustomSelf(
+            records,
+            (self, img) =>
+            {
+                var ext = new CustomRecordBuilder(RecordSize, BytesPerSector)
+                    .WithSequence(extensionSequence)
+                    .ExtensionOf(baseRecord, baseSequence)
+                    .NonResident(MftLayout.AttributeBitmap, bitmap.Length, 0, EncodeRuns([new(bitmapCluster, 1)]));
+
+                WriteLogical(img, bitmapExtRecord * (long)RecordSize, ext.Build(), [new(FirstCluster, mftClusters)]);
+                bitmap.CopyTo(img.AsSpan((int)(bitmapCluster * ClusterSize)));
+
+                self.AttributeList(
+                    new(MftLayout.AttributeData, 0, 0),
+                    new(MftLayout.AttributeBitmap, 0, bitmapExtRecord));
+            },
+            builder =>
+            {
+                builder[MftLayout.RootRecord] = MakeDir(MftLayout.RootRecord, ".");
+                builder[20] = MakeFile(MftLayout.RootRecord, "head.bin", 100);
+                builder[100] = MakeFile(MftLayout.RootRecord, "unmarked-in-stale-bitmap.bin", 888);
+                builder[220] = MakeFile(MftLayout.RootRecord, "tail.bin", 400);
+            });
+
+        var table = MftReader.Read(new MftMemoryVolume(image), Letter, 2, 4096, null, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(table.Entries[100].Present, Is.True);
+            Assert.That(table.GetName(100), Is.EqualTo("unmarked-in-stale-bitmap.bin"));
+            Assert.That(table.Entries[100].Size, Is.EqualTo(888));
+            Assert.That(table.GetName(20), Is.EqualTo("head.bin"));
+            Assert.That(table.GetName(220), Is.EqualTo("tail.bin"));
+            Assert.That(table.Statistics.RecordsScanned, Is.EqualTo(records));
+        }
+    }
+
+    [TestCase(false, TestName = "AttributeListBitmap_SingleExtentInExtensionRecord_SkipsZeroRanges")]
+    [TestCase(true, TestName = "AttributeListBitmap_SplitAcrossBaseAndExtensionRecord_SkipsZeroRanges")]
+    public void AttributeListBitmap_ReadsAndSkipsZeroRanges(bool splitAcrossTwoClusters)
+    {
+        const int records = 256;
+        var bitmap = new byte[ClusterSize + (records / 8)];
+        SetBit(bitmap, 0);
+        SetBit(bitmap, MftLayout.RootRecord);
+        SetBit(bitmap, 20);
+        SetBit(bitmap, 220);
+
+        var mftClusters = ((records * (long)RecordSize) + ClusterSize - 1) / ClusterSize;
+        var bitmapCluster0 = FirstCluster + mftClusters + 4;
+        var bitmapCluster1 = bitmapCluster0 + 2;
+        const int bitmapExtRecord0 = 10;
+        const int bitmapExtRecord1 = 11;
+
+        var image = BuildImageWithCustomSelf(
+            records,
+            (self, img) =>
+            {
+                if (!splitAcrossTwoClusters)
+                {
+                    var ext = new CustomRecordBuilder(RecordSize, BytesPerSector)
+                        .ExtensionOf(0)
+                        .NonResident(MftLayout.AttributeBitmap, bitmap.Length, 0, EncodeRuns([new(bitmapCluster0, 2)]));
+
+                    WriteLogical(img, bitmapExtRecord0 * (long)RecordSize, ext.Build(), [new(FirstCluster, mftClusters)]);
+                    bitmap.AsSpan(0, records / 8).CopyTo(img.AsSpan((int)(bitmapCluster0 * ClusterSize)));
+
+                    self.AttributeList(
+                        new(MftLayout.AttributeData, 0, 0),
+                        new(MftLayout.AttributeBitmap, 0, bitmapExtRecord0));
+                }
+                else
+                {
+                    bitmap.AsSpan(0, ClusterSize).CopyTo(img.AsSpan((int)(bitmapCluster0 * ClusterSize)));
+                    bitmap.AsSpan(ClusterSize, records / 8).CopyTo(img.AsSpan((int)(bitmapCluster1 * ClusterSize)));
+
+                    var ext = new CustomRecordBuilder(RecordSize, BytesPerSector)
+                        .ExtensionOf(0)
+                        .NonResident(MftLayout.AttributeBitmap, 0, 1, EncodeRuns([new(bitmapCluster1, 1)]));
+
+                    WriteLogical(img, bitmapExtRecord1 * (long)RecordSize, ext.Build(), [new(FirstCluster, mftClusters)]);
+
+                    self.AttributeList(
+                            new(MftLayout.AttributeData, 0, 0),
+                            new(MftLayout.AttributeBitmap, 0, 0),
+                            new(MftLayout.AttributeBitmap, 1, bitmapExtRecord1))
+                        .NonResident(MftLayout.AttributeBitmap, records / 8, 0, EncodeRuns([new(bitmapCluster0, 1)]));
+                }
+            },
+            builder =>
+            {
+                builder[MftLayout.RootRecord] = MakeDir(MftLayout.RootRecord, ".");
+                builder[20] = MakeFile(MftLayout.RootRecord, "head.bin", 100);
+                builder[100] = MakeFile(MftLayout.RootRecord, "skipped.bin", 888);
+                builder[220] = MakeFile(MftLayout.RootRecord, "tail.bin", 400);
+            });
+
+        var readOffsets = new List<long>();
+        var table = MftReader.Read(new OffsetRecordingVolume(image, readOffsets), Letter, 2, 4096, null, CancellationToken.None);
+
+        var mftBaseOffset = FirstCluster * (long)ClusterSize;
+        var skippedStart = mftBaseOffset + (64L * RecordSize);
+        var skippedEnd = mftBaseOffset + (128L * RecordSize);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(readOffsets.Any(offset => offset >= skippedStart && offset < skippedEnd), Is.False);
+            Assert.That(table.Entries[100].Present, Is.False);
+            Assert.That(table.GetName(20), Is.EqualTo("head.bin"));
+            Assert.That(table.GetName(220), Is.EqualTo("tail.bin"));
+            Assert.That(table.Statistics.RecordsScanned, Is.EqualTo(records));
+        }
+    }
+
+    [TestCase(CorruptBitmapKind.OversizedResident, TestName = "CorruptBitmap_OversizedResident_FallsBackToFullRead")]
+    [TestCase(CorruptBitmapKind.TruncatedNonResidentRuns, TestName = "CorruptBitmap_TruncatedRuns_FallsBackToFullRead")]
+    [TestCase(CorruptBitmapKind.NonResidentSizeTooLarge, TestName = "CorruptBitmap_HugeRealSize_FallsBackToFullRead")]
+    [TestCase(CorruptBitmapKind.RunOutsidePartition, TestName = "CorruptBitmap_OutOfPartitionRun_FallsBackToFullRead")]
+    [TestCase(CorruptBitmapKind.LowResidentOffset, TestName = "CorruptBitmap_LowResidentOffset_FallsBackToFullRead")]
+    public void CorruptOrOutOfPartitionBitmap_FallsBackSilentlyToFullRead(CorruptBitmapKind kind)
+    {
+        const int records = 128;
+        var mftClusters = ((records * (long)RecordSize) + ClusterSize - 1) / ClusterSize;
+        var validBitmapCluster = FirstCluster + mftClusters + 4;
+        var outOfPartitionCluster = validBitmapCluster + 100;
+
+        var image = BuildImageWithCustomSelf(
+            records,
+            (self, _) =>
+            {
+                switch (kind)
+                {
+                    case CorruptBitmapKind.OversizedResident:
+                        self.OversizedResident(MftLayout.AttributeBitmap, 8192);
+                        break;
+
+                    case CorruptBitmapKind.TruncatedNonResidentRuns:
+                        self.NonResident(MftLayout.AttributeBitmap, 16, 0, [0x44, 0x01, 0x00, 0x00, 0x00]);
+                        break;
+
+                    case CorruptBitmapKind.NonResidentSizeTooLarge:
+                        self.NonResident(MftLayout.AttributeBitmap, 100_000_000_000L, 0, EncodeRuns([new(validBitmapCluster, 1)]));
+                        break;
+
+                    case CorruptBitmapKind.RunOutsidePartition:
+                        self.NonResident(MftLayout.AttributeBitmap, 16, 0, EncodeRuns([new(outOfPartitionCluster, 1)]));
+                        break;
+
+                    case CorruptBitmapKind.LowResidentOffset:
+                        self.ResidentWithValueOffset(MftLayout.AttributeBitmap, 0, records / 8);
+                        break;
+                }
+            },
+            builder =>
+            {
+                builder[MftLayout.RootRecord] = MakeDir(MftLayout.RootRecord, ".");
+                builder[20] = MakeFile(MftLayout.RootRecord, "first.bin", 100);
+                builder[90] = MakeFile(MftLayout.RootRecord, "second.bin", 250);
+            });
+
+        var partitionExtentLength = kind == CorruptBitmapKind.RunOutsidePartition
+            ? (validBitmapCluster + 8) * ClusterSize
+            : (long?)null;
+
+        var table = MftReader.Read(
+            new MftMemoryVolume(image),
+            Letter,
+            2,
+            4096,
+            null,
+            null,
+            partitionExtentLength,
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(table.GetName(20), Is.EqualTo("first.bin"));
+            Assert.That(table.GetName(90), Is.EqualTo("second.bin"));
+            Assert.That(table.Entries[90].Size, Is.EqualTo(250));
+            Assert.That(table.Statistics.RecordsScanned, Is.EqualTo(records));
+            Assert.That(table.Statistics.Damaged, Is.Zero);
+        }
+    }
+
+    [Test]
+    public void NonResidentBitmap_RealUnbufferedFileVolume_SkipsZeroRangesAndMatchesTotals()
+    {
+        const int records = 320;
+        var bitmap = new byte[records / 8];
+        SetBit(bitmap, 0);
+        SetBit(bitmap, MftLayout.RootRecord);
+        SetBit(bitmap, 20);
+        SetBit(bitmap, 260);
+
+        var mftClusters = ((records * (long)RecordSize) + ClusterSize - 1) / ClusterSize;
+        var bitmapCluster = FirstCluster + mftClusters + 4;
+
+        var image = BuildImageWithCustomSelf(
+            records,
+            (self, img) =>
+            {
+                bitmap.CopyTo(img.AsSpan((int)(bitmapCluster * ClusterSize)));
+                self.NonResident(MftLayout.AttributeBitmap, bitmap.Length, 0, EncodeRuns([new(bitmapCluster, 1)]));
+            },
+            builder =>
+            {
+                builder[MftLayout.RootRecord] = MakeDir(MftLayout.RootRecord, ".");
+                builder[20] = MakeFile(MftLayout.RootRecord, "active-head.bin", 1200);
+                builder[140] = MakeFile(MftLayout.RootRecord, "unmarked-middle.bin", 7777);
+                builder[260] = MakeFile(MftLayout.RootRecord, "active-tail.bin", 2300);
+            });
+
+        using var file = new MftImageFile(image);
+        using var volume = MftFileVolume.Open(file.Path, "T:");
+        var scanner = new MftScanner();
+        var result = scanner.Calculate(volume, new(@"T:\"), Letter, 4, 4096, null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.IsComplete, Is.True);
+            Assert.That(result.Root.TotalFileCount, Is.EqualTo(2));
+            Assert.That(result.Root.TotalSize, Is.EqualTo(3500));
+            Assert.That(result.DamagedRecords, Is.Zero);
+        }
+    }
+
     [TestCase(1, TestName = "ResidentBitmap_SingleThread_SkipsMultiChunkZeroGapAndZerosSkippedSlots")]
     [TestCase(4, TestName = "ResidentBitmap_MultiThread_SkipsMultiChunkZeroGapAndZerosSkippedSlots")]
     public void ResidentBitmap_SkipsZeroGapsAndCoalescesSingleChunkGap(int threads)
@@ -97,123 +342,6 @@ public class MftBitmapTests
     }
 
     [Test]
-    public void NonResidentBitmap_RealUnbufferedFileVolume_SkipsZeroRangesAndMatchesTotals()
-    {
-        const int records = 320;
-        var bitmap = new byte[records / 8];
-        SetBit(bitmap, 0);
-        SetBit(bitmap, MftLayout.RootRecord);
-        SetBit(bitmap, 20);
-        SetBit(bitmap, 260);
-
-        var mftClusters = ((records * (long)RecordSize) + ClusterSize - 1) / ClusterSize;
-        var bitmapCluster = FirstCluster + mftClusters + 4;
-
-        var image = BuildImageWithCustomSelf(
-            records,
-            (self, img) =>
-            {
-                bitmap.CopyTo(img.AsSpan((int)(bitmapCluster * ClusterSize)));
-                self.NonResident(MftLayout.AttributeBitmap, bitmap.Length, 0, EncodeRuns([new(bitmapCluster, 1)]));
-            },
-            builder =>
-            {
-                builder[MftLayout.RootRecord] = MakeDir(MftLayout.RootRecord, ".");
-                builder[20] = MakeFile(MftLayout.RootRecord, "active-head.bin", 1200);
-                builder[140] = MakeFile(MftLayout.RootRecord, "unmarked-middle.bin", 7777);
-                builder[260] = MakeFile(MftLayout.RootRecord, "active-tail.bin", 2300);
-            });
-
-        using var file = new MftImageFile(image);
-        using var volume = MftFileVolume.Open(file.Path, "T:");
-        var scanner = new MftScanner();
-        var result = scanner.Calculate(volume, new DirectoryInfo(@"T:\"), Letter, 4, 4096, null);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(result.IsComplete, Is.True);
-            Assert.That(result.Root.TotalFileCount, Is.EqualTo(2));
-            Assert.That(result.Root.TotalSize, Is.EqualTo(3500));
-            Assert.That(result.DamagedRecords, Is.Zero);
-        }
-    }
-
-    [TestCase(false, TestName = "AttributeListBitmap_SingleExtentInExtensionRecord_SkipsZeroRanges")]
-    [TestCase(true, TestName = "AttributeListBitmap_SplitAcrossBaseAndExtensionRecord_SkipsZeroRanges")]
-    public void AttributeListBitmap_ReadsAndSkipsZeroRanges(bool splitAcrossTwoClusters)
-    {
-        const int records = 256;
-        var bitmap = new byte[ClusterSize + (records / 8)];
-        SetBit(bitmap, 0);
-        SetBit(bitmap, MftLayout.RootRecord);
-        SetBit(bitmap, 20);
-        SetBit(bitmap, 220);
-
-        var mftClusters = ((records * (long)RecordSize) + ClusterSize - 1) / ClusterSize;
-        var bitmapCluster0 = FirstCluster + mftClusters + 4;
-        var bitmapCluster1 = bitmapCluster0 + 2;
-        const int bitmapExtRecord0 = 10;
-        const int bitmapExtRecord1 = 11;
-
-        var image = BuildImageWithCustomSelf(
-            records,
-            (self, img) =>
-            {
-                if (!splitAcrossTwoClusters)
-                {
-                    var ext = new CustomRecordBuilder(RecordSize, BytesPerSector)
-                        .ExtensionOf(0)
-                        .NonResident(MftLayout.AttributeBitmap, bitmap.Length, 0, EncodeRuns([new(bitmapCluster0, 2)]));
-                    WriteLogical(img, bitmapExtRecord0 * (long)RecordSize, ext.Build(), [new(FirstCluster, mftClusters)]);
-                    bitmap.AsSpan(0, records / 8).CopyTo(img.AsSpan((int)(bitmapCluster0 * ClusterSize)));
-
-                    self.AttributeList(
-                        new(MftLayout.AttributeData, 0, 0),
-                        new(MftLayout.AttributeBitmap, 0, bitmapExtRecord0));
-                }
-                else
-                {
-                    bitmap.AsSpan(0, ClusterSize).CopyTo(img.AsSpan((int)(bitmapCluster0 * ClusterSize)));
-                    bitmap.AsSpan(ClusterSize, records / 8).CopyTo(img.AsSpan((int)(bitmapCluster1 * ClusterSize)));
-
-                    var ext = new CustomRecordBuilder(RecordSize, BytesPerSector)
-                        .ExtensionOf(0)
-                        .NonResident(MftLayout.AttributeBitmap, 0, 1, EncodeRuns([new(bitmapCluster1, 1)]));
-                    WriteLogical(img, bitmapExtRecord1 * (long)RecordSize, ext.Build(), [new(FirstCluster, mftClusters)]);
-
-                    self.AttributeList(
-                            new(MftLayout.AttributeData, 0, 0),
-                            new(MftLayout.AttributeBitmap, 0, 0),
-                            new(MftLayout.AttributeBitmap, 1, bitmapExtRecord1))
-                        .NonResident(MftLayout.AttributeBitmap, records / 8, 0, EncodeRuns([new(bitmapCluster0, 1)]));
-                }
-            },
-            builder =>
-            {
-                builder[MftLayout.RootRecord] = MakeDir(MftLayout.RootRecord, ".");
-                builder[20] = MakeFile(MftLayout.RootRecord, "head.bin", 100);
-                builder[100] = MakeFile(MftLayout.RootRecord, "skipped.bin", 888);
-                builder[220] = MakeFile(MftLayout.RootRecord, "tail.bin", 400);
-            });
-
-        var readOffsets = new List<long>();
-        var table = MftReader.Read(new OffsetRecordingVolume(image, readOffsets), Letter, 2, 4096, null, CancellationToken.None);
-
-        var mftBaseOffset = FirstCluster * (long)ClusterSize;
-        var skippedStart = mftBaseOffset + (64L * RecordSize);
-        var skippedEnd = mftBaseOffset + (128L * RecordSize);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(readOffsets.Any(offset => offset >= skippedStart && offset < skippedEnd), Is.False);
-            Assert.That(table.Entries[100].Present, Is.False);
-            Assert.That(table.GetName(20), Is.EqualTo("head.bin"));
-            Assert.That(table.GetName(220), Is.EqualTo("tail.bin"));
-            Assert.That(table.Statistics.RecordsScanned, Is.EqualTo(records));
-        }
-    }
-
-    [Test]
     public void ShortBitmap_TreatsTailBeyondBitmapLengthAsActive()
     {
         const int records = 256;
@@ -251,134 +379,17 @@ public class MftBitmapTests
         }
     }
 
-    [TestCase(CorruptBitmapKind.OversizedResident, TestName = "CorruptBitmap_OversizedResident_FallsBackToFullRead")]
-    [TestCase(CorruptBitmapKind.TruncatedNonResidentRuns, TestName = "CorruptBitmap_TruncatedRuns_FallsBackToFullRead")]
-    [TestCase(CorruptBitmapKind.NonResidentSizeTooLarge, TestName = "CorruptBitmap_HugeRealSize_FallsBackToFullRead")]
-    [TestCase(CorruptBitmapKind.RunOutsidePartition, TestName = "CorruptBitmap_OutOfPartitionRun_FallsBackToFullRead")]
-    [TestCase(CorruptBitmapKind.LowResidentOffset, TestName = "CorruptBitmap_LowResidentOffset_FallsBackToFullRead")]
-    public void CorruptOrOutOfPartitionBitmap_FallsBackSilentlyToFullRead(CorruptBitmapKind kind)
-    {
-        const int records = 128;
-        var mftClusters = ((records * (long)RecordSize) + ClusterSize - 1) / ClusterSize;
-        var validBitmapCluster = FirstCluster + mftClusters + 4;
-        var outOfPartitionCluster = validBitmapCluster + 100;
-
-        var image = BuildImageWithCustomSelf(
-            records,
-            (self, _) =>
-            {
-                switch (kind)
-                {
-                    case CorruptBitmapKind.OversizedResident:
-                        self.OversizedResident(MftLayout.AttributeBitmap, 8192);
-                        break;
-                    case CorruptBitmapKind.TruncatedNonResidentRuns:
-                        self.NonResident(MftLayout.AttributeBitmap, 16, 0, [0x44, 0x01, 0x00, 0x00, 0x00]);
-                        break;
-                    case CorruptBitmapKind.NonResidentSizeTooLarge:
-                        self.NonResident(MftLayout.AttributeBitmap, 100_000_000_000L, 0, EncodeRuns([new(validBitmapCluster, 1)]));
-                        break;
-                    case CorruptBitmapKind.RunOutsidePartition:
-                        self.NonResident(MftLayout.AttributeBitmap, 16, 0, EncodeRuns([new(outOfPartitionCluster, 1)]));
-                        break;
-                    case CorruptBitmapKind.LowResidentOffset:
-                        self.ResidentWithValueOffset(MftLayout.AttributeBitmap, valueOffset: 0, declaredValueBytes: (uint)(records / 8));
-                        break;
-                }
-            },
-            builder =>
-            {
-                builder[MftLayout.RootRecord] = MakeDir(MftLayout.RootRecord, ".");
-                builder[20] = MakeFile(MftLayout.RootRecord, "first.bin", 100);
-                builder[90] = MakeFile(MftLayout.RootRecord, "second.bin", 250);
-            });
-
-        var partitionExtentLength = kind == CorruptBitmapKind.RunOutsidePartition
-            ? (validBitmapCluster + 8) * (long)ClusterSize
-            : (long?)null;
-
-        var table = MftReader.Read(
-            new MftMemoryVolume(image),
-            Letter,
-            2,
-            4096,
-            null,
-            prefetchedBoot: null,
-            partitionExtentLength,
-            CancellationToken.None);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(table.GetName(20), Is.EqualTo("first.bin"));
-            Assert.That(table.GetName(90), Is.EqualTo("second.bin"));
-            Assert.That(table.Entries[90].Size, Is.EqualTo(250));
-            Assert.That(table.Statistics.RecordsScanned, Is.EqualTo(records));
-            Assert.That(table.Statistics.Damaged, Is.Zero);
-        }
-    }
-
-    [TestCase((ushort)2, 0, (ushort)1, TestName = "AttributeListBitmap_StaleExtensionSequence_FallsBackToFullRead")]
-    [TestCase((ushort)1, 42, (ushort)1, TestName = "AttributeListBitmap_ForeignBaseRecordNumber_FallsBackToFullRead")]
-    [TestCase((ushort)1, 0, (ushort)2, TestName = "AttributeListBitmap_ForeignBaseRecordSequence_FallsBackToFullRead")]
-    public void AttributeListBitmap_InvalidExtensionOwnershipOrSequence_FallsBackToFullRead(
-        ushort extensionSequence,
-        int baseRecord,
-        ushort baseSequence)
-    {
-        const int records = 256;
-        var bitmap = new byte[records / 8];
-        SetBit(bitmap, 0);
-        SetBit(bitmap, MftLayout.RootRecord);
-        SetBit(bitmap, 20);
-        SetBit(bitmap, 220);
-
-        var mftClusters = ((records * (long)RecordSize) + ClusterSize - 1) / ClusterSize;
-        var bitmapCluster = FirstCluster + mftClusters + 4;
-        const int bitmapExtRecord = 10;
-
-        var image = BuildImageWithCustomSelf(
-            records,
-            (self, img) =>
-            {
-                var ext = new CustomRecordBuilder(RecordSize, BytesPerSector)
-                    .WithSequence(extensionSequence)
-                    .ExtensionOf(baseRecord, baseSequence)
-                    .NonResident(MftLayout.AttributeBitmap, bitmap.Length, 0, EncodeRuns([new(bitmapCluster, 1)]));
-                WriteLogical(img, bitmapExtRecord * (long)RecordSize, ext.Build(), [new(FirstCluster, mftClusters)]);
-                bitmap.CopyTo(img.AsSpan((int)(bitmapCluster * ClusterSize)));
-
-                self.AttributeList(
-                    new(MftLayout.AttributeData, 0, 0),
-                    new(MftLayout.AttributeBitmap, 0, bitmapExtRecord));
-            },
-            builder =>
-            {
-                builder[MftLayout.RootRecord] = MakeDir(MftLayout.RootRecord, ".");
-                builder[20] = MakeFile(MftLayout.RootRecord, "head.bin", 100);
-                builder[100] = MakeFile(MftLayout.RootRecord, "unmarked-in-stale-bitmap.bin", 888);
-                builder[220] = MakeFile(MftLayout.RootRecord, "tail.bin", 400);
-            });
-
-        var table = MftReader.Read(new MftMemoryVolume(image), Letter, 2, 4096, null, CancellationToken.None);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(table.Entries[100].Present, Is.True);
-            Assert.That(table.GetName(100), Is.EqualTo("unmarked-in-stale-bitmap.bin"));
-            Assert.That(table.Entries[100].Size, Is.EqualTo(888));
-            Assert.That(table.GetName(20), Is.EqualTo("head.bin"));
-            Assert.That(table.GetName(220), Is.EqualTo("tail.bin"));
-            Assert.That(table.Statistics.RecordsScanned, Is.EqualTo(records));
-        }
-    }
-
     private static byte[] BuildImageWithCustomSelf(
         int records,
         Action<CustomRecordBuilder, byte[]> configureSelfBitmap,
         Action<Dictionary<int, byte[]>> configureRecords)
     {
         var mftClusters = ((records * (long)RecordSize) + ClusterSize - 1) / ClusterSize;
-        var runs = new List<MftRun> { new(FirstCluster, mftClusters) };
+        var runs = new List<MftRun>
+        {
+            new(FirstCluster, mftClusters),
+        };
+
         var extraClusters = 16L;
         var image = new byte[(FirstCluster + mftClusters + extraClusters) * ClusterSize];
 
@@ -408,7 +419,7 @@ public class MftBitmapTests
 
     private static byte[] MakeDir(int parent, string name)
     {
-        return new MftRecordBuilder(RecordSize, BytesPerSector)
+        return new MftRecordBuilder()
             .AsDirectory()
             .FileName(parent, 1, name)
             .Build();
@@ -416,12 +427,13 @@ public class MftBitmapTests
 
     private static byte[] MakeFile(int parent, string name, long size)
     {
-        return new MftRecordBuilder(RecordSize, BytesPerSector)
-            .FileName(parent, 1, name)
-            .ResidentData((int)Math.Min(size, 64))
-            .Build() is var _ && size > 64
-            ? new MftRecordBuilder(RecordSize, BytesPerSector).FileName(parent, 1, name).NonResidentData(size).Build()
-            : new MftRecordBuilder(RecordSize, BytesPerSector).FileName(parent, 1, name).ResidentData((int)size).Build();
+        return new MftRecordBuilder()
+                .FileName(parent, 1, name)
+                .ResidentData((int)Math.Min(size, 64))
+                .Build() is var _
+            && size > 64
+                ? new MftRecordBuilder().FileName(parent, 1, name).NonResidentData(size).Build()
+                : new MftRecordBuilder().FileName(parent, 1, name).ResidentData((int)size).Build();
     }
 
     private static void SetBit(byte[] bitmap, int recordIndex)

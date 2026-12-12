@@ -21,9 +21,9 @@
             <StackPanel>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Width="15"
-                                              Height="15"
-                                              VerticalAlignment="Center"
-                                              Margin="0,0,8,0">
+                                      Height="15"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,8,0">
                         <icons:VectorIcon.Style>
                             <Style TargetType="icons:VectorIcon">
                                 <Setter Property="Kind"

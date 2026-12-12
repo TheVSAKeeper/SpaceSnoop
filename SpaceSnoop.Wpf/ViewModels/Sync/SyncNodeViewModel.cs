@@ -172,6 +172,8 @@ public sealed partial class SyncNodeViewModel : ObservableObject
         ? default
         : _subtree ??= SyncActionCycles.ComputeSubtree(_dir);
 
+    private bool CanEditPlan => _owner.CanEditPlan;
+
     internal SyncNodeViewModel(DirectoryComparison dir, int indent, bool isExpanded, long leftSize, long rightSize, ISyncRowHost owner, bool flat = false)
     {
         _dir = dir;
@@ -257,6 +259,19 @@ public sealed partial class SyncNodeViewModel : ObservableObject
         return new(owner, folder, $"{folder} ({count})", 1, expanded);
     }
 
+    internal void RefreshPlanAccess()
+    {
+        cycleActionCommand?.NotifyCanExecuteChanged();
+        copyToRightCommand?.NotifyCanExecuteChanged();
+        copyToLeftCommand?.NotifyCanExecuteChanged();
+        skipCommand?.NotifyCanExecuteChanged();
+        deleteCommand?.NotifyCanExecuteChanged();
+        dirCopyToRightCommand?.NotifyCanExecuteChanged();
+        dirCopyToLeftCommand?.NotifyCanExecuteChanged();
+        dirSkipCommand?.NotifyCanExecuteChanged();
+        dirDeleteCommand?.NotifyCanExecuteChanged();
+    }
+
     [RelayCommand]
     private void ToggleExpand()
     {
@@ -305,21 +320,6 @@ public sealed partial class SyncNodeViewModel : ObservableObject
     private void AskAgent()
     {
         _owner.AskAgentAbout(this);
-    }
-
-    private bool CanEditPlan => _owner.CanEditPlan;
-
-    internal void RefreshPlanAccess()
-    {
-        cycleActionCommand?.NotifyCanExecuteChanged();
-        copyToRightCommand?.NotifyCanExecuteChanged();
-        copyToLeftCommand?.NotifyCanExecuteChanged();
-        skipCommand?.NotifyCanExecuteChanged();
-        deleteCommand?.NotifyCanExecuteChanged();
-        dirCopyToRightCommand?.NotifyCanExecuteChanged();
-        dirCopyToLeftCommand?.NotifyCanExecuteChanged();
-        dirSkipCommand?.NotifyCanExecuteChanged();
-        dirDeleteCommand?.NotifyCanExecuteChanged();
     }
 
     [RelayCommand(CanExecute = nameof(CanEditPlan))]

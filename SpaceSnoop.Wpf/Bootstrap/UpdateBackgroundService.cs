@@ -121,7 +121,7 @@ public sealed class UpdateBackgroundService : IDisposable
 
     internal Task RunIterationAsync(CancellationToken cancellationToken)
     {
-        if (_store.GetBool(Storage.SettingsKeys.WelcomePending))
+        if (_store.GetBool(SettingsKeys.WelcomePending))
         {
             _logger.UpdateBackgroundWelcome();
             return Task.CompletedTask;
@@ -139,7 +139,7 @@ public sealed class UpdateBackgroundService : IDisposable
             return Task.CompletedTask;
         }
 
-        return _coordinator.CheckAsync(manual: false, cancellationToken);
+        return _coordinator.CheckAsync(false, cancellationToken);
     }
 
     private async Task RunLoopAsync(CancellationToken cancellationToken)
@@ -153,7 +153,7 @@ public sealed class UpdateBackgroundService : IDisposable
 
             while (!cancellationToken.IsCancellationRequested)
             {
-                if (_store.GetBool(Storage.SettingsKeys.WelcomePending))
+                if (_store.GetBool(SettingsKeys.WelcomePending))
                 {
                     await WaitForWelcomeDismissedAsync(cancellationToken).ConfigureAwait(false);
                 }
@@ -176,7 +176,7 @@ public sealed class UpdateBackgroundService : IDisposable
 
     private async Task WaitForWelcomeDismissedAsync(CancellationToken cancellationToken)
     {
-        if (!_store.GetBool(Storage.SettingsKeys.WelcomePending))
+        if (!_store.GetBool(SettingsKeys.WelcomePending))
         {
             return;
         }
@@ -185,8 +185,8 @@ public sealed class UpdateBackgroundService : IDisposable
 
         void OnChanged(object? sender, string key)
         {
-            if (string.Equals(key, Storage.SettingsKeys.WelcomePending, StringComparison.Ordinal)
-                && !_store.GetBool(Storage.SettingsKeys.WelcomePending))
+            if (string.Equals(key, SettingsKeys.WelcomePending, StringComparison.Ordinal)
+                && !_store.GetBool(SettingsKeys.WelcomePending))
             {
                 ready.TrySetResult();
             }
@@ -196,7 +196,7 @@ public sealed class UpdateBackgroundService : IDisposable
 
         try
         {
-            if (!_store.GetBool(Storage.SettingsKeys.WelcomePending))
+            if (!_store.GetBool(SettingsKeys.WelcomePending))
             {
                 return;
             }

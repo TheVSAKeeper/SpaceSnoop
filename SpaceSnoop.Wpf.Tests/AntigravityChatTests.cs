@@ -6,10 +6,9 @@ using SpaceSnoop.Wpf.Agent;
 using SpaceSnoop.Wpf.Bootstrap;
 using SpaceSnoop.Wpf.Bootstrap.Storage;
 using SpaceSnoop.Wpf.Mcp;
-using SpaceSnoop.Wpf.ViewModels;
 using SpaceSnoop.Wpf.ViewModels.Chat;
-using SpaceSnoop.Wpf.ViewModels.Settings;
 using SpaceSnoop.Wpf.ViewModels.Scan;
+using SpaceSnoop.Wpf.ViewModels.Settings;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -51,7 +50,13 @@ public class AntigravityChatTests
         listener.Start();
         settings.SetInt(SettingsKeys.McpPort, ((IPEndPoint)listener.LocalEndpoint).Port);
 
-        _logging = KeepShellLogging.Bootstrap(new() { LogsDirectory = Path.Combine(_directory, "logs"), FileNamePrefix = "agent-test" });
+        _logging = KeepShellLogging.Bootstrap(
+            new()
+            {
+                LogsDirectory = Path.Combine(_directory, "logs"),
+                FileNamePrefix = "agent-test",
+            });
+
         _services = App.ConfigureServices(settings, _logging);
         _backends = new(_services.GetRequiredService<AgentPreferences>(), Path.Combine(_directory, "agents"), _logging.LoggerFactory);
         _store = new(NullLogger<ChatHistoryStore>.Instance, Path.Combine(_directory, ChatHistoryStore.FileName));
@@ -67,6 +72,152 @@ public class AntigravityChatTests
         if (!_keepArtifacts && Directory.Exists(_directory))
         {
             Directory.Delete(_directory, true);
+        }
+    }
+
+    [Test]
+    public void Живая_модель_Antigravity_вызывает_MCP_SpaceSnoop_и_отвечает_в_чате()
+    {
+        if (!TestContext.Parameters.Get("RunLiveAntigravity", false))
+        {
+            Assert.Ignore("Живой вызов включается параметром RunLiveAntigravity=true.");
+        }
+
+        var preferences = _services.GetRequiredService<AgentPreferences>();
+        preferences.Model = TestContext.Parameters.Get("AntigravityModel", "gemini-3.8-flash-medium");
+        var chat = CreateChat();
+        VisualTestHost.Run(async () =>
+        {
+            await ReadyAsync(chat);
+            chat.InputText =
+                "Вызови ровно один MCP-инструмент SpaceSnoop get_app_state. Не используй другие инструменты. По его результату напиши название приложения и его версию. Без успешного вызова сообщи об ошибке, не угадывай данные.";
+
+            await chat.SendCommand.ExecuteAsync(null);
+        });
+
+        var answer = chat.Messages[^1];
+        var token = _services.GetRequiredService<McpPreferences>().Token;
+        File.WriteAllText(
+            Path.Combine(_directory, "live-result.json"),
+            JsonSerializer.Serialize(
+                new
+                {
+                    cli = chat.Gates.CliInfo?.Version,
+                    model = preferences.Model,
+                    answer.Text,
+                    answer.IsError,
+                    answer.IsCancelled,
+                    tools = answer.ToolCalls.Select(item => new
+                    {
+                        item.Name,
+                        item.Arguments,
+                    }),
+                    session = chat.History.SessionId,
+                    answer.TranscriptPath,
+                    tokenRedacted = !File.ReadAllText(answer.TranscriptPath!).Contains(token, StringComparison.Ordinal),
+                },
+                new JsonSerializerOptions
+                {
+                    WriteIndented = true,
+                }),
+            new UTF8Encoding(false));
+
+        TestContext.Out.WriteLine($"Доказательства живого вызова: {_directory}");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(answer.IsError, Is.False, answer.Text);
+            Assert.That(answer.IsCancelled, Is.False);
+            Assert.That(answer.ToolCalls.Select(item => AgentPrompt.ShortName(item.Name)), Does.Contain("get_app_state"));
+            Assert.That(answer.Text, Does.Contain(AppInfo.Name));
+            Assert.That(answer.Text, Does.Contain(AppInfo.Version));
+            Assert.That(chat.History.SessionId, Is.Not.Null.And.Not.Empty);
+            Assert.That(File.ReadAllText(answer.TranscriptPath!), Does.Not.Contain(token));
+        });
+
+        var session = chat.History.SessionId;
+        VisualTestHost.Run(async () =>
+        {
+            chat.InputText = "Повтори проверку get_app_state через MCP и назови версию приложения. Другие инструменты не используй.";
+            await chat.SendCommand.ExecuteAsync(null);
+        });
+
+        var followup = chat.Messages[^1];
+        File.WriteAllText(
+            Path.Combine(_directory, "live-followup.json"),
+            JsonSerializer.Serialize(
+                new
+                {
+                    followup.Text,
+                    followup.IsError,
+                    followup.IsCancelled,
+                    tools = followup.ToolCalls.Select(item => item.Name),
+                    session = chat.History.SessionId,
+                    previousSession = session,
+                    followup.TranscriptPath,
+                },
+                new JsonSerializerOptions
+                {
+                    WriteIndented = true,
+                }),
+            new UTF8Encoding(false));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(followup.IsError, Is.False, followup.Text);
+            Assert.That(followup.IsCancelled, Is.False);
+            Assert.That(followup.ToolCalls.Select(item => AgentPrompt.ShortName(item.Name)), Does.Contain("get_app_state"));
+            Assert.That(followup.Text, Does.Contain(AppInfo.Version));
+            Assert.That(chat.History.SessionId, Is.EqualTo(session));
+            Assert.That(chat.Messages, Has.Count.EqualTo(4));
+        });
+    }
+
+    [Test]
+    public void Каталог_Antigravity_загружается_адаптером_из_agy_models()
+    {
+        var preferences = _services.GetRequiredService<AgentPreferences>();
+        preferences.CliPath = WriteFakeCli();
+        var selector = new AgentModelSelector(preferences, _backends, NullLogger<AgentModelSelector>.Instance);
+        VisualTestHost.Run(selector.EnsureModelsAsync);
+
+        Assert.That(selector.ModelOptions.Select(item => item.Id), Does.Contain("fixture-model"));
+    }
+
+    [TestCase(AgentBackendKind.Claude)]
+    [TestCase(AgentBackendKind.OpenCode)]
+    public async Task Предупреждения_пакетного_адаптера_попадают_в_журнал_приложения(AgentBackendKind kind)
+    {
+        var preferences = _services.GetRequiredService<AgentPreferences>();
+        preferences.Backend = kind;
+        var backend = _backends.Current;
+        var path = Path.Combine(_directory, $"{backend.CliName}.cmd");
+        await File.WriteAllTextAsync(path, "@echo off\r\nif \"%~1\"==\"--version\" (echo 1.0-fixture&exit /b 0)\r\nset /p inputLine=\r\necho {}\r\n", new UTF8Encoding(false));
+        preferences.CliPath = path;
+        backend = _backends.Current;
+        _backends.PrepareWorkspace(kind);
+
+        var events = new List<AgentEvent>();
+        await foreach (var item in backend.RunAsync(
+            new()
+            {
+                Prompt = "Вопрос",
+                Transcript = new FailingTranscript(),
+            },
+            CancellationToken.None))
+        {
+            events.Add(item);
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(events.Select(item => item.Kind), Does.Contain(AgentEventKind.Failed));
+            Assert.That(
+                _logging.Sink.Snapshot()
+                    .Any(item =>
+                        item.RenderMessage().Contains("Agent observer failed", StringComparison.Ordinal)
+                        && item.Properties["SourceContext"].ToString().Trim('"') == backend.GetType().FullName),
+                Is.True);
         }
     }
 
@@ -92,6 +243,7 @@ public class AntigravityChatTests
                 };
             }
         };
+
         VisualTestHost.Run(async () =>
         {
             await ReadyAsync(chat);
@@ -104,7 +256,14 @@ public class AntigravityChatTests
         Assert.Multiple(() =>
         {
             Assert.That(answer.IsError, Is.False, answer.Text);
-            Assert.That(drafts, Is.EqualTo(new[] { "Часть" }));
+            Assert.That(
+                drafts,
+                Is.EqualTo(
+                    new[]
+                    {
+                        "Часть",
+                    }));
+
             Assert.That(answer.Text, Is.EqualTo("Готово."));
             Assert.That(answer.ToolCalls.Single().Name, Is.EqualTo("mcp__spacesnoop__get_app_state"));
             Assert.That(answer.CostUsd, Is.Null);
@@ -116,125 +275,26 @@ public class AntigravityChatTests
         });
     }
 
-    [TestCase(AgentBackendKind.Claude)]
-    [TestCase(AgentBackendKind.OpenCode)]
-    public async Task Предупреждения_пакетного_адаптера_попадают_в_журнал_приложения(AgentBackendKind kind)
-    {
-        var preferences = _services.GetRequiredService<AgentPreferences>();
-        preferences.Backend = kind;
-        var backend = _backends.Current;
-        var path = Path.Combine(_directory, $"{backend.CliName}.cmd");
-        await File.WriteAllTextAsync(path, "@echo off\r\nif \"%~1\"==\"--version\" (echo 1.0-fixture&exit /b 0)\r\nset /p inputLine=\r\necho {}\r\n", new UTF8Encoding(false));
-        preferences.CliPath = path;
-        backend = _backends.Current;
-        _backends.PrepareWorkspace(kind);
-
-        var events = new List<AgentEvent>();
-        await foreach (var item in backend.RunAsync(new() { Prompt = "Вопрос", Transcript = new FailingTranscript() }, CancellationToken.None))
-        {
-            events.Add(item);
-        }
-
-        Assert.That(events.Select(item => item.Kind), Does.Contain(AgentEventKind.Failed));
-        Assert.That(_logging.Sink.Snapshot().Any(item =>
-            item.RenderMessage().Contains("Agent observer failed", StringComparison.Ordinal) &&
-            item.Properties["SourceContext"].ToString().Trim('"') == backend.GetType().FullName), Is.True);
-    }
-
-    [Test]
-    public void Каталог_Antigravity_загружается_адаптером_из_agy_models()
-    {
-        var preferences = _services.GetRequiredService<AgentPreferences>();
-        preferences.CliPath = WriteFakeCli();
-        var selector = new AgentModelSelector(preferences, _backends, NullLogger<AgentModelSelector>.Instance);
-        VisualTestHost.Run(selector.EnsureModelsAsync);
-
-        Assert.That(selector.ModelOptions.Select(item => item.Id), Does.Contain("fixture-model"));
-    }
-
-    [Test]
-    public void Живая_модель_Antigravity_вызывает_MCP_SpaceSnoop_и_отвечает_в_чате()
-    {
-        if (!TestContext.Parameters.Get("RunLiveAntigravity", false))
-        {
-            Assert.Ignore("Живой вызов включается параметром RunLiveAntigravity=true.");
-        }
-
-        var preferences = _services.GetRequiredService<AgentPreferences>();
-        preferences.Model = TestContext.Parameters.Get("AntigravityModel", "gemini-3.8-flash-medium");
-        var chat = CreateChat();
-        VisualTestHost.Run(async () =>
-        {
-            await ReadyAsync(chat);
-            chat.InputText = "Вызови ровно один MCP-инструмент SpaceSnoop get_app_state. Не используй другие инструменты. По его результату напиши название приложения и его версию. Без успешного вызова сообщи об ошибке, не угадывай данные.";
-            await chat.SendCommand.ExecuteAsync(null);
-        });
-
-        var answer = chat.Messages[^1];
-        var token = _services.GetRequiredService<McpPreferences>().Token;
-        File.WriteAllText(Path.Combine(_directory, "live-result.json"), JsonSerializer.Serialize(new
-        {
-            cli = chat.Gates.CliInfo?.Version,
-            model = preferences.Model,
-            answer.Text,
-            answer.IsError,
-            answer.IsCancelled,
-            tools = answer.ToolCalls.Select(item => new { item.Name, item.Arguments }),
-            session = chat.History.SessionId,
-            answer.TranscriptPath,
-            tokenRedacted = !File.ReadAllText(answer.TranscriptPath!).Contains(token, StringComparison.Ordinal),
-        }, new JsonSerializerOptions { WriteIndented = true }), new UTF8Encoding(false));
-        TestContext.Out.WriteLine($"Доказательства живого вызова: {_directory}");
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(answer.IsError, Is.False, answer.Text);
-            Assert.That(answer.IsCancelled, Is.False);
-            Assert.That(answer.ToolCalls.Select(item => AgentPrompt.ShortName(item.Name)), Does.Contain("get_app_state"));
-            Assert.That(answer.Text, Does.Contain(AppInfo.Name));
-            Assert.That(answer.Text, Does.Contain(AppInfo.Version));
-            Assert.That(chat.History.SessionId, Is.Not.Null.And.Not.Empty);
-            Assert.That(File.ReadAllText(answer.TranscriptPath!), Does.Not.Contain(token));
-        });
-
-        var session = chat.History.SessionId;
-        VisualTestHost.Run(async () =>
-        {
-            chat.InputText = "Повтори проверку get_app_state через MCP и назови версию приложения. Другие инструменты не используй.";
-            await chat.SendCommand.ExecuteAsync(null);
-        });
-        var followup = chat.Messages[^1];
-        File.WriteAllText(Path.Combine(_directory, "live-followup.json"), JsonSerializer.Serialize(new
-        {
-            followup.Text,
-            followup.IsError,
-            followup.IsCancelled,
-            tools = followup.ToolCalls.Select(item => item.Name),
-            session = chat.History.SessionId,
-            previousSession = session,
-            followup.TranscriptPath,
-        }, new JsonSerializerOptions { WriteIndented = true }), new UTF8Encoding(false));
-        Assert.Multiple(() =>
-        {
-            Assert.That(followup.IsError, Is.False, followup.Text);
-            Assert.That(followup.IsCancelled, Is.False);
-            Assert.That(followup.ToolCalls.Select(item => AgentPrompt.ShortName(item.Name)), Does.Contain("get_app_state"));
-            Assert.That(followup.Text, Does.Contain(AppInfo.Version));
-            Assert.That(chat.History.SessionId, Is.EqualTo(session));
-            Assert.That(chat.Messages, Has.Count.EqualTo(4));
-        });
-    }
-
     private ChatViewModel CreateChat()
     {
         var preferences = _services.GetRequiredService<AgentPreferences>();
         var selector = new AgentModelSelector(preferences, _backends, NullLogger<AgentModelSelector>.Instance);
-        return new(_backends, preferences, _services.GetRequiredService<ScanPreferences>(), selector,
-            _services.GetRequiredService<McpPreferences>(), _services.GetRequiredService<McpServerController>(), _services.GetRequiredService<Lazy<McpBridge>>(),
+        return new(
+            _backends,
+            preferences,
+            _services.GetRequiredService<ScanPreferences>(),
+            selector,
+            _services.GetRequiredService<McpPreferences>(),
+            _services.GetRequiredService<McpServerController>(),
+            _services.GetRequiredService<Lazy<McpBridge>>(),
             _store,
             new(preferences, NullLogger<AgentTranscriptStore>.Instance, Path.Combine(_directory, "transcripts")),
-            new NoopDialogs(), new FakeClipboard(), new FakeShellLauncher(), new FakeUiDispatcher(),
-            NullLogger<ChatViewModel>.Instance, new FakeAppNavigator());
+            new NoopDialogs(),
+            new FakeClipboard(),
+            new FakeShellLauncher(),
+            new FakeUiDispatcher(),
+            NullLogger<ChatViewModel>.Instance,
+            new FakeAppNavigator());
     }
 
     private static async Task ReadyAsync(ChatViewModel chat)
@@ -254,8 +314,14 @@ public class AntigravityChatTests
     private string WriteFakeCli()
     {
         var path = Path.Combine(_directory, "agy.cmd");
-        File.WriteAllText(path, "@echo off\r\nif \"%~1\"==\"--version\" (echo 1.5.5-fixture&exit /b 0)\r\nif \"%~1\"==\"models\" (echo fixture-model\tFixture Model&exit /b 0)\r\npowershell.exe -NoProfile -ExecutionPolicy Bypass -File \"%~dp0response.ps1\" %*\r\n", new UTF8Encoding(false));
-        File.WriteAllText(Path.Combine(_directory, "response.ps1"), """
+        File.WriteAllText(
+            path,
+            "@echo off\r\nif \"%~1\"==\"--version\" (echo 1.5.5-fixture&exit /b 0)\r\nif \"%~1\"==\"models\" (echo fixture-model\tFixture Model&exit /b 0)\r\npowershell.exe -NoProfile -ExecutionPolicy Bypass -File \"%~dp0response.ps1\" %*\r\n",
+            new UTF8Encoding(false));
+
+        File.WriteAllText(
+            Path.Combine(_directory, "response.ps1"),
+            """
             [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
             $settingsPath = $args[[Array]::IndexOf($args, '--settings') + 1]
             $settings = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
@@ -274,12 +340,17 @@ public class AntigravityChatTests
             [Console]::WriteLine('{"event":"text_delta","text":" о"}')
             [Console]::WriteLine('{"event":"text_delta","text":"твета"}')
             [Console]::WriteLine('{"event":"result","status":"SUCCESS","conversation_id":"fixture-session","response":"Готово."}')
-            """, new UTF8Encoding(true));
+            """,
+            new UTF8Encoding(true));
+
         return path;
     }
 
     private sealed class FailingTranscript : KeepShell.Agents.IAgentTranscript
     {
-        public void Write(KeepShell.Agents.AgentTranscriptKind kind, string text) => throw new IOException("Тестовый отказ записи.");
+        public void Write(KeepShell.Agents.AgentTranscriptKind kind, string text)
+        {
+            throw new IOException("Тестовый отказ записи.");
+        }
     }
 }

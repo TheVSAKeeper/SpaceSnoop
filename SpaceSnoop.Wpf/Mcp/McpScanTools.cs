@@ -1,6 +1,7 @@
 ﻿using ModelContextProtocol;
 using SpaceSnoop.Core.Export;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 
 namespace SpaceSnoop.Wpf.Mcp;
@@ -18,10 +19,10 @@ internal sealed partial class McpScanTools(
     NetworkDriveRestore networkDrives,
     ILogger logger)
 {
-    private static string BusyReason => "page is busy with an operation";
-    private static string ScanBusyMessage => "The Scan page is currently busy with another operation.";
     private const string MarkTool = "mark_for_deletion";
     private static readonly TimeSpan NetworkDriveTimeout = TimeSpan.FromSeconds(AppDefaults.McpNetworkDriveTimeoutSeconds);
+    private static string BusyReason => "page is busy with an operation";
+    private static string ScanBusyMessage => "The Scan page is currently busy with another operation.";
 
     public async Task<string> ScanAsync(string path, int depth, int entryLimit, bool show, CancellationToken cancellationToken)
     {
@@ -29,7 +30,9 @@ internal sealed partial class McpScanTools(
         depth = McpGuards.ClampDepth(depth);
         entryLimit = McpGuards.ClampEntryLimit(entryLimit);
 
-        logger.McpToolInvoked("scan_directory", string.Format(System.Globalization.CultureInfo.InvariantCulture, "\"{0}\", depth {1}, max entries {2}, show in window {3}", path, depth, entryLimit, show));
+        logger.McpToolInvoked(
+            "scan_directory",
+            string.Format(CultureInfo.InvariantCulture, "\"{0}\", depth {1}, max entries {2}, show in window {3}", path, depth, entryLimit, show));
 
         await networkDrives.WaitForPathAsync(path, NetworkDriveTimeout, cancellationToken).ConfigureAwait(false);
         path = McpGuards.ValidateScanPath(path, true);
@@ -116,7 +119,8 @@ internal sealed partial class McpScanTools(
                     if (scan.IsScanning)
                     {
                         logger.McpToolRejected("scan_directory", "page became busy while scan was running");
-                        throw new McpException("The Scan page became busy with another operation during traversal – result not shown in the window. Retry with show=false to retrieve data without updating the window.");
+                        throw new McpException(
+                            "The Scan page became busy with another operation during traversal – result not shown in the window. Retry with show=false to retrieve data without updating the window.");
                     }
 
                     var ok = scan.TryApplyScanResult(tree, run.Elapsed, run.Traversal, notes, capacity);
@@ -160,7 +164,7 @@ internal sealed partial class McpScanTools(
         depth = McpGuards.ClampDepth(depth);
         entryLimit = McpGuards.ClampEntryLimit(entryLimit);
 
-        logger.McpToolInvoked("get_current_scan", string.Format(System.Globalization.CultureInfo.InvariantCulture, "depth {0}, max entries {1}", depth, entryLimit));
+        logger.McpToolInvoked("get_current_scan", string.Format(CultureInfo.InvariantCulture, "depth {0}, max entries {1}", depth, entryLimit));
 
         var build = McpDispatch.Run(() => scan.CaptureExportBuilder(depth, entryLimit));
 
@@ -177,7 +181,7 @@ internal sealed partial class McpScanTools(
         entryLimit = McpGuards.ClampEntryLimit(entryLimit);
         minSize = Math.Max(1, minSize);
 
-        logger.McpToolInvoked("find_duplicates", string.Format(System.Globalization.CultureInfo.InvariantCulture, "threshold {0} B, max entries {1}", minSize, entryLimit));
+        logger.McpToolInvoked("find_duplicates", string.Format(CultureInfo.InvariantCulture, "threshold {0} B, max entries {1}", minSize, entryLimit));
 
         var root = McpDispatch.Run(scan.CaptureScanRoot)
             ?? throw new McpException("There is no scan result on the Scan page yet. Run scan_directory with show=true or open_scan with scan=true.");
@@ -199,7 +203,7 @@ internal sealed partial class McpScanTools(
 
     public async Task<string> OpenScanAsync(string? path, bool start, CancellationToken cancellationToken)
     {
-        logger.McpToolInvoked("open_scan", string.Format(System.Globalization.CultureInfo.InvariantCulture, "\"{0}\", start scan {1}", path ?? "current", start));
+        logger.McpToolInvoked("open_scan", string.Format(CultureInfo.InvariantCulture, "\"{0}\", start scan {1}", path ?? "current", start));
 
         var candidate = string.Empty;
 
@@ -238,7 +242,7 @@ internal sealed partial class McpScanTools(
 
         List<string> wanted = [.. paths.Where(static path => path is not null).Select(static path => path.Trim()).Where(static path => path.Length > 0)];
 
-        logger.McpToolInvoked(MarkTool, string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} paths, mark {1}", wanted.Count, mark));
+        logger.McpToolInvoked(MarkTool, string.Format(CultureInfo.InvariantCulture, "{0} paths, mark {1}", wanted.Count, mark));
 
         if (wanted.Count == 0)
         {
@@ -247,7 +251,7 @@ internal sealed partial class McpScanTools(
 
         if (wanted.Count > AppDefaults.McpEntryLimitMax)
         {
-            throw new McpException(string.Format(System.Globalization.CultureInfo.InvariantCulture, "At most {0} paths can be marked in a single call.", AppDefaults.McpEntryLimitMax));
+            throw new McpException(string.Format(CultureInfo.InvariantCulture, "At most {0} paths can be marked in a single call.", AppDefaults.McpEntryLimitMax));
         }
 
         return McpDispatch.Run(() => MarkOnScanPage(wanted, mark));
@@ -303,7 +307,7 @@ internal sealed partial class McpScanTools(
 
         if (target.Length > 0)
         {
-            scan.SelectPathForAutomation(target, remember: false);
+            scan.SelectPathForAutomation(target, false);
         }
 
         var deferred = navigator.DeferOrNavigate(SectionKey.Scan);
@@ -339,7 +343,7 @@ internal sealed partial class McpScanTools(
         {
             logger.McpMutationRequested(
                 MarkTool,
-                string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} {1}, total marked {2}", (mark ? "marked" : "unmarked"), changed, scan.MarkedCount));
+                string.Format(CultureInfo.InvariantCulture, "{0} {1}, total marked {2}", mark ? "marked" : "unmarked", changed, scan.MarkedCount));
 
             notifier.Notify(
                 mark

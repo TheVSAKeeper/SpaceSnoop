@@ -304,6 +304,7 @@ public sealed partial class SyncQuickProfilesViewModel(
                 uiDispatcher.Invoke(() => dialogs.Warning(Strings.Sync_Quick_ProfileDialogTitle, Strings.Sync_Profile_NetworkTimeout));
                 return null;
             }
+
             var current = capture(id, name, existing);
 
             if (current.Left != left || current.Right != right)

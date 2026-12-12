@@ -1,5 +1,5 @@
-﻿using System.IO;
-using KeepShell.Updates;
+﻿using KeepShell.Updates;
+using System.IO;
 
 namespace SpaceSnoop.Wpf.Bootstrap;
 
@@ -19,29 +19,41 @@ internal sealed class LocalizedReleaseSource(GitHubReleaseSource source) : IRele
         return releases.Select(AddEnglishNotes).ToArray();
     }
 
-    public Task<string?> DownloadTextAsync(string url, CancellationToken cancellationToken) =>
-        source.DownloadTextAsync(url, cancellationToken);
+    public Task<string?> DownloadTextAsync(string url, CancellationToken cancellationToken)
+    {
+        return source.DownloadTextAsync(url, cancellationToken);
+    }
 
-    public Task DownloadFileAsync(string url, string destinationPath, IProgress<int>? progress, CancellationToken cancellationToken) =>
-        source.DownloadFileAsync(url, destinationPath, progress, cancellationToken);
+    public Task DownloadFileAsync(string url, string destinationPath, IProgress<int>? progress, CancellationToken cancellationToken)
+    {
+        return source.DownloadFileAsync(url, destinationPath, progress, cancellationToken);
+    }
 
     internal static ReleaseInfo AddEnglishNotes(ReleaseInfo release)
     {
-        if (release.Draft || release.Prerelease || !IsSpaceSnoopRelease(release.HtmlUrl) ||
-            !UpdateVersioning.TryParseTag(release.TagName, out var version) ||
-            !EnglishNotes.Value.TryGetValue(version, out var notes) ||
-            release.Body.Split('\n').Any(line => line.TrimEnd().Equals("## Changes", StringComparison.OrdinalIgnoreCase) ||
-                                                  line.TrimEnd().Equals("## Changes [en]", StringComparison.OrdinalIgnoreCase)))
+        if (release.Draft
+            || release.Prerelease
+            || !IsSpaceSnoopRelease(release.HtmlUrl)
+            || !UpdateVersioning.TryParseTag(release.TagName, out var version)
+            || !EnglishNotes.Value.TryGetValue(version, out var notes)
+            || release.Body.Split('\n')
+                .Any(line => line.TrimEnd().Equals("## Changes", StringComparison.OrdinalIgnoreCase)
+                    || line.TrimEnd().Equals("## Changes [en]", StringComparison.OrdinalIgnoreCase)))
         {
             return release;
         }
 
-        return release with { Body = $"## Changes\n\n{notes}\n\n{release.Body}" };
+        return release with
+        {
+            Body = $"## Changes\n\n{notes}\n\n{release.Body}",
+        };
     }
 
-    private static bool IsSpaceSnoopRelease(string url) =>
-        url.StartsWith($"https://github.com/{AppInfo.RepoSlug}/releases/", StringComparison.OrdinalIgnoreCase) ||
-        url.StartsWith("https://github.com/TheVSAKeeper/SpaceSnoop/releases/", StringComparison.OrdinalIgnoreCase);
+    private static bool IsSpaceSnoopRelease(string url)
+    {
+        return url.StartsWith($"https://github.com/{AppInfo.RepoSlug}/releases/", StringComparison.OrdinalIgnoreCase)
+            || url.StartsWith("https://github.com/TheVSAKeeper/SpaceSnoop/releases/", StringComparison.OrdinalIgnoreCase);
+    }
 
     private static IReadOnlyDictionary<Version, string> ReadEnglishNotes()
     {
@@ -52,8 +64,7 @@ internal sealed class LocalizedReleaseSource(GitHubReleaseSource source) : IRele
         foreach (var section in sections.Skip(1))
         {
             var newline = section.IndexOf('\n');
-            if (newline > 0 && UpdateVersioning.TryParseTag(section[..newline], out var version) &&
-                section[(newline + 1)..].Trim() is { Length: > 0 } content)
+            if (newline > 0 && UpdateVersioning.TryParseTag(section[..newline], out var version) && section[(newline + 1)..].Trim() is { Length: > 0 } content)
             {
                 notes.Add(version, content);
             }

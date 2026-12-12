@@ -13,6 +13,15 @@ public static class PathSuggest
     private const int MaxVisibleRows = 9;
     private const double PopupMaxHeight = 236;
     private const double PopupMaxWidth = 560;
+
+    private enum QueryKind
+    {
+        None = 0,
+        Host = 1,
+        Share = 2,
+        Directory = 3,
+    }
+
     private static readonly long ShareCacheTtlMs = AppDefaults.NetworkDiscoveryCacheSeconds * 1000L;
 
     public static readonly DependencyProperty EnabledProperty = DependencyProperty.RegisterAttached(
@@ -238,7 +247,7 @@ public static class PathSuggest
         {
             if (Shares.TryGetValue(server, out var entry))
             {
-                if (ClockMs() - entry.UpdatedMs < ShareCacheTtlMs)
+                if ((ClockMs() - entry.UpdatedMs) < ShareCacheTtlMs)
                 {
                     shares = entry.Items;
                     return true;
@@ -954,6 +963,7 @@ public static class PathSuggest
             MaxWidth = PopupMaxWidth,
             Child = listBox,
         };
+
         border.SetResourceReference(Border.BackgroundProperty, "Bg.Surface");
         border.SetResourceReference(Border.BorderBrushProperty, "Border.Default");
         border.SetResourceReference(Border.CornerRadiusProperty, "Radius.M");
@@ -1027,6 +1037,7 @@ public static class PathSuggest
             Property = UIElement.IsMouseOverProperty,
             Value = true,
         };
+
         hoverTrigger.Setters.Add(new Setter(Control.BackgroundProperty, new DynamicResourceExtension("Bg.SurfaceMute")));
         style.Triggers.Add(hoverTrigger);
 
@@ -1035,19 +1046,12 @@ public static class PathSuggest
             Property = ListBoxItem.IsSelectedProperty,
             Value = true,
         };
+
         selectedTrigger.Setters.Add(new Setter(Control.BackgroundProperty, new DynamicResourceExtension("Accent.Soft")));
         selectedTrigger.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension("Fg.Primary")));
         style.Triggers.Add(selectedTrigger);
 
         return style;
-    }
-
-    private enum QueryKind
-    {
-        None = 0,
-        Host = 1,
-        Share = 2,
-        Directory = 3,
     }
 
     private readonly record struct SuggestQuery(QueryKind Kind, string Directory, string Server, string Prefix);

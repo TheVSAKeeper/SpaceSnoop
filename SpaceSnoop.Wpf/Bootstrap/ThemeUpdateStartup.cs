@@ -45,56 +45,6 @@ public sealed class ThemeUpdateStartup : IDisposable
         _logger = logger;
     }
 
-    internal static Func<Task<bool>> CreateRestartCallback(IServiceProvider provider) =>
-        () => RestartApplicationAsync(
-            () => provider.GetRequiredService<ShellViewModel>().RequestCloseAsync(),
-            provider.GetRequiredService<ISettingsStore>(),
-            provider.GetRequiredService<IShellLauncher>(),
-            provider.GetRequiredService<IDialogService>(),
-            provider.GetRequiredService<IApplicationLifetime>(),
-            hasPendingAppUpdate: () => provider.GetRequiredService<IUpdateCoordinator>().Pending is not null,
-            requestFallbackRestart: App.RequestRestartOnExit);
-
-    internal static async Task<bool> RestartApplicationAsync(
-        Func<Task<bool>> requestCloseAsync,
-        ISettingsStore settings,
-        IShellLauncher shell,
-        IDialogService dialogs,
-        IApplicationLifetime lifetime,
-        Func<string?>? resolveExecutable = null,
-        Func<bool>? hasPendingAppUpdate = null,
-        Action? requestFallbackRestart = null)
-    {
-        if (!await requestCloseAsync())
-        {
-            return false;
-        }
-
-        settings.Flush();
-
-        if (hasPendingAppUpdate?.Invoke() == true)
-        {
-            requestFallbackRestart?.Invoke();
-            settings.Close();
-            lifetime.Shutdown();
-            return true;
-        }
-
-        var executable = resolveExecutable is not null ? resolveExecutable() : Environment.ProcessPath;
-
-        if (string.IsNullOrEmpty(executable) || !shell.Start(executable))
-        {
-            dialogs.Error(
-                Strings.ThemeUpdate_RestartTitle,
-                Strings.ThemeUpdate_RestartFailed);
-            return false;
-        }
-
-        settings.Close();
-        lifetime.Shutdown();
-        return true;
-    }
-
     public void Start()
     {
         if (Interlocked.Exchange(ref _started, 1) != 0)
@@ -142,6 +92,7 @@ public sealed class ThemeUpdateStartup : IDisposable
                 () => _ = TriggerRestartAsync(),
                 StatusSeverity.Info,
                 ToastDuration);
+
             return;
         }
 
@@ -154,6 +105,59 @@ public sealed class ThemeUpdateStartup : IDisposable
                 StatusSeverity.Info,
                 ToastDuration);
         }
+    }
+
+    internal static Func<Task<bool>> CreateRestartCallback(IServiceProvider provider)
+    {
+        return () => RestartApplicationAsync(
+            () => provider.GetRequiredService<ShellViewModel>().RequestCloseAsync(),
+            provider.GetRequiredService<ISettingsStore>(),
+            provider.GetRequiredService<IShellLauncher>(),
+            provider.GetRequiredService<IDialogService>(),
+            provider.GetRequiredService<IApplicationLifetime>(),
+            hasPendingAppUpdate: () => provider.GetRequiredService<IUpdateCoordinator>().Pending is not null,
+            requestFallbackRestart: App.RequestRestartOnExit);
+    }
+
+    internal static async Task<bool> RestartApplicationAsync(
+        Func<Task<bool>> requestCloseAsync,
+        ISettingsStore settings,
+        IShellLauncher shell,
+        IDialogService dialogs,
+        IApplicationLifetime lifetime,
+        Func<string?>? resolveExecutable = null,
+        Func<bool>? hasPendingAppUpdate = null,
+        Action? requestFallbackRestart = null)
+    {
+        if (!await requestCloseAsync())
+        {
+            return false;
+        }
+
+        settings.Flush();
+
+        if (hasPendingAppUpdate?.Invoke() == true)
+        {
+            requestFallbackRestart?.Invoke();
+            settings.Close();
+            lifetime.Shutdown();
+            return true;
+        }
+
+        var executable = resolveExecutable is not null ? resolveExecutable() : Environment.ProcessPath;
+
+        if (string.IsNullOrEmpty(executable) || !shell.Start(executable))
+        {
+            dialogs.Error(
+                Strings.ThemeUpdate_RestartTitle,
+                Strings.ThemeUpdate_RestartFailed);
+
+            return false;
+        }
+
+        settings.Close();
+        lifetime.Shutdown();
+        return true;
     }
 
     private async Task TriggerRestartAsync()

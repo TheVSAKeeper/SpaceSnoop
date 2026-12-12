@@ -18,11 +18,10 @@
                 <StackPanel>
                     <TextBlock Text="{x:Static l:Strings.Cleanup_DotNet_Title}"
                                Style="{StaticResource SectionTitle}" />
-                    <TextBlock
-                        Text="{x:Static l:Strings.Cleanup_DotNet_Desc}"
-                        TextWrapping="Wrap"
-                        Style="{StaticResource TextBlock.Subtle}"
-                        Margin="0,6,0,12" />
+                    <TextBlock Text="{x:Static l:Strings.Cleanup_DotNet_Desc}"
+                               TextWrapping="Wrap"
+                               Style="{StaticResource TextBlock.Subtle}"
+                               Margin="0,6,0,12" />
                     <TextBlock Text="{x:Static l:Strings.Cleanup_DotNet_Project}"
                                Style="{StaticResource Caption}" />
                     <Grid Margin="0,3,0,10">
@@ -53,7 +52,8 @@
                                       Text="{Binding Configuration, UpdateSourceTrigger=PropertyChanged}"
                                       IsEnabled="{Binding IsIdle}"
                                       AutomationProperties.Name="{x:Static l:Strings.Cleanup_DotNet_ConfigurationName}">
-                                <ComboBoxItem Content="{x:Static l:Strings.Cleanup_DotNet_DebugConfiguration}" /><ComboBoxItem Content="{x:Static l:Strings.Cleanup_DotNet_ReleaseConfiguration}" />
+                                <ComboBoxItem Content="{x:Static l:Strings.Cleanup_DotNet_DebugConfiguration}" />
+                                <ComboBoxItem Content="{x:Static l:Strings.Cleanup_DotNet_ReleaseConfiguration}" />
                             </ComboBox>
                         </StackPanel>
                         <StackPanel Grid.Column="1"
@@ -79,9 +79,8 @@
                     <CheckBox IsChecked="{Binding IsTrusted}"
                               IsEnabled="{Binding IsIdle}"
                               Margin="0,0,0,12">
-                        <TextBlock
-                            Text="{x:Static l:Strings.Cleanup_DotNet_TrustCheck}"
-                            TextWrapping="Wrap" />
+                        <TextBlock Text="{x:Static l:Strings.Cleanup_DotNet_TrustCheck}"
+                                   TextWrapping="Wrap" />
                     </CheckBox>
                     <WrapPanel>
                         <Button Content="{x:Static l:Strings.Cleanup_DotNet_CheckSdk}"
@@ -109,13 +108,13 @@
                     </WrapPanel>
                     <DockPanel Margin="0,4,0,8">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.CircleAlert}"
-                                                  Width="16"
-                                                  Height="16"
-                                                  DockPanel.Dock="Left"
-                                                  VerticalAlignment="Top"
-                                                  Margin="0,0,6,0"
-                                                  Foreground="{DynamicResource State.ErrorText}"
-                                                  Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
+                                          Width="16"
+                                          Height="16"
+                                          DockPanel.Dock="Left"
+                                          VerticalAlignment="Top"
+                                          Margin="0,0,6,0"
+                                          Foreground="{DynamicResource State.ErrorText}"
+                                          Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
                         <TextBlock Text="{Binding StatusText}"
                                    TextWrapping="Wrap">
                             <TextBlock.Style>
@@ -144,11 +143,13 @@
                                        TextWrapping="Wrap"
                                        Style="{StaticResource TextBlock.Mono}"
                                        Margin="0,4,0,0" />
-                            <TextBlock Text="{Binding DisplayPlan.WorkingDirectory, StringFormat={x:Static l:Strings.Cleanup_DotNet_WorkDirLine}}"
-                                       TextWrapping="Wrap"
-                                       Margin="0,4,0,0" />
-                            <TextBlock Text="{Binding DisplayPlan.SdkVersion, StringFormat={x:Static l:Strings.Cleanup_DotNet_SdkLine}}"
-                                       Margin="0,4,0,0" />
+                            <TextBlock
+                                Text="{Binding DisplayPlan.WorkingDirectory, StringFormat={x:Static l:Strings.Cleanup_DotNet_WorkDirLine}}"
+                                TextWrapping="Wrap"
+                                Margin="0,4,0,0" />
+                            <TextBlock
+                                Text="{Binding DisplayPlan.SdkVersion, StringFormat={x:Static l:Strings.Cleanup_DotNet_SdkLine}}"
+                                Margin="0,4,0,0" />
                             <TextBlock Text="{x:Static l:Strings.Cleanup_DotNet_ExactCommand}"
                                        Style="{StaticResource Caption}"
                                        Margin="0,8,0,2" />

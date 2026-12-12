@@ -239,12 +239,12 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <icons:VectorIcon Grid.Column="0"
-                                      Kind="{Binding IconKind}"
-                                      Width="20"
-                                      Height="20"
-                                      VerticalAlignment="Center"
-                                      Margin="0,0,10,0"
-                                      Foreground="{DynamicResource Accent.Text}" />
+                              Kind="{Binding IconKind}"
+                              Width="20"
+                              Height="20"
+                              VerticalAlignment="Center"
+                              Margin="0,0,10,0"
+                              Foreground="{DynamicResource Accent.Text}" />
             <StackPanel Grid.Column="1"
                         VerticalAlignment="Center">
                 <TextBlock Text="{Binding Title}"
@@ -276,13 +276,13 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <icons:VectorIcon Grid.Column="0"
-                                      Glyph="{x:Static icons:IconKind.TriangleAlert}"
-                                      Width="16"
-                                      Height="16"
-                                      VerticalAlignment="Top"
-                                      Margin="0,2,8,0"
-                                      AutomationProperties.Name="{x:Static l:Strings.Logs_Level_Warning}"
-                                      Foreground="{DynamicResource State.ErrorText}" />
+                              Glyph="{x:Static icons:IconKind.TriangleAlert}"
+                              Width="16"
+                              Height="16"
+                              VerticalAlignment="Top"
+                              Margin="0,2,8,0"
+                              AutomationProperties.Name="{x:Static l:Strings.Logs_Level_Warning}"
+                              Foreground="{DynamicResource State.ErrorText}" />
             <TextBlock Grid.Column="1"
                        Text="{Binding Warning}"
                        TextWrapping="Wrap"
@@ -292,8 +292,8 @@
         </Grid>
 
         <keepshell:FirstFitPanel Grid.Row="3"
-                             x:Name="ChoiceSlot"
-                             Margin="0,14,0,0">
+                                 x:Name="ChoiceSlot"
+                                 Margin="0,14,0,0">
             <Grid x:Name="ChoiceRow">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />

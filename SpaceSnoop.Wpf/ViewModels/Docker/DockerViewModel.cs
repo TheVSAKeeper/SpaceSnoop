@@ -6,16 +6,14 @@ namespace SpaceSnoop.Wpf.ViewModels.Docker;
 
 public sealed partial class DockerViewModel : ObservableObject, IPageHeader, IPageRefresh, IPageStatus
 {
-    internal static string PollingStatus => Strings.Docker_Polling;
-
     private readonly DockerService _docker;
     private readonly IDialogService _dialogs;
     private readonly IUiDispatcher _uiDispatcher;
     private readonly ILogger<DockerViewModel> _logger;
+    private readonly object _refreshLock = new();
 
     private bool _loadedOnce;
     private Task? _loadTask;
-    private readonly object _refreshLock = new();
     private CancellationTokenSource? _refreshCts;
 
     [ObservableProperty]
@@ -91,6 +89,8 @@ public sealed partial class DockerViewModel : ObservableObject, IPageHeader, IPa
         }
     }
 
+    internal static string PollingStatus => Strings.Docker_Polling;
+
     ICommand IPageRefresh.RefreshCommand => RefreshCommand;
 
     public DockerViewModel(DockerService docker, IDialogService dialogs, IUiDispatcher uiDispatcher, ILogger<DockerViewModel> logger)
@@ -107,28 +107,6 @@ public sealed partial class DockerViewModel : ObservableObject, IPageHeader, IPa
             OnPropertyChanged(nameof(BuildCacheCaption));
             OnPropertyChanged(nameof(ContainersCaption));
         };
-    }
-
-    private string GetCompactHint()
-    {
-        if (!Compact.IsElevated)
-        {
-            return Strings.Docker_CompactHintAdmin;
-        }
-
-        if (IsBusy)
-        {
-            return Strings.Docker_CompactHintBusy;
-        }
-
-        if (!IsAvailable)
-        {
-            return string.IsNullOrWhiteSpace(UnavailableReason)
-                ? Strings.Docker_CompactHintNotPolled
-                : Strings.Docker_Unavailable_Title;
-        }
-
-        return Strings.Docker_CompactHintReady;
     }
 
     public Task EnsureLoadedAsync()
@@ -159,8 +137,31 @@ public sealed partial class DockerViewModel : ObservableObject, IPageHeader, IPa
             _loadedOnce = false;
             _loadTask = null;
         }
+
         Buckets.Clear();
         Groups.Clear();
+    }
+
+    private string GetCompactHint()
+    {
+        if (!Compact.IsElevated)
+        {
+            return Strings.Docker_CompactHintAdmin;
+        }
+
+        if (IsBusy)
+        {
+            return Strings.Docker_CompactHintBusy;
+        }
+
+        if (!IsAvailable)
+        {
+            return string.IsNullOrWhiteSpace(UnavailableReason)
+                ? Strings.Docker_CompactHintNotPolled
+                : Strings.Docker_Unavailable_Title;
+        }
+
+        return Strings.Docker_CompactHintReady;
     }
 
     private string ReclaimCaption(string title, string type)
@@ -198,6 +199,7 @@ public sealed partial class DockerViewModel : ObservableObject, IPageHeader, IPa
                 NotifyCancelChanged();
                 StatusText = Strings.Docker_MeasuringVhdx;
             });
+
             await Compact.RefreshDiskUsageAsync();
             cancellation.Token.ThrowIfCancellationRequested();
             _uiDispatcher.Invoke(() => StatusText = PollingStatus);
@@ -223,6 +225,7 @@ public sealed partial class DockerViewModel : ObservableObject, IPageHeader, IPa
                     _loadTask = null;
                 }
             }
+
             _uiDispatcher.Invoke(() =>
             {
                 StatusText = Strings.Docker_PollCancelled;
@@ -244,6 +247,7 @@ public sealed partial class DockerViewModel : ObservableObject, IPageHeader, IPa
                 _refreshCts = null;
                 cancellation.Dispose();
             }
+
             _uiDispatcher.Invoke(() =>
             {
                 IsBusy = false;

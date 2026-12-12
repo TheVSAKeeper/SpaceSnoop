@@ -28,7 +28,8 @@ public class ArchitectureRuleTests
         Assert.That(
             offenders,
             Is.Empty,
-            () => $"Сборка конвейера вне SpaceSnoop.Core/UseCases возвращает дублирование, ради устранения которого use case'ы и заводились:{Environment.NewLine}{string.Join(Environment.NewLine, offenders)}");
+            () =>
+                $"Сборка конвейера вне SpaceSnoop.Core/UseCases возвращает дублирование, ради устранения которого use case'ы и заводились:{Environment.NewLine}{string.Join(Environment.NewLine, offenders)}");
     }
 
     [Test]
@@ -40,7 +41,8 @@ public class ArchitectureRuleTests
         Assert.That(
             offenders,
             Is.Empty,
-            () => $"Платформа доступна моделям только через шлюзы KeepShell.Services.Platform – прямой вызов не подменить дублем в тесте:{Environment.NewLine}{RuleViolation.Report(offenders)}");
+            () =>
+                $"Платформа доступна моделям только через шлюзы KeepShell.Services.Platform – прямой вызов не подменить дублем в тесте:{Environment.NewLine}{RuleViolation.Report(offenders)}");
     }
 
     [Test]
@@ -55,7 +57,39 @@ public class ArchitectureRuleTests
         Assert.That(
             offenders,
             Is.Empty,
-            () => $"Порог в {ThresholdLines} строк держит декомпозицию от отката: следующая обязанность идёт в новую модель, а не в эти файлы:{Environment.NewLine}{string.Join(Environment.NewLine, offenders)}");
+            () =>
+                $"Порог в {ThresholdLines} строк держит декомпозицию от отката: следующая обязанность идёт в новую модель, а не в эти файлы:{Environment.NewLine}{string.Join(Environment.NewLine, offenders)}");
+    }
+
+    [Test]
+    public void Протокол_MCP_не_использует_каталог_переводов()
+    {
+        var mcp = Path.Combine(RepositoryRoot(), "SpaceSnoop.Wpf", "Mcp");
+        var offenders = new List<string>();
+        foreach (var file in ProjectFiles.Enumerate(mcp, "*.cs"))
+        {
+            var name = Path.GetFileName(file);
+            if (name == "McpConnectSnippets.cs")
+            {
+                continue;
+            }
+
+            var source = File.ReadAllText(file);
+            source = Regex.Replace(source, @"(?m)^\s*notifier\.Notify\s*\([^;]*\);", string.Empty);
+            if (name == "McpServerHost.cs")
+            {
+                source = source
+                    .Replace("LastError = Strings.Mcp_Server_TokenMissing;", string.Empty, StringComparison.Ordinal)
+                    .Replace("LastError = Strings.Format_Mcp_Server_PortUnavailable(port);", string.Empty, StringComparison.Ordinal)
+                    .Replace("LastError = Strings.Mcp_Server_Failed;", string.Empty, StringComparison.Ordinal);
+            }
+
+            offenders.AddRange(
+                Regex.Matches(source, @"\bStrings\s*\.\s*\w+")
+                    .Select(match => $"{name} – {match.Value}"));
+        }
+
+        Assert.That(offenders, Is.Empty, () => string.Join(Environment.NewLine, offenders));
     }
 
     [Test]
@@ -69,35 +103,8 @@ public class ArchitectureRuleTests
         Assert.That(
             offenders,
             Is.Empty,
-            () => $"WPF работает поверх SpaceSnoop.Core; ссылка на WinForms-проект вернула бы в него System.Windows.Forms и три WinForms-завязанных типа:{Environment.NewLine}{string.Join(Environment.NewLine, offenders)}");
-    }
-
-    [Test]
-    public void Протокол_MCP_не_использует_каталог_переводов()
-    {
-        var mcp = Path.Combine(RepositoryRoot(), "SpaceSnoop.Wpf", "Mcp");
-        var offenders = new List<string>();
-        foreach (var file in ProjectFiles.Enumerate(mcp, "*.cs"))
-        {
-            var name = Path.GetFileName(file);
-            if (name == "McpConnectSnippets.cs")
-                continue;
-
-            var source = File.ReadAllText(file);
-            source = Regex.Replace(source, @"(?m)^\s*notifier\.Notify\s*\([^;]*\);", string.Empty);
-            if (name == "McpServerHost.cs")
-            {
-                source = source
-                    .Replace("LastError = Strings.Mcp_Server_TokenMissing;", string.Empty, StringComparison.Ordinal)
-                    .Replace("LastError = Strings.Format_Mcp_Server_PortUnavailable(port);", string.Empty, StringComparison.Ordinal)
-                    .Replace("LastError = Strings.Mcp_Server_Failed;", string.Empty, StringComparison.Ordinal);
-            }
-
-            offenders.AddRange(Regex.Matches(source, @"\bStrings\s*\.\s*\w+")
-                .Select(match => $"{name} – {match.Value}"));
-        }
-
-        Assert.That(offenders, Is.Empty, () => string.Join(Environment.NewLine, offenders));
+            () =>
+                $"WPF работает поверх SpaceSnoop.Core; ссылка на WinForms-проект вернула бы в него System.Windows.Forms и три WinForms-завязанных типа:{Environment.NewLine}{string.Join(Environment.NewLine, offenders)}");
     }
 
     private static IEnumerable<string> ThresholdFiles()

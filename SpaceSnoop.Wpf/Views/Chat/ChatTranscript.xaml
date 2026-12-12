@@ -279,7 +279,7 @@
                                                 AutomationProperties.Name="{x:Static l:Strings.Chat_Transcript_Copy}"
                                                 Visibility="{Binding HasText, Converter={StaticResource BoolToVisibility}}">
                                             <icons:VectorIcon Style="{StaticResource Chat.ActionIcon}"
-                                                                      Glyph="{x:Static icons:IconKind.Copy}" />
+                                                              Glyph="{x:Static icons:IconKind.Copy}" />
                                         </Button>
 
                                         <Button Style="{StaticResource Chat.MessageAction}"
@@ -289,7 +289,7 @@
                                                 AutomationProperties.Name="{x:Static l:Strings.Chat_Transcript_RewindName}"
                                                 Visibility="{Binding CanRewind, Converter={StaticResource BoolToVisibility}}">
                                             <icons:VectorIcon Style="{StaticResource Chat.ActionIcon}"
-                                                                      Glyph="{x:Static icons:IconKind.Undo2}" />
+                                                              Glyph="{x:Static icons:IconKind.Undo2}" />
                                         </Button>
 
                                         <Button Style="{StaticResource Chat.MessageAction}"
@@ -299,7 +299,7 @@
                                                 AutomationProperties.Name="{x:Static l:Strings.Chat_Transcript_ShowTurnName}"
                                                 Visibility="{Binding HasTranscript, Converter={StaticResource BoolToVisibility}}">
                                             <icons:VectorIcon Style="{StaticResource Chat.ActionIcon}"
-                                                                      Glyph="{x:Static icons:IconKind.FileText}" />
+                                                              Glyph="{x:Static icons:IconKind.FileText}" />
                                         </Button>
 
                                         <Button Style="{StaticResource Chat.MessageAction}"
@@ -309,7 +309,7 @@
                                                 AutomationProperties.Name="{x:Static l:Strings.Chat_Transcript_Retry}"
                                                 Visibility="{Binding CanRetry, Converter={StaticResource BoolToVisibility}}">
                                             <icons:VectorIcon Style="{StaticResource Chat.ActionIcon}"
-                                                                      Glyph="{x:Static icons:IconKind.RotateCcw}" />
+                                                              Glyph="{x:Static icons:IconKind.RotateCcw}" />
                                         </Button>
                                     </StackPanel>
                                 </Grid>
@@ -376,8 +376,7 @@
                                                     ToolTip="{Binding Hint}"
                                                     Margin="0,0,6,6">
                                                 <StackPanel Orientation="Horizontal">
-                                                    <icons:VectorIcon
-                                                        Style="{StaticResource Chat.ToolBadgeIcon}" />
+                                                    <icons:VectorIcon Style="{StaticResource Chat.ToolBadgeIcon}" />
                                                     <TextBlock Text="{Binding Label}"
                                                                FontSize="{DynamicResource Font.Size.Caption}" />
                                                 </StackPanel>
@@ -421,11 +420,11 @@
                     Visibility="{Binding HasMessages, Converter={StaticResource InverseBoolToVisibility}}">
             <Border Style="{StaticResource Chat.HeroAvatar}">
                 <icons:VectorIcon Width="28"
-                                          Height="28"
-                                          HorizontalAlignment="Center"
-                                          VerticalAlignment="Center"
-                                          Foreground="{DynamicResource Accent.Text}"
-                                          Glyph="{x:Static icons:IconKind.Rat}" />
+                                  Height="28"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"
+                                  Foreground="{DynamicResource Accent.Text}"
+                                  Glyph="{x:Static icons:IconKind.Rat}" />
             </Border>
 
             <TextBlock Style="{StaticResource Chat.Headline}"
@@ -454,12 +453,12 @@
                                 </Grid.ColumnDefinitions>
 
                                 <icons:VectorIcon Grid.Column="0"
-                                                          Width="15"
-                                                          Height="15"
-                                                          VerticalAlignment="Top"
-                                                          Margin="0,2,10,0"
-                                                          Foreground="{DynamicResource Accent.Text}"
-                                                          Kind="{Binding Icon}" />
+                                                  Width="15"
+                                                  Height="15"
+                                                  VerticalAlignment="Top"
+                                                  Margin="0,2,10,0"
+                                                  Foreground="{DynamicResource Accent.Text}"
+                                                  Kind="{Binding Icon}" />
                                 <TextBlock Grid.Column="1"
                                            Text="{Binding Text}"
                                            TextWrapping="Wrap"

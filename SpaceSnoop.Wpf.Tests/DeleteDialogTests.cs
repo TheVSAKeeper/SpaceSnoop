@@ -52,6 +52,151 @@ public class DeleteDialogTests
     }
 
     [Test]
+    public async Task Запрос_остановки_сразу_меняет_подпись_кнопки_отмены_и_уведомляет_привязку()
+    {
+        var dispatcher = new FakeUiDispatcher();
+        DeleteProgressDialogViewModel? started = null;
+        string? captionOnStop = null;
+        var cancelRequestedOnStop = false;
+        var changed = new List<string?>();
+        var items = Items(RunRows, static _ => true).ToList();
+        var trigger = new TriggerOnSizeRead(
+            items[1].Name,
+            items[1].Parent!,
+            () =>
+            {
+                started!.RequestStop();
+                cancelRequestedOnStop = started.CancelRequested;
+                captionOnStop = started.CancelCaption;
+            });
+
+        items[1] = trigger;
+
+        var dialog = Dialog(dispatcher, items);
+        dialog.PropertyChanged += (_, args) =>
+        {
+            lock (changed)
+            {
+                changed.Add(args.PropertyName);
+            }
+        };
+
+        dialog.RequestStop();
+        var captionBeforeStart = dialog.CancelCaption;
+        var cancelBeforeStart = dialog.CancelRequested;
+
+        started = dialog;
+        trigger.Armed = true;
+
+        await dialog.StartCommand.ExecuteAsync(null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(cancelBeforeStart, Is.False);
+            Assert.That(captionBeforeStart, Is.EqualTo("Остановить удаление"));
+            Assert.That(cancelRequestedOnStop, Is.True);
+            Assert.That(captionOnStop, Is.EqualTo("Остановка запрошена…"), "Подпись кнопки отмены не обновилась сразу при запросе остановки.");
+            Assert.That(changed, Does.Contain(nameof(DeleteProgressDialogViewModel.CancelRequested)));
+            Assert.That(
+                changed,
+                Does.Contain(nameof(DeleteProgressDialogViewModel.CancelCaption)),
+                "Привязка CancelCaption не получила PropertyChanged при смене CancelRequested.");
+        }
+    }
+
+    [Test]
+    public void Исключение_всех_строк_блокирует_запуск_и_закрывает_диалог()
+    {
+        var items = Items(2, static _ => true);
+
+        foreach (var item in items)
+        {
+            item.Delete();
+        }
+
+        var dialog = Dialog(new(), items);
+        bool? closeResult = null;
+        dialog.RequestClose += (_, result) => closeResult = result;
+
+        dialog.ExcludeCommand.Execute(null);
+        dialog.ExcludeCommand.Execute(null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(items.Select(static item => item.IsDeleted), Is.All.False);
+            Assert.That(dialog.Items, Is.Empty);
+            Assert.That(dialog.StartCommand.CanExecute(null), Is.False);
+            Assert.That(dialog.ExcludeCommand.CanExecute(null), Is.False);
+            Assert.That(closeResult, Is.False);
+        }
+    }
+
+    [Test]
+    public async Task Исключение_строки_до_запуска_снимает_пометку_обновляет_сводку_и_не_удаляет_объект()
+    {
+        var items = Items(3, static _ => true);
+
+        foreach (var item in items)
+        {
+            item.Delete();
+        }
+
+        var unmarked = new List<SpaceBase>();
+        var dialog = Dialog(
+            new(),
+            items,
+            unmark: item =>
+            {
+                item.Restore();
+                unmarked.Add(item);
+            });
+
+        dialog.SelectNextCommand.Execute(null);
+        dialog.ExcludeCommand.Execute(null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                unmarked,
+                Is.EqualTo(
+                    new[]
+                    {
+                        items[1],
+                    }));
+
+            Assert.That(items[1].IsDeleted, Is.False);
+            Assert.That(
+                dialog.Items.Select(static row => row.Space),
+                Is.EqualTo(
+                    new[]
+                    {
+                        items[0], items[2],
+                    }));
+
+            Assert.That(dialog.SelectedItem?.Space, Is.SameAs(items[2]));
+            Assert.That(dialog.CountText, Is.EqualTo("0 / 2"));
+            Assert.That(dialog.IntroText, Does.Contain("2 объекта"));
+        }
+
+        await dialog.StartCommand.ExecuteAsync(null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                dialog.DeletedItems,
+                Is.EqualTo(
+                    new[]
+                    {
+                        items[0], items[2],
+                    }));
+
+            Assert.That(Directory.Exists(items[0].AbsolutePath), Is.False);
+            Assert.That(Directory.Exists(items[1].AbsolutePath), Is.True);
+            Assert.That(Directory.Exists(items[2].AbsolutePath), Is.False);
+        }
+    }
+
+    [Test]
     public void Исчезнувший_до_безвозвратного_удаления_путь_остаётся_пропажей()
     {
         var results = Run(
@@ -407,6 +552,79 @@ public class DeleteDialogTests
     }
 
     [Test]
+    public async Task Отмена_смешанного_удаления_после_корзины_показывает_ноль_освобождено()
+    {
+        var previousChunk = DeleteOperationDiagnostics.RecycleChunk;
+        var previousSingle = DeleteOperationDiagnostics.RecycleSingle;
+
+        var recycledDir = Path.Combine(_root, "cancel-recycled");
+        var permanentDir = Path.Combine(_root, "cancel-permanent");
+        Directory.CreateDirectory(recycledDir);
+        Directory.CreateDirectory(permanentDir);
+
+        var recycledFile = Path.Combine(recycledDir, "r1.bin");
+        var permFile = Path.Combine(permanentDir, "p1.bin");
+        await File.WriteAllBytesAsync(recycledFile, new byte[320]);
+        await File.WriteAllBytesAsync(permFile, new byte[88]);
+
+        DeleteProgressDialogViewModel? started = null;
+        DeleteOperationDiagnostics.RecycleChunk = paths =>
+        {
+            foreach (var path in paths)
+            {
+                File.Delete(path);
+            }
+
+            started!.RequestStop();
+        };
+
+        DeleteOperationDiagnostics.RecycleSingle = File.Delete;
+
+        try
+        {
+            var rootSpace = new DirectorySpace(_root, null, DateTime.Now, DateTime.Now);
+            var recDirSpace = new DirectorySpace("cancel-recycled", rootSpace, DateTime.Now, DateTime.Now);
+            var permDirSpace = new DirectorySpace("cancel-permanent", rootSpace, DateTime.Now, DateTime.Now);
+            var recSpace = recDirSpace.AddFile(new(recycledFile));
+            var permSpace = permDirSpace.AddFile(new(permFile));
+            rootSpace.Add(recDirSpace);
+            rootSpace.Add(permDirSpace);
+
+            using var monitor = TestDiagnostics.Monitor();
+            var dialog = new DeleteProgressDialogViewModel(
+                [recSpace, permSpace],
+                false,
+                monitor,
+                new(monitor),
+                new(new MemorySettings()),
+                new FakeUiDispatcher(),
+                NullLogger.Instance,
+                withoutRecycleBin: new HashSet<SpaceBase>
+                {
+                    permSpace,
+                });
+
+            started = dialog;
+            await dialog.StartCommand.ExecuteAsync(null);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(dialog.CancelRequested, Is.True);
+                Assert.That(File.Exists(recycledFile), Is.False);
+                Assert.That(File.Exists(permFile), Is.True);
+                Assert.That(dialog.FreedCaption, Is.EqualTo("Освобождено"));
+                Assert.That(dialog.FreedText, Is.EqualTo(SizeFormatter.Format(0)));
+                Assert.That(dialog.StatusText, Is.EqualTo($"Отменено. В корзину: 1 из 1, безвозвратно: 0 из 1. Освобождено: {SizeFormatter.Format(0)}."));
+            }
+        }
+        finally
+        {
+            DeleteOperationDiagnostics.RecycleChunk = previousChunk;
+            DeleteOperationDiagnostics.RecycleSingle = previousSingle;
+        }
+    }
+
+    [Test]
     public async Task Отменённое_удаление_оставляет_экран_согласованным()
     {
         const int stopAt = 3;
@@ -438,55 +656,6 @@ public class DeleteDialogTests
                 dialog.Items.Skip(stopAt + 1).Select(static row => row.State),
                 Is.All.EqualTo(DeleteRowState.Pending),
                 "Нетронутые отменой строки показаны закрытыми.");
-        }
-    }
-
-    [Test]
-    public async Task Запрос_остановки_сразу_меняет_подпись_кнопки_отмены_и_уведомляет_привязку()
-    {
-        var dispatcher = new FakeUiDispatcher();
-        DeleteProgressDialogViewModel? started = null;
-        string? captionOnStop = null;
-        var cancelRequestedOnStop = false;
-        var changed = new List<string?>();
-        var items = Items(RunRows, static _ => true).ToList();
-        var trigger = new TriggerOnSizeRead(
-            items[1].Name,
-            items[1].Parent!,
-            () =>
-            {
-                started!.RequestStop();
-                cancelRequestedOnStop = started.CancelRequested;
-                captionOnStop = started.CancelCaption;
-            });
-        items[1] = trigger;
-
-        var dialog = Dialog(dispatcher, items);
-        dialog.PropertyChanged += (_, args) =>
-        {
-            lock (changed)
-            {
-                changed.Add(args.PropertyName);
-            }
-        };
-
-        dialog.RequestStop();
-        var captionBeforeStart = dialog.CancelCaption;
-        var cancelBeforeStart = dialog.CancelRequested;
-
-        started = dialog;
-        trigger.Armed = true;
-
-        await dialog.StartCommand.ExecuteAsync(null);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(cancelBeforeStart, Is.False);
-            Assert.That(captionBeforeStart, Is.EqualTo("Остановить удаление"));
-            Assert.That(cancelRequestedOnStop, Is.True);
-            Assert.That(captionOnStop, Is.EqualTo("Остановка запрошена…"), "Подпись кнопки отмены не обновилась сразу при запросе остановки.");
-            Assert.That(changed, Does.Contain(nameof(DeleteProgressDialogViewModel.CancelRequested)));
-            Assert.That(changed, Does.Contain(nameof(DeleteProgressDialogViewModel.CancelCaption)), "Привязка CancelCaption не получила PropertyChanged при смене CancelRequested.");
         }
     }
 
@@ -733,6 +902,131 @@ public class DeleteDialogTests
     }
 
     [Test]
+    public async Task Смешанное_удаление_учитывает_в_освобождено_только_безвозвратно_удалённое()
+    {
+        var previousChunk = DeleteOperationDiagnostics.RecycleChunk;
+        var previousSingle = DeleteOperationDiagnostics.RecycleSingle;
+
+        var recycledDir = Path.Combine(_root, "recycled");
+        var permanentDir = Path.Combine(_root, "permanent");
+        Directory.CreateDirectory(recycledDir);
+        Directory.CreateDirectory(permanentDir);
+
+        var recycledFile = Path.Combine(recycledDir, "r1.bin");
+        var permOkFile = Path.Combine(permanentDir, "p1.bin");
+        var permFailFile = Path.Combine(permanentDir, "p2.bin");
+        await File.WriteAllBytesAsync(recycledFile, new byte[410]);
+        await File.WriteAllBytesAsync(permOkFile, new byte[75]);
+        await File.WriteAllBytesAsync(permFailFile, new byte[95]);
+
+        DeleteOperationDiagnostics.RecycleChunk = paths =>
+        {
+            foreach (var path in paths)
+            {
+                File.Delete(path);
+            }
+        };
+
+        DeleteOperationDiagnostics.RecycleSingle = File.Delete;
+
+        try
+        {
+            var rootSpace = new DirectorySpace(_root, null, DateTime.Now, DateTime.Now);
+            var recDirSpace = new DirectorySpace("recycled", rootSpace, DateTime.Now, DateTime.Now);
+            var permDirSpace = new DirectorySpace("permanent", rootSpace, DateTime.Now, DateTime.Now);
+            var recSpace = recDirSpace.AddFile(new(recycledFile));
+            var permOkSpace = permDirSpace.AddFile(new(permOkFile));
+            var permFailSpace = permDirSpace.AddFile(new(permFailFile));
+            rootSpace.Add(recDirSpace);
+            rootSpace.Add(permDirSpace);
+
+            HashSet<SpaceBase> withoutRecycleBin = [permOkSpace, permFailSpace];
+
+            var spy = new DeleteLogSpy();
+            using var fullMonitor = TestDiagnostics.Monitor();
+            var fullDialog = new DeleteProgressDialogViewModel(
+                [recSpace, permOkSpace],
+                false,
+                fullMonitor,
+                new(fullMonitor),
+                new(new MemorySettings()),
+                new FakeUiDispatcher(),
+                spy,
+                withoutRecycleBin: withoutRecycleBin);
+
+            await fullDialog.StartCommand.ExecuteAsync(null);
+            var finishedLog = spy.Entries.Single(entry => entry.Event == 1103);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(fullDialog.FreedCaption, Is.EqualTo("Освобождено"));
+                Assert.That(fullDialog.FreedText, Is.EqualTo(SizeFormatter.Format(75)));
+                Assert.That(fullDialog.StatusText, Is.EqualTo($"Готово. В корзину: 1 из 1, безвозвратно: 1 из 1. Освобождено: {SizeFormatter.Format(75)}."));
+                Assert.That(finishedLog.Fields.GetValueOrDefault("FreedText"), Is.EqualTo(SizeFormatter.Format(75)));
+            }
+
+            // Повторное создание с частичным отказом: в корзину 1 (новая копия), безвозвратно 1 удалён и 1 заблокирован.
+            await File.WriteAllBytesAsync(recycledFile, new byte[410]);
+            await File.WriteAllBytesAsync(permOkFile, new byte[75]);
+            using var lockStream = new FileStream(permFailFile, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+            using var partialMonitor = TestDiagnostics.Monitor();
+            var partialDialog = new DeleteProgressDialogViewModel(
+                [recSpace, permOkSpace, permFailSpace],
+                false,
+                partialMonitor,
+                new(partialMonitor),
+                new(new MemorySettings()),
+                new FakeUiDispatcher(),
+                NullLogger.Instance,
+                withoutRecycleBin: withoutRecycleBin);
+
+            await partialDialog.StartCommand.ExecuteAsync(null);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(partialDialog.HasErrors, Is.True);
+                Assert.That(partialDialog.FreedText, Is.EqualTo(SizeFormatter.Format(75)));
+                Assert.That(
+                    partialDialog.StatusText,
+                    Is.EqualTo($"Завершено с ошибками. В корзину: 1 из 1, безвозвратно: 1 из 2. Освобождено: {SizeFormatter.Format(75)}. Ошибок: 1."));
+            }
+        }
+        finally
+        {
+            DeleteOperationDiagnostics.RecycleChunk = previousChunk;
+            DeleteOperationDiagnostics.RecycleSingle = previousSingle;
+        }
+    }
+
+    [Test]
+    public async Task Удаление_объединяет_обновления_прогресса_и_показывает_исход_каждой_строки()
+    {
+        var dispatcher = new FakeUiDispatcher();
+        var dialog = Dialog(dispatcher, Items(RunRows, static index => index % 2 == 0));
+        var updates = Watch(dialog);
+
+        await dialog.StartCommand.ExecuteAsync(null);
+
+        var done = dialog.Items.Where(static (_, index) => index % 2 == 0).ToList();
+        var failed = dialog.Items.Where(static (_, index) => index % 2 != 0).ToList();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                updates.Value,
+                Is.Positive.And.LessThan(RunRows / 2),
+                $"Экран обновился {updates.Value} раз на {RunRows} объектах.");
+
+            Assert.That(dispatcher.Timers[0].IsRunning, Is.False, "Таймер опроса пережил операцию.");
+            Assert.That(dialog.CountText, Is.EqualTo($"{RunRows / 2} / {RunRows}"), "Итоговый счёт до экрана не доехал.");
+            Assert.That(done.Select(static row => row.State), Is.All.EqualTo(DeleteRowState.Done), "Единственный слив потерял удалённые строки.");
+            Assert.That(failed.Select(static row => row.State), Is.All.EqualTo(DeleteRowState.Failed), "Единственный слив потерял отказавшие строки.");
+            Assert.That(failed.Select(static row => row.Error), Is.All.EqualTo("Путь не найден"), "Единственный слив потерял текст ошибки строки.");
+        }
+    }
+
+    [Test]
     public void Удалённое_упавшей_пачкой_остаётся_удалённым_а_не_пропажей()
     {
         var gone = new HashSet<string>(StringComparer.Ordinal);
@@ -790,268 +1084,6 @@ public class DeleteDialogTests
             Assert.That(Status(results, 3), Is.EqualTo(DeleteItemStatus.Failed));
             Assert.That(results[3].Failure?.Message, Is.EqualTo("файл занят"));
             Assert.That(results.Count(static result => result.Status == DeleteItemStatus.Removed), Is.EqualTo(4));
-        }
-    }
-
-    [Test]
-    public async Task Удаление_объединяет_обновления_прогресса_и_показывает_исход_каждой_строки()
-    {
-        var dispatcher = new FakeUiDispatcher();
-        var dialog = Dialog(dispatcher, Items(RunRows, static index => index % 2 == 0));
-        var updates = Watch(dialog);
-
-        await dialog.StartCommand.ExecuteAsync(null);
-
-        var done = dialog.Items.Where(static (_, index) => index % 2 == 0).ToList();
-        var failed = dialog.Items.Where(static (_, index) => index % 2 != 0).ToList();
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(
-                updates.Value,
-                Is.Positive.And.LessThan(RunRows / 2),
-                $"Экран обновился {updates.Value} раз на {RunRows} объектах.");
-
-            Assert.That(dispatcher.Timers[0].IsRunning, Is.False, "Таймер опроса пережил операцию.");
-            Assert.That(dialog.CountText, Is.EqualTo($"{RunRows / 2} / {RunRows}"), "Итоговый счёт до экрана не доехал.");
-            Assert.That(done.Select(static row => row.State), Is.All.EqualTo(DeleteRowState.Done), "Единственный слив потерял удалённые строки.");
-            Assert.That(failed.Select(static row => row.State), Is.All.EqualTo(DeleteRowState.Failed), "Единственный слив потерял отказавшие строки.");
-            Assert.That(failed.Select(static row => row.Error), Is.All.EqualTo("Путь не найден"), "Единственный слив потерял текст ошибки строки.");
-        }
-    }
-
-    [Test]
-    public async Task Исключение_строки_до_запуска_снимает_пометку_обновляет_сводку_и_не_удаляет_объект()
-    {
-        var items = Items(3, static _ => true);
-
-        foreach (var item in items)
-        {
-            item.Delete();
-        }
-
-        var unmarked = new List<SpaceBase>();
-        var dialog = Dialog(
-            new(),
-            items,
-            unmark: item =>
-            {
-                item.Restore();
-                unmarked.Add(item);
-            });
-
-        dialog.SelectNextCommand.Execute(null);
-        dialog.ExcludeCommand.Execute(null);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(unmarked, Is.EqualTo(new[] { items[1] }));
-            Assert.That(items[1].IsDeleted, Is.False);
-            Assert.That(dialog.Items.Select(static row => row.Space), Is.EqualTo(new[] { items[0], items[2] }));
-            Assert.That(dialog.SelectedItem?.Space, Is.SameAs(items[2]));
-            Assert.That(dialog.CountText, Is.EqualTo("0 / 2"));
-            Assert.That(dialog.IntroText, Does.Contain("2 объекта"));
-        }
-
-        await dialog.StartCommand.ExecuteAsync(null);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(dialog.DeletedItems, Is.EqualTo(new[] { items[0], items[2] }));
-            Assert.That(Directory.Exists(items[0].AbsolutePath), Is.False);
-            Assert.That(Directory.Exists(items[1].AbsolutePath), Is.True);
-            Assert.That(Directory.Exists(items[2].AbsolutePath), Is.False);
-        }
-    }
-
-    [Test]
-    public void Исключение_всех_строк_блокирует_запуск_и_закрывает_диалог()
-    {
-        var items = Items(2, static _ => true);
-
-        foreach (var item in items)
-        {
-            item.Delete();
-        }
-
-        var dialog = Dialog(new(), items);
-        bool? closeResult = null;
-        dialog.RequestClose += (_, result) => closeResult = result;
-
-        dialog.ExcludeCommand.Execute(null);
-        dialog.ExcludeCommand.Execute(null);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(items.Select(static item => item.IsDeleted), Is.All.False);
-            Assert.That(dialog.Items, Is.Empty);
-            Assert.That(dialog.StartCommand.CanExecute(null), Is.False);
-            Assert.That(dialog.ExcludeCommand.CanExecute(null), Is.False);
-            Assert.That(closeResult, Is.False);
-        }
-    }
-
-    [Test]
-    public async Task Смешанное_удаление_учитывает_в_освобождено_только_безвозвратно_удалённое()
-    {
-        var previousChunk = DeleteOperationDiagnostics.RecycleChunk;
-        var previousSingle = DeleteOperationDiagnostics.RecycleSingle;
-
-        var recycledDir = Path.Combine(_root, "recycled");
-        var permanentDir = Path.Combine(_root, "permanent");
-        Directory.CreateDirectory(recycledDir);
-        Directory.CreateDirectory(permanentDir);
-
-        var recycledFile = Path.Combine(recycledDir, "r1.bin");
-        var permOkFile = Path.Combine(permanentDir, "p1.bin");
-        var permFailFile = Path.Combine(permanentDir, "p2.bin");
-        await File.WriteAllBytesAsync(recycledFile, new byte[410]);
-        await File.WriteAllBytesAsync(permOkFile, new byte[75]);
-        await File.WriteAllBytesAsync(permFailFile, new byte[95]);
-
-        DeleteOperationDiagnostics.RecycleChunk = paths =>
-        {
-            foreach (var path in paths)
-            {
-                File.Delete(path);
-            }
-        };
-        DeleteOperationDiagnostics.RecycleSingle = File.Delete;
-
-        try
-        {
-            var rootSpace = new DirectorySpace(_root, null, DateTime.Now, DateTime.Now);
-            var recDirSpace = new DirectorySpace("recycled", rootSpace, DateTime.Now, DateTime.Now);
-            var permDirSpace = new DirectorySpace("permanent", rootSpace, DateTime.Now, DateTime.Now);
-            var recSpace = recDirSpace.AddFile(new FileInfo(recycledFile));
-            var permOkSpace = permDirSpace.AddFile(new FileInfo(permOkFile));
-            var permFailSpace = permDirSpace.AddFile(new FileInfo(permFailFile));
-            rootSpace.Add(recDirSpace);
-            rootSpace.Add(permDirSpace);
-
-            HashSet<SpaceBase> withoutRecycleBin = [permOkSpace, permFailSpace];
-
-            var spy = new DeleteLogSpy();
-            using var fullMonitor = TestDiagnostics.Monitor();
-            var fullDialog = new DeleteProgressDialogViewModel(
-                [recSpace, permOkSpace],
-                permanent: false,
-                fullMonitor,
-                new(fullMonitor),
-                new(new MemorySettings()),
-                new FakeUiDispatcher(),
-                spy,
-                withoutRecycleBin: withoutRecycleBin);
-
-            await fullDialog.StartCommand.ExecuteAsync(null);
-            var finishedLog = spy.Entries.Single(entry => entry.Event == 1103);
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(fullDialog.FreedCaption, Is.EqualTo("Освобождено"));
-                Assert.That(fullDialog.FreedText, Is.EqualTo(SizeFormatter.Format(75)));
-                Assert.That(fullDialog.StatusText, Is.EqualTo($"Готово. В корзину: 1 из 1, безвозвратно: 1 из 1. Освобождено: {SizeFormatter.Format(75)}."));
-                Assert.That(finishedLog.Fields.GetValueOrDefault("FreedText"), Is.EqualTo(SizeFormatter.Format(75)));
-            }
-
-            // Повторное создание с частичным отказом: в корзину 1 (новая копия), безвозвратно 1 удалён и 1 заблокирован.
-            await File.WriteAllBytesAsync(recycledFile, new byte[410]);
-            await File.WriteAllBytesAsync(permOkFile, new byte[75]);
-            using var lockStream = new FileStream(permFailFile, FileMode.Open, FileAccess.Read, FileShare.Read);
-
-            using var partialMonitor = TestDiagnostics.Monitor();
-            var partialDialog = new DeleteProgressDialogViewModel(
-                [recSpace, permOkSpace, permFailSpace],
-                permanent: false,
-                partialMonitor,
-                new(partialMonitor),
-                new(new MemorySettings()),
-                new FakeUiDispatcher(),
-                NullLogger.Instance,
-                withoutRecycleBin: withoutRecycleBin);
-
-            await partialDialog.StartCommand.ExecuteAsync(null);
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(partialDialog.HasErrors, Is.True);
-                Assert.That(partialDialog.FreedText, Is.EqualTo(SizeFormatter.Format(75)));
-                Assert.That(partialDialog.StatusText, Is.EqualTo($"Завершено с ошибками. В корзину: 1 из 1, безвозвратно: 1 из 2. Освобождено: {SizeFormatter.Format(75)}. Ошибок: 1."));
-            }
-        }
-        finally
-        {
-            DeleteOperationDiagnostics.RecycleChunk = previousChunk;
-            DeleteOperationDiagnostics.RecycleSingle = previousSingle;
-        }
-    }
-
-    [Test]
-    public async Task Отмена_смешанного_удаления_после_корзины_показывает_ноль_освобождено()
-    {
-        var previousChunk = DeleteOperationDiagnostics.RecycleChunk;
-        var previousSingle = DeleteOperationDiagnostics.RecycleSingle;
-
-        var recycledDir = Path.Combine(_root, "cancel-recycled");
-        var permanentDir = Path.Combine(_root, "cancel-permanent");
-        Directory.CreateDirectory(recycledDir);
-        Directory.CreateDirectory(permanentDir);
-
-        var recycledFile = Path.Combine(recycledDir, "r1.bin");
-        var permFile = Path.Combine(permanentDir, "p1.bin");
-        await File.WriteAllBytesAsync(recycledFile, new byte[320]);
-        await File.WriteAllBytesAsync(permFile, new byte[88]);
-
-        DeleteProgressDialogViewModel? started = null;
-        DeleteOperationDiagnostics.RecycleChunk = paths =>
-        {
-            foreach (var path in paths)
-            {
-                File.Delete(path);
-            }
-
-            started!.RequestStop();
-        };
-        DeleteOperationDiagnostics.RecycleSingle = File.Delete;
-
-        try
-        {
-            var rootSpace = new DirectorySpace(_root, null, DateTime.Now, DateTime.Now);
-            var recDirSpace = new DirectorySpace("cancel-recycled", rootSpace, DateTime.Now, DateTime.Now);
-            var permDirSpace = new DirectorySpace("cancel-permanent", rootSpace, DateTime.Now, DateTime.Now);
-            var recSpace = recDirSpace.AddFile(new FileInfo(recycledFile));
-            var permSpace = permDirSpace.AddFile(new FileInfo(permFile));
-            rootSpace.Add(recDirSpace);
-            rootSpace.Add(permDirSpace);
-
-            using var monitor = TestDiagnostics.Monitor();
-            var dialog = new DeleteProgressDialogViewModel(
-                [recSpace, permSpace],
-                permanent: false,
-                monitor,
-                new(monitor),
-                new(new MemorySettings()),
-                new FakeUiDispatcher(),
-                NullLogger.Instance,
-                withoutRecycleBin: new HashSet<SpaceBase> { permSpace });
-
-            started = dialog;
-            await dialog.StartCommand.ExecuteAsync(null);
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(dialog.CancelRequested, Is.True);
-                Assert.That(File.Exists(recycledFile), Is.False);
-                Assert.That(File.Exists(permFile), Is.True);
-                Assert.That(dialog.FreedCaption, Is.EqualTo("Освобождено"));
-                Assert.That(dialog.FreedText, Is.EqualTo(SizeFormatter.Format(0)));
-                Assert.That(dialog.StatusText, Is.EqualTo($"Отменено. В корзину: 1 из 1, безвозвратно: 0 из 1. Освобождено: {SizeFormatter.Format(0)}."));
-            }
-        }
-        finally
-        {
-            DeleteOperationDiagnostics.RecycleChunk = previousChunk;
-            DeleteOperationDiagnostics.RecycleSingle = previousSingle;
         }
     }
 

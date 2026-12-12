@@ -42,6 +42,16 @@ public sealed class ScanVisibility
                 .Sum(static item => item.TotalSize));
     }
 
+    public int FileCountOf(DirectorySpace space)
+    {
+        return Math.Max(0, space.TotalFileCount - _excludedFiles.GetValueOrDefault(space));
+    }
+
+    public int DirectoryCountOf(DirectorySpace space)
+    {
+        return Math.Max(0, space.TotalDirectoryCount - _excludedDirectories.GetValueOrDefault(space));
+    }
+
     internal bool HasIgnoredFileIn(DirectorySpace dir)
     {
         foreach (var item in _ignored)
@@ -53,16 +63,6 @@ public sealed class ScanVisibility
         }
 
         return false;
-    }
-
-    public int FileCountOf(DirectorySpace space)
-    {
-        return Math.Max(0, space.TotalFileCount - _excludedFiles.GetValueOrDefault(space));
-    }
-
-    public int DirectoryCountOf(DirectorySpace space)
-    {
-        return Math.Max(0, space.TotalDirectoryCount - _excludedDirectories.GetValueOrDefault(space));
     }
 
     internal IReadOnlySet<SpaceBase> AffectedSpaces()

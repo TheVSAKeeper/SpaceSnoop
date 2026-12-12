@@ -59,7 +59,10 @@ public sealed class DeveloperCleanupViewModelTests
             new NoopDialogs(),
             new FakeUiDispatcher(),
             NullLogger<DeveloperCleanupViewModel>.Instance,
-            CreateProjects(), CreateWorkloads(), CreateDotNetClean());
+            CreateProjects(),
+            CreateWorkloads(),
+            CreateDotNetClean());
+
         var run = vm.RefreshCommand.ExecuteAsync(null);
         try
         {
@@ -75,16 +78,69 @@ public sealed class DeveloperCleanupViewModelTests
                 Assert.That(vm.CancelCommand, Is.Not.Null);
                 Assert.That(vm.Projects.FindCommand.CanExecute(null), Is.False);
             });
+
             vm.CancelCommand!.Execute(null);
             await run;
-            Assert.That(vm.IsBusy, Is.False);
-            Assert.That(vm.StatusText, Does.Contain("отменён"));
-            Assert.That(captionChanges, Is.GreaterThan(0));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(vm.IsBusy, Is.False);
+                Assert.That(vm.StatusText, Does.Contain("отменён"));
+                Assert.That(captionChanges, Is.GreaterThan(0));
+            }
         }
         finally
         {
             discovery.TrySetResult(new("test-user", _paths));
             await run;
+        }
+    }
+
+    [Test]
+    [Apartment(ApartmentState.STA)]
+    public void Замер_из_фона_наполняет_привязанный_список_кэшей()
+    {
+        var dispatcher = new DispatcherUiDispatcher(Dispatcher.CurrentDispatcher);
+        var vm = new DeveloperCleanupViewModel(
+            new(_ => Task.FromResult(new NuGetCacheLocations("user", _paths))),
+            new NoopDialogs(),
+            dispatcher,
+            NullLogger<DeveloperCleanupViewModel>.Instance,
+            CreateProjects(),
+            CreateWorkloads(),
+            CreateDotNetClean());
+
+        var caches = CollectionViewSource.GetDefaultView(vm.Caches);
+        VisualTestHost.Run(() => Task.Run(() => vm.RefreshCommand.ExecuteAsync(null)));
+        VisualTestHost.Pump();
+
+        Assert.That(caches.Cast<NuGetCacheViewModel>().Select(cache => cache.Kind), Is.EquivalentTo(_paths.Keys));
+    }
+
+    [Test]
+    public async Task Исключённый_пакет_виден_и_не_мешает_очистке_остальных()
+    {
+        var bad = Path.Combine(_paths[NuGetCacheKind.GlobalPackages], "bad", "1.0.0", ".git");
+        Directory.CreateDirectory(bad);
+        var sentinel = Path.Combine(bad, "config");
+        await File.WriteAllTextAsync(sentinel, "repository");
+        var vm = Create(confirm: true);
+        await vm.RefreshCommand.ExecuteAsync(null);
+        var row = vm.Caches.Single(x => x.Kind == NuGetCacheKind.GlobalPackages);
+        Assert.Multiple(() =>
+        {
+            Assert.That(row.CanSelect, Is.True);
+            Assert.That(row.ErrorText, Does.Contain("исключён"));
+            Assert.That(row.Files, Is.EqualTo(3));
+            Assert.That(vm.StatusText, Does.Contain("Исключено пакетов: 1"));
+        });
+
+        vm.ClearSelectionCommand.Execute(null);
+        row.IsSelected = true;
+        await vm.CleanCommand.ExecuteAsync(null);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(vm.ResultText, Does.Contain("Удалено файлов: 3"));
+            Assert.That(File.Exists(sentinel), Is.True);
         }
     }
 
@@ -132,6 +188,55 @@ public sealed class DeveloperCleanupViewModelTests
     }
 
     [Test]
+    public async Task Отменённая_первичная_загрузка_NuGet_повторяется_при_входе_а_успешная_кэшируется()
+    {
+        var pause = true;
+        var calls = 0;
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var blocked = new TaskCompletionSource<NuGetCacheLocations>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var vm = new DeveloperCleanupViewModel(
+            new(async token =>
+            {
+                Interlocked.Increment(ref calls);
+                if (pause)
+                {
+                    started.TrySetResult();
+                    return await blocked.Task.WaitAsync(token);
+                }
+
+                return new("test-user", _paths);
+            }),
+            new NoopDialogs(),
+            new FakeUiDispatcher(),
+            NullLogger<DeveloperCleanupViewModel>.Instance,
+            CreateProjects(),
+            CreateWorkloads(),
+            CreateDotNetClean());
+
+        var first = vm.EnsureLoadedAsync();
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        vm.CancelCommand!.Execute(null);
+        await first;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(vm.Caches, Is.Empty);
+            Assert.That(calls, Is.EqualTo(1));
+        }
+
+        pause = false;
+        await vm.EnsureLoadedAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(vm.Caches, Has.Count.EqualTo(4));
+            Assert.That(calls, Is.EqualTo(2));
+        }
+
+        await vm.EnsureLoadedAsync();
+        Assert.That(calls, Is.EqualTo(2));
+    }
+
+    [Test]
     public async Task Ошибка_определения_путей_не_оставляет_исполнимый_план()
     {
         var vm = new DeveloperCleanupViewModel(
@@ -144,9 +249,12 @@ public sealed class DeveloperCleanupViewModelTests
             CreateDotNetClean());
 
         await vm.RefreshCommand.ExecuteAsync(null);
-        Assert.That(vm.CanClean, Is.False);
-        Assert.That(vm.IsBusy, Is.False);
-        Assert.That(vm.StatusText, Does.Contain("SDK недоступен"));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(vm.CanClean, Is.False);
+            Assert.That(vm.IsBusy, Is.False);
+            Assert.That(vm.StatusText, Does.Contain("SDK недоступен"));
+        }
     }
 
     [Test]
@@ -168,9 +276,12 @@ public sealed class DeveloperCleanupViewModelTests
 
         await vm.RefreshCommand.ExecuteAsync(null);
         await vm.CleanCommand.ExecuteAsync(null);
-        Assert.That(vm.ResultText, Does.Contain("Удалено файлов: 2"));
-        Assert.That(vm.StatusText, Does.Contain("повторный замер недоступен"));
-        Assert.That(vm.CanClean, Is.False);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(vm.ResultText, Does.Contain("Удалено файлов: 2"));
+            Assert.That(vm.StatusText, Does.Contain("повторный замер недоступен"));
+            Assert.That(vm.CanClean, Is.False);
+        }
     }
 
     [Test]
@@ -226,15 +337,18 @@ public sealed class DeveloperCleanupViewModelTests
     {
         var vm = Create();
         await vm.RefreshCommand.ExecuteAsync(null);
-        Assert.That(
-            vm.Caches.Where(x => x.IsSelected).Select(x => x.Kind),
-            Is.EquivalentTo(
-                new[]
-                {
-                    NuGetCacheKind.HttpCache, NuGetCacheKind.PluginsCache,
-                }));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                vm.Caches.Where(x => x.IsSelected).Select(x => x.Kind),
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        NuGetCacheKind.HttpCache, NuGetCacheKind.PluginsCache,
+                    }));
 
-        Assert.That(vm.CanClean, Is.True);
+            Assert.That(vm.CanClean, Is.True);
+        }
     }
 
     [Test]
@@ -263,7 +377,14 @@ public sealed class DeveloperCleanupViewModelTests
         vm.SelectRecommendedCommand.Execute(null);
         Assert.Multiple(() =>
         {
-            Assert.That(summaries, Is.EqualTo(new[] { "Категорий: 0 из 4", "Категорий: 2 из 4" }));
+            Assert.That(
+                summaries,
+                Is.EqualTo(
+                    new[]
+                    {
+                        "Категорий: 0 из 4", "Категорий: 2 из 4",
+                    }));
+
             Assert.That(
                 vm.Caches.Where(x => x.IsSelected).Select(x => x.Kind),
                 Is.EquivalentTo(
@@ -285,100 +406,6 @@ public sealed class DeveloperCleanupViewModelTests
         vm.Projects.StatusText = "Поиск завершён. Проверьте пути и выберите каталоги.";
         vm.SelectedAreaIndex = 1;
         Assert.That(vm.StatusCaption, Is.EqualTo(vm.Projects.StatusText));
-    }
-
-    [Test]
-    [Apartment(ApartmentState.STA)]
-    public void Замер_из_фона_наполняет_привязанный_список_кэшей()
-    {
-        var dispatcher = new DispatcherUiDispatcher(Dispatcher.CurrentDispatcher);
-        var vm = new DeveloperCleanupViewModel(
-            new(_ => Task.FromResult(new NuGetCacheLocations("user", _paths))),
-            new NoopDialogs(),
-            dispatcher,
-            NullLogger<DeveloperCleanupViewModel>.Instance,
-            CreateProjects(),
-            CreateWorkloads(),
-            CreateDotNetClean());
-
-        var caches = CollectionViewSource.GetDefaultView(vm.Caches);
-        VisualTestHost.Run(() => Task.Run(() => vm.RefreshCommand.ExecuteAsync(null)));
-        VisualTestHost.Pump();
-
-        Assert.That(caches.Cast<NuGetCacheViewModel>().Select(cache => cache.Kind), Is.EquivalentTo(_paths.Keys));
-    }
-
-    [Test]
-    public async Task Исключённый_пакет_виден_и_не_мешает_очистке_остальных()
-    {
-        var bad = Path.Combine(_paths[NuGetCacheKind.GlobalPackages], "bad", "1.0.0", ".git");
-        Directory.CreateDirectory(bad);
-        var sentinel = Path.Combine(bad, "config");
-        await File.WriteAllTextAsync(sentinel, "repository");
-        var vm = Create(confirm: true);
-        await vm.RefreshCommand.ExecuteAsync(null);
-        var row = vm.Caches.Single(x => x.Kind == NuGetCacheKind.GlobalPackages);
-        Assert.Multiple(() =>
-        {
-            Assert.That(row.CanSelect, Is.True);
-            Assert.That(row.ErrorText, Does.Contain("исключён"));
-            Assert.That(row.Files, Is.EqualTo(3));
-            Assert.That(vm.StatusText, Does.Contain("Исключено пакетов: 1"));
-        });
-        vm.ClearSelectionCommand.Execute(null);
-        row.IsSelected = true;
-        await vm.CleanCommand.ExecuteAsync(null);
-        Assert.That(vm.ResultText, Does.Contain("Удалено файлов: 3"));
-        Assert.That(File.Exists(sentinel), Is.True);
-    }
-
-    [Test]
-    public async Task Отменённая_первичная_загрузка_NuGet_повторяется_при_входе_а_успешная_кэшируется()
-    {
-        var pause = true;
-        var calls = 0;
-        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var blocked = new TaskCompletionSource<NuGetCacheLocations>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var vm = new DeveloperCleanupViewModel(
-            new(async token =>
-            {
-                Interlocked.Increment(ref calls);
-                if (pause)
-                {
-                    started.TrySetResult();
-                    return await blocked.Task.WaitAsync(token);
-                }
-
-                return new("test-user", _paths);
-            }),
-            new NoopDialogs(),
-            new FakeUiDispatcher(),
-            NullLogger<DeveloperCleanupViewModel>.Instance,
-            CreateProjects(),
-            CreateWorkloads(),
-            CreateDotNetClean());
-
-        var first = vm.EnsureLoadedAsync();
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
-        vm.CancelCommand!.Execute(null);
-        await first;
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(vm.Caches, Is.Empty);
-            Assert.That(calls, Is.EqualTo(1));
-        }
-
-        pause = false;
-        await vm.EnsureLoadedAsync();
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(vm.Caches, Has.Count.EqualTo(4));
-            Assert.That(calls, Is.EqualTo(2));
-        }
-
-        await vm.EnsureLoadedAsync();
-        Assert.That(calls, Is.EqualTo(2));
     }
 
     private DeveloperCleanupViewModel Create(bool confirm = false)

@@ -11,7 +11,7 @@ public sealed partial class ScanNodeViewModel
 
     internal void CaptureOrder(ScanTreeOrder order)
     {
-        if (!_loaded || _sort is null)
+        if (!IsLoaded || _sort is null)
         {
             return;
         }

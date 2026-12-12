@@ -25,11 +25,11 @@
         <StackPanel Grid.Row="0"
                     Orientation="Horizontal">
             <icons:VectorIcon Glyph="{x:Static icons:IconKind.Trash2}"
-                                      Width="20"
-                                      Height="20"
-                                      VerticalAlignment="Center"
-                                      Margin="0,0,10,0"
-                                      Foreground="{DynamicResource Accent.Text}" />
+                              Width="20"
+                              Height="20"
+                              VerticalAlignment="Center"
+                              Margin="0,0,10,0"
+                              Foreground="{DynamicResource Accent.Text}" />
             <TextBlock Text="{Binding Title}"
                        Style="{StaticResource DialogTitle}"
                        VerticalAlignment="Center" />
@@ -53,12 +53,12 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <icons:VectorIcon Grid.Column="0"
-                                                          Glyph="{x:Static icons:IconKind.Trash2}"
-                                                          Width="15"
-                                                          Height="15"
-                                                          VerticalAlignment="Center"
-                                                          Margin="0,0,9,0"
-                                                          Foreground="{DynamicResource Fg.Muted}" />
+                                                  Glyph="{x:Static icons:IconKind.Trash2}"
+                                                  Width="15"
+                                                  Height="15"
+                                                  VerticalAlignment="Center"
+                                                  Margin="0,0,9,0"
+                                                  Foreground="{DynamicResource Fg.Muted}" />
                                 <TextBlock Grid.Column="1"
                                            Text="{Binding TargetName}"
                                            AutomationProperties.Name="{x:Static l:Strings.Dialog_Cleanup_TargetName}"
@@ -130,10 +130,13 @@
                                                Margin="0,4,0,0">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
-                                                <Setter Property="Foreground" Value="{DynamicResource Fg.Primary}" />
+                                                <Setter Property="Foreground"
+                                                        Value="{DynamicResource Fg.Primary}" />
                                                 <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding HasSkipped}" Value="True">
-                                                        <Setter Property="Foreground" Value="{DynamicResource State.WarningText}" />
+                                                    <DataTrigger Binding="{Binding HasSkipped}"
+                                                                 Value="True">
+                                                        <Setter Property="Foreground"
+                                                                Value="{DynamicResource State.WarningText}" />
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
@@ -273,10 +276,10 @@
                         IsDefault="True">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Trash2}"
-                                                  Width="14"
-                                                  Height="14"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,6,0" />
+                                          Width="14"
+                                          Height="14"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,6,0" />
                         <TextBlock Text="{Binding ActionText}" />
                     </StackPanel>
                 </Button>

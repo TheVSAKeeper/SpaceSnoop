@@ -99,12 +99,12 @@
                                           AutomationProperties.Name="{Binding Name}" />
 
                                 <icons:VectorIcon Grid.Column="1"
-                                                          Kind="{Binding IconKind}"
-                                                          Width="16"
-                                                          Height="16"
-                                                          VerticalAlignment="Center"
-                                                          Margin="0,0,12,0"
-                                                          Foreground="{DynamicResource Fg.Muted}" />
+                                                  Kind="{Binding IconKind}"
+                                                  Width="16"
+                                                  Height="16"
+                                                  VerticalAlignment="Center"
+                                                  Margin="0,0,12,0"
+                                                  Foreground="{DynamicResource Fg.Muted}" />
 
                                 <StackPanel Grid.Column="2"
                                             VerticalAlignment="Center">
@@ -187,15 +187,18 @@
                                                    TextAlignment="Right"
                                                    HorizontalAlignment="Right" />
                                     </StackPanel>
-                                    <StackPanel Visibility="{Binding ShowPending, Converter={StaticResource BoolToVisibility}}">
-                                    <TextBlock Text="{Binding PendingText}"
-                                               Style="{StaticResource Caption}"
-                                               TextAlignment="Right"
-                                               HorizontalAlignment="Right"
-                                               Visibility="{Binding ShowPending, Converter={StaticResource BoolToVisibility}}" />
-                                    <ProgressBar Height="3" MinWidth="70" Margin="0,4,0,0"
-                                                 IsIndeterminate="True"
-                                                 Visibility="{Binding IsMeasuring, Converter={StaticResource BoolToVisibility}}" />
+                                    <StackPanel
+                                        Visibility="{Binding ShowPending, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text="{Binding PendingText}"
+                                                   Style="{StaticResource Caption}"
+                                                   TextAlignment="Right"
+                                                   HorizontalAlignment="Right"
+                                                   Visibility="{Binding ShowPending, Converter={StaticResource BoolToVisibility}}" />
+                                        <ProgressBar Height="3"
+                                                     MinWidth="70"
+                                                     Margin="0,4,0,0"
+                                                     IsIndeterminate="True"
+                                                     Visibility="{Binding IsMeasuring, Converter={StaticResource BoolToVisibility}}" />
                                     </StackPanel>
                                 </Grid>
 
@@ -212,10 +215,9 @@
                                                 CommandParameter="{Binding}"
                                                 AutomationProperties.Name="{x:Static l:Strings.Cleanup_Targets_Rescan}"
                                                 ToolTip="{x:Static l:Strings.Cleanup_Targets_Rescan}">
-                                            <icons:VectorIcon
-                                                Glyph="{x:Static icons:IconKind.RefreshCw}"
-                                                Width="15"
-                                                Height="15" />
+                                            <icons:VectorIcon Glyph="{x:Static icons:IconKind.RefreshCw}"
+                                                              Width="15"
+                                                              Height="15" />
                                         </Button>
                                         <Button Style="{StaticResource Button.Icon}"
                                                 Command="{Binding DataContext.OpenFolderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
@@ -223,10 +225,9 @@
                                                 IsEnabled="{Binding HasPath}"
                                                 AutomationProperties.Name="{x:Static l:Strings.Cleanup_Targets_OpenFolder}"
                                                 ToolTip="{x:Static l:Strings.Cleanup_Targets_OpenFolder}">
-                                            <icons:VectorIcon
-                                                Glyph="{x:Static icons:IconKind.FolderOpen}"
-                                                Width="15"
-                                                Height="15" />
+                                            <icons:VectorIcon Glyph="{x:Static icons:IconKind.FolderOpen}"
+                                                              Width="15"
+                                                              Height="15" />
                                         </Button>
                                     </StackPanel>
                                     <Button Style="{StaticResource Cleanup.Delete}"
@@ -238,8 +239,8 @@
                                             AutomationProperties.Name="{x:Static l:Strings.Cleanup_Targets_CleanName}"
                                             ToolTip="{x:Static l:Strings.Cleanup_Targets_CleanTip}">
                                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Trash2}"
-                                                                  Width="15"
-                                                                  Height="15" />
+                                                          Width="15"
+                                                          Height="15" />
                                     </Button>
                                 </StackPanel>
                                 <Button Grid.Column="2"
@@ -257,10 +258,9 @@
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="{x:Static l:Strings.Cleanup_Targets_DiskCleanup}"
                                                    Margin="0,0,6,0" />
-                                        <icons:VectorIcon
-                                            Glyph="{x:Static icons:IconKind.ExternalLink}"
-                                            Width="15"
-                                            Height="15" />
+                                        <icons:VectorIcon Glyph="{x:Static icons:IconKind.ExternalLink}"
+                                                          Width="15"
+                                                          Height="15" />
                                     </StackPanel>
                                 </Button>
 

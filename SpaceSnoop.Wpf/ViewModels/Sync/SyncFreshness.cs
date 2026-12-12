@@ -88,14 +88,6 @@ internal static class SyncFreshness
             return new(_leftNewer, _rightNewer, _leftMax, _rightMax, _leftOnly, _rightOnly, _leftChangedMax, _rightChangedMax);
         }
 
-        private static void Bump(ref DateTime? max, DateTime? value)
-        {
-            if (value is { } current && (max is null || current > max))
-            {
-                max = current;
-            }
-        }
-
         public void AddFile(FileComparison file)
         {
             Bump(ref _leftMax, file.LeftModified);
@@ -116,6 +108,14 @@ internal static class SyncFreshness
                 case ComparisonStatus.Modified or ComparisonStatus.Conflict:
                     AddChangedFile(file);
                     break;
+            }
+        }
+
+        private static void Bump(ref DateTime? max, DateTime? value)
+        {
+            if (value is { } current && (max is null || current > max))
+            {
+                max = current;
             }
         }
 

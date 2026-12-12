@@ -53,11 +53,11 @@
                 <StackPanel Grid.Column="0"
                             Orientation="Horizontal">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.CheckCheck}"
-                                              Width="16"
-                                              Height="16"
-                                              VerticalAlignment="Center"
-                                              Margin="0,0,10,0"
-                                              Foreground="{DynamicResource Accent.Text}" />
+                                      Width="16"
+                                      Height="16"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,10,0"
+                                      Foreground="{DynamicResource Accent.Text}" />
                     <TextBlock Text="{Binding SelectionSummary}"
                                VerticalAlignment="Center"
                                FontWeight="{DynamicResource Font.Weight.SemiBold}"
@@ -71,10 +71,10 @@
                         Padding="12,6">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.X}"
-                                                  Width="13"
-                                                  Height="13"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,6,0" />
+                                          Width="13"
+                                          Height="13"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,6,0" />
                         <TextBlock Text="{x:Static l:Strings.Schedule_Bulk_ClearSelection}" />
                     </StackPanel>
                 </Button>
@@ -135,10 +135,10 @@
                             ToolTip="{x:Static l:Strings.Schedule_Bulk_MirrorOnTip}">
                         <StackPanel Orientation="Horizontal">
                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.FlipHorizontal2}"
-                                                      Width="13"
-                                                      Height="13"
-                                                      VerticalAlignment="Center"
-                                                      Margin="0,0,6,0" />
+                                              Width="13"
+                                              Height="13"
+                                              VerticalAlignment="Center"
+                                              Margin="0,0,6,0" />
                             <TextBlock Text="{x:Static l:Strings.Schedule_Bulk_Enable}" />
                         </StackPanel>
                     </Button>
@@ -146,10 +146,10 @@
                             Command="{Binding MirrorOffCommand}">
                         <StackPanel Orientation="Horizontal">
                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.Ban}"
-                                                      Width="13"
-                                                      Height="13"
-                                                      VerticalAlignment="Center"
-                                                      Margin="0,0,6,0" />
+                                              Width="13"
+                                              Height="13"
+                                              VerticalAlignment="Center"
+                                              Margin="0,0,6,0" />
                             <TextBlock Text="{x:Static l:Strings.Schedule_Bulk_Disable}" />
                         </StackPanel>
                     </Button>
@@ -235,10 +235,10 @@
                             ToolTip="{x:Static l:Strings.Schedule_Bulk_EnableTip}">
                         <StackPanel Orientation="Horizontal">
                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.CalendarCheck}"
-                                                      Width="13"
-                                                      Height="13"
-                                                      VerticalAlignment="Center"
-                                                      Margin="0,0,6,0" />
+                                              Width="13"
+                                              Height="13"
+                                              VerticalAlignment="Center"
+                                              Margin="0,0,6,0" />
                             <TextBlock Text="{x:Static l:Strings.Schedule_Bulk_Enable}" />
                         </StackPanel>
                     </Button>
@@ -248,10 +248,10 @@
                             Command="{Binding DisableCommand}">
                         <StackPanel Orientation="Horizontal">
                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.CalendarOff}"
-                                                      Width="13"
-                                                      Height="13"
-                                                      VerticalAlignment="Center"
-                                                      Margin="0,0,6,0" />
+                                              Width="13"
+                                              Height="13"
+                                              VerticalAlignment="Center"
+                                              Margin="0,0,6,0" />
                             <TextBlock Text="{x:Static l:Strings.Schedule_Bulk_Disable}" />
                         </StackPanel>
                     </Button>
@@ -265,10 +265,10 @@
                             ToolTip="{x:Static l:Strings.Schedule_Bulk_DeleteTip}">
                         <StackPanel Orientation="Horizontal">
                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.Trash2}"
-                                                      Width="13"
-                                                      Height="13"
-                                                      VerticalAlignment="Center"
-                                                      Margin="0,0,6,0" />
+                                              Width="13"
+                                              Height="13"
+                                              VerticalAlignment="Center"
+                                              Margin="0,0,6,0" />
                             <TextBlock Text="{x:Static l:Strings.Schedule_Bulk_DeleteSelected}" />
                         </StackPanel>
                     </Button>

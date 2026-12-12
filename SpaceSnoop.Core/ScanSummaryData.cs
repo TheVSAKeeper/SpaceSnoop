@@ -2,8 +2,10 @@
 
 internal readonly record struct ScanSummaryData(string Size, string Files, string Directories)
 {
-    public static ScanSummaryData From(DirectorySpace result) =>
-        new(result.TotalSizeText, result.TotalFileCount.ToString("N0"), result.TotalDirectoryCount.ToString("N0"));
+    public static ScanSummaryData From(DirectorySpace result)
+    {
+        return new(result.TotalSizeText, result.TotalFileCount.ToString("N0"), result.TotalDirectoryCount.ToString("N0"));
+    }
 
     public static string FormatElapsed(TimeSpan value)
     {

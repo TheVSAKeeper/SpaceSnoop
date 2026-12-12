@@ -11,6 +11,7 @@ using SpaceSnoop.Wpf.ViewModels;
 using SpaceSnoop.Wpf.ViewModels.Scan;
 using SpaceSnoop.Wpf.Views;
 using SpaceSnoop.Wpf.Views.Scan;
+using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Automation;
@@ -253,9 +254,13 @@ public class ScanMultiSelectionTests
 
         Assert.That(panel.HandleTreeLeftClick(TreeItem(tree, firstFile), 1, ModifierKeys.Control), Is.True);
         _host.Settle();
-        Assert.That(_scan.SelectedNodes, Is.Empty);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_scan.SelectedNodes, Is.Empty);
 
-        Assert.That(panel.HandleTreeLeftClick(TreeItem(tree, firstFile), 1, ModifierKeys.None), Is.True);
+            Assert.That(panel.HandleTreeLeftClick(TreeItem(tree, firstFile), 1, ModifierKeys.None), Is.True);
+        }
+
         _host.Settle();
         Assert.That(
             _scan.SelectedNodes,
@@ -295,25 +300,33 @@ public class ScanMultiSelectionTests
         _scan.SelectSingle(null);
         Assert.That(panel.HandleTreeKey(Key.A, ModifierKeys.Control), Is.True);
         _host.Settle();
-        Assert.That(
-            _scan.SelectedNodes,
-            Is.EquivalentTo(
-                new[]
-                {
-                    rootNode, branchNode, firstFile, secondFile, outsideFile,
-                }));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                _scan.SelectedNodes,
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        rootNode, branchNode, firstFile, secondFile, outsideFile,
+                    }));
 
-        Assert.That(panel.HandleTreeKey(Key.Up, ModifierKeys.Shift), Is.True);
+            Assert.That(panel.HandleTreeKey(Key.Up, ModifierKeys.Shift), Is.True);
+        }
+
         _host.Settle();
-        Assert.That(
-            _scan.SelectedNodes,
-            Is.EquivalentTo(
-                new[]
-                {
-                    rootNode, branchNode, secondFile, firstFile,
-                }));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                _scan.SelectedNodes,
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        rootNode, branchNode, secondFile, firstFile,
+                    }));
 
-        Assert.That(panel.HandleTreeKey(Key.Down, ModifierKeys.Shift), Is.True);
+            Assert.That(panel.HandleTreeKey(Key.Down, ModifierKeys.Shift), Is.True);
+        }
+
         _host.Settle();
         Assert.That(_scan.SelectedNodes, Has.Count.EqualTo(5));
 
@@ -351,45 +364,6 @@ public class ScanMultiSelectionTests
     }
 
     [Test]
-    public void Пометка_нескольких_файлов_и_отмена_обходят_общих_предков_один_раз()
-    {
-        var (_, root, branch, first, second, outside) = PopulateTree();
-        _scan.SelectSingle(first);
-        _scan.ToggleSelection(second);
-        _scan.ToggleSelection(outside);
-        var rootChanges = 0;
-        var branchChanges = 0;
-        root.PropertyChanged += (_, args) =>
-        {
-            if (args.PropertyName == nameof(root.CanMarkContentsDeleted))
-            {
-                rootChanges++;
-            }
-        };
-        branch.PropertyChanged += (_, args) =>
-        {
-            if (args.PropertyName == nameof(branch.CanMarkContentsDeleted))
-            {
-                branchChanges++;
-            }
-        };
-
-        _scan.MarkSelectedDeleted();
-        Assert.That((rootChanges, branchChanges), Is.EqualTo((1, 1)));
-        Assert.That(_scan.MarkedCount, Is.EqualTo(3));
-        Assert.That(_scan.Marks.MarkedSizeText, Is.EqualTo(SizeFormatter.Format(208)));
-        Assert.That(_scan.SelectedNodes.All(node => node.IsMarkedDeleted), Is.True);
-        Assert.That(branch.CanUnmarkContents, Is.True);
-        var undo = UndoToast();
-        undo.ActionCommand!.Execute(undo);
-        Assert.That((rootChanges, branchChanges), Is.EqualTo((2, 2)));
-        Assert.That(_scan.MarkedCount, Is.Zero);
-        Assert.That(_scan.SelectedNodes.Any(node => node.IsMarkedDeleted), Is.False);
-        Assert.That(branch.CanUnmarkContents, Is.False);
-        Assert.That(root.CanUnmarkContents, Is.False);
-    }
-
-    [Test]
     public void Групповая_пометка_фильтрует_вложенные_дубли_пересчитывает_разом_и_откатывается_тостом()
     {
         var (_, _, branchNode, firstFile, secondFile, outsideFile) = PopulateTree();
@@ -406,7 +380,7 @@ public class ScanMultiSelectionTests
 
         var countUpdates = new List<int>();
 
-        void OnMarksChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        void OnMarksChanged(object? sender, PropertyChangedEventArgs e)
         {
             if (e.PropertyName == nameof(ScanMarksViewModel.MarkedCount))
             {
@@ -427,7 +401,14 @@ public class ScanMultiSelectionTests
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(countUpdates, Is.EqualTo(new[] { 2 }));
+                Assert.That(
+                    countUpdates,
+                    Is.EqualTo(
+                        new[]
+                        {
+                            2,
+                        }));
+
                 Assert.That(branchNode.IsMarkedDeleted, Is.True);
                 Assert.That(outsideFile.IsMarkedDeleted, Is.True);
                 Assert.That(_scan.Marks.MarkedCount, Is.EqualTo(2));
@@ -441,7 +422,14 @@ public class ScanMultiSelectionTests
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(countUpdates, Is.EqualTo(new[] { 1 }));
+                Assert.That(
+                    countUpdates,
+                    Is.EqualTo(
+                        new[]
+                        {
+                            1,
+                        }));
+
                 Assert.That(branchNode.IsMarkedDeleted, Is.False);
                 Assert.That(outsideFile.IsMarkedDeleted, Is.False);
                 Assert.That(firstFile.IsMarkedDeleted, Is.True);
@@ -460,8 +448,11 @@ public class ScanMultiSelectionTests
             _scan.Marks.ApplyDeletionResult([firstFile.Space!]);
             undoUnmark.ActionCommand!.Execute(undoUnmark);
             _host.Settle();
-            Assert.That(secondFile.IsMarkedDeleted, Is.True);
-            Assert.That(_scan.Marks.MarkedCount, Is.EqualTo(1));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(secondFile.IsMarkedDeleted, Is.True);
+                Assert.That(_scan.Marks.MarkedCount, Is.EqualTo(1));
+            }
 
             _scan.SelectSingle(outsideFile);
             _scan.MarkSelectedDeleted();
@@ -470,19 +461,17 @@ public class ScanMultiSelectionTests
             _toasts.DismissCommand.Execute(dismissed);
             dismissed.ActionCommand!.Execute(dismissed);
             _host.Settle();
-            Assert.That(outsideFile.IsMarkedDeleted, Is.True);
-            Assert.That(_toasts.Toasts.Any(static toast => toast.HasAction), Is.False);
-            Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(outsideFile.IsMarkedDeleted, Is.True);
+                Assert.That(_toasts.Toasts.Any(static toast => toast.HasAction), Is.False);
+                Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+            }
         }
         finally
         {
             _scan.Marks.PropertyChanged -= OnMarksChanged;
         }
-    }
-
-    private ToastViewModel UndoToast()
-    {
-        return _toasts.Toasts.Single(static toast => toast.HasAction && toast.ActionText == "Отменить");
     }
 
     [Test]
@@ -539,6 +528,30 @@ public class ScanMultiSelectionTests
     }
 
     [Test]
+    public void Замена_или_закрытие_тоста_отмены_освобождает_пины_фасадов_при_живом_корне()
+    {
+        var rootWeak = CreateStoreTreeAndReplaceUndoToast();
+
+        ForceFullGc();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(IsWeakTargetAlive(rootWeak), Is.True);
+            Assert.That(CountUndoPins(rootWeak), Is.EqualTo(1));
+        }
+
+        ExecuteActiveUndoToastAndVerifyPinRelease(rootWeak);
+        ForceFullGc();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(IsWeakTargetAlive(rootWeak), Is.True);
+            Assert.That(CountUndoPins(rootWeak), Is.EqualTo(0));
+            Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+        }
+    }
+
+    [Test]
     public void Клавиши_Delete_и_Space_переключают_пометки_выделенных_узлов_без_диалога()
     {
         var (_, _, _, firstFile, secondFile, outsideFile) = PopulateTree();
@@ -580,6 +593,118 @@ public class ScanMultiSelectionTests
             Assert.That(_scan.Marks.MarkedCount, Is.EqualTo(2));
             Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
         }
+    }
+
+    [Test]
+    public void Пакетная_пометка_и_откат_работают_на_файлах_из_ScanTreeStore_после_сборки_мусора()
+    {
+        var (firstWeak, undo) = CreateStoreTreeAndMarkDeleted();
+
+        ForceFullGc();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(IsWeakTargetAlive(firstWeak), Is.True);
+            Assert.That(_scan.Marks.MarkedCount, Is.EqualTo(2));
+        }
+
+        ExecuteUndo(undo);
+        DropRootsAndSelection();
+
+        ForceFullGc();
+
+        Assert.That(IsWeakTargetAlive(firstWeak), Is.False);
+        GC.KeepAlive(undo);
+    }
+
+    [Test]
+    public void Пакетная_пометка_и_откат_сохраняют_слабые_фасады_несвернутых_каталогов_до_выполнения_отмены()
+    {
+        var (rootWeak, unexpandedFileWeak, undo) = CreateUnexpandedStoreTreeAndMarkDeleted();
+
+        ForceFullGc();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(IsWeakTargetAlive(rootWeak), Is.True);
+            Assert.That(IsWeakTargetAlive(unexpandedFileWeak), Is.True);
+            Assert.That(CountUndoPins(rootWeak), Is.EqualTo(1));
+        }
+
+        ExecuteUndoOnUnexpandedBranch(undo, rootWeak);
+        GC.KeepAlive(undo);
+    }
+
+    [Test]
+    public void Пометка_нескольких_файлов_и_отмена_обходят_общих_предков_один_раз()
+    {
+        var (_, root, branch, first, second, outside) = PopulateTree();
+        _scan.SelectSingle(first);
+        _scan.ToggleSelection(second);
+        _scan.ToggleSelection(outside);
+        var rootChanges = 0;
+        var branchChanges = 0;
+        root.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(root.CanMarkContentsDeleted))
+            {
+                rootChanges++;
+            }
+        };
+
+        branch.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(branch.CanMarkContentsDeleted))
+            {
+                branchChanges++;
+            }
+        };
+
+        _scan.MarkSelectedDeleted();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((rootChanges, branchChanges), Is.EqualTo((1, 1)));
+            Assert.That(_scan.MarkedCount, Is.EqualTo(3));
+            Assert.That(_scan.Marks.MarkedSizeText, Is.EqualTo(SizeFormatter.Format(208)));
+            Assert.That(_scan.SelectedNodes.All(node => node.IsMarkedDeleted), Is.True);
+            Assert.That(branch.CanUnmarkContents, Is.True);
+        }
+
+        var undo = UndoToast();
+        undo.ActionCommand!.Execute(undo);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((rootChanges, branchChanges), Is.EqualTo((2, 2)));
+            Assert.That(_scan.MarkedCount, Is.Zero);
+            Assert.That(_scan.SelectedNodes.Any(node => node.IsMarkedDeleted), Is.False);
+            Assert.That(branch.CanUnmarkContents, Is.False);
+            Assert.That(root.CanUnmarkContents, Is.False);
+        }
+    }
+
+    [Test]
+    public void Удаление_корня_при_активном_тосте_отмены_не_удерживает_корень_в_памяти()
+    {
+        var (rootWeak, undo) = CreateStoreTreeAndMarkBranchDeleted();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(IsWeakTargetAlive(rootWeak), Is.True);
+            Assert.That(CountUndoPins(rootWeak), Is.EqualTo(1));
+            Assert.That(_toasts.Toasts.Contains(undo), Is.True);
+        }
+
+        DropRootsAndSelection();
+        ForceFullGc();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(IsWeakTargetAlive(rootWeak), Is.False);
+            Assert.That(_toasts.Toasts.Contains(undo), Is.True);
+            Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+        }
+
+        GC.KeepAlive(undo);
     }
 
     [Test]
@@ -627,101 +752,17 @@ public class ScanMultiSelectionTests
         }
     }
 
-    [Test]
-    public void Пакетная_пометка_и_откат_работают_на_файлах_из_ScanTreeStore_после_сборки_мусора()
+    private ToastViewModel UndoToast()
     {
-        var (firstWeak, undo) = CreateStoreTreeAndMarkDeleted();
-
-        ForceFullGc();
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(IsWeakTargetAlive(firstWeak), Is.True);
-            Assert.That(_scan.Marks.MarkedCount, Is.EqualTo(2));
-        }
-
-        ExecuteUndo(undo);
-        DropRootsAndSelection();
-
-        ForceFullGc();
-
-        Assert.That(IsWeakTargetAlive(firstWeak), Is.False);
-        GC.KeepAlive(undo);
-    }
-
-    [Test]
-    public void Пакетная_пометка_и_откат_сохраняют_слабые_фасады_несвернутых_каталогов_до_выполнения_отмены()
-    {
-        var (rootWeak, unexpandedFileWeak, undo) = CreateUnexpandedStoreTreeAndMarkDeleted();
-
-        ForceFullGc();
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(IsWeakTargetAlive(rootWeak), Is.True);
-            Assert.That(IsWeakTargetAlive(unexpandedFileWeak), Is.True);
-            Assert.That(CountUndoPins(rootWeak), Is.EqualTo(1));
-        }
-
-        ExecuteUndoOnUnexpandedBranch(undo, rootWeak);
-        GC.KeepAlive(undo);
-    }
-
-    [Test]
-    public void Удаление_корня_при_активном_тосте_отмены_не_удерживает_корень_в_памяти()
-    {
-        var (rootWeak, undo) = CreateStoreTreeAndMarkBranchDeleted();
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(IsWeakTargetAlive(rootWeak), Is.True);
-            Assert.That(CountUndoPins(rootWeak), Is.EqualTo(1));
-            Assert.That(_toasts.Toasts.Contains(undo), Is.True);
-        }
-
-        DropRootsAndSelection();
-        ForceFullGc();
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(IsWeakTargetAlive(rootWeak), Is.False);
-            Assert.That(_toasts.Toasts.Contains(undo), Is.True);
-            Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
-        }
-
-        GC.KeepAlive(undo);
-    }
-
-    [Test]
-    public void Замена_или_закрытие_тоста_отмены_освобождает_пины_фасадов_при_живом_корне()
-    {
-        var rootWeak = CreateStoreTreeAndReplaceUndoToast();
-
-        ForceFullGc();
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(IsWeakTargetAlive(rootWeak), Is.True);
-            Assert.That(CountUndoPins(rootWeak), Is.EqualTo(1));
-        }
-
-        ExecuteActiveUndoToastAndVerifyPinRelease(rootWeak);
-        ForceFullGc();
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(IsWeakTargetAlive(rootWeak), Is.True);
-            Assert.That(CountUndoPins(rootWeak), Is.EqualTo(0));
-            Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
-        }
+        return _toasts.Toasts.Single(static toast => toast.HasAction && toast.ActionText == "Отменить");
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void ForceFullGc()
     {
-        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true);
         GC.WaitForPendingFinalizers();
-        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -772,15 +813,34 @@ public class ScanMultiSelectionTests
 
         writer.WriteFiles(
             [
-                new FileEntry { Size = 64, NameId = store.Names.Intern("a.bin"), State = SpaceState.Deleted },
-                new FileEntry { Size = 128, NameId = store.Names.Intern("b.bin"), State = SpaceState.Added },
+                new()
+                {
+                    Size = 64,
+                    NameId = store.Names.Intern("a.bin"),
+                    State = SpaceState.Deleted,
+                },
+                new()
+                {
+                    Size = 128,
+                    NameId = store.Names.Intern("b.bin"),
+                    State = SpaceState.Added,
+                },
             ],
             out var branchStart);
+
         branch.SetScanned(store, branchStart, 2, 192, []);
 
         writer.WriteFiles(
-            [new FileEntry { Size = 16, NameId = store.Names.Intern("outside.bin"), State = SpaceState.Added }],
+            [
+                new()
+                {
+                    Size = 16,
+                    NameId = store.Names.Intern("outside.bin"),
+                    State = SpaceState.Added,
+                },
+            ],
             out var rootStart);
+
         root.SetScanned(store, rootStart, 1, 16, [branch]);
         store.Freeze();
         root.AggregateTotals();
@@ -814,8 +874,16 @@ public class ScanMultiSelectionTests
         var branch = new DirectorySpace(store, store.Names.Intern("branch"), root, 0, 0, 0);
 
         writer.WriteFiles(
-            [new FileEntry { Size = 64, NameId = store.Names.Intern("a.bin"), State = SpaceState.Added }],
+            [
+                new()
+                {
+                    Size = 64,
+                    NameId = store.Names.Intern("a.bin"),
+                    State = SpaceState.Added,
+                },
+            ],
             out var branchStart);
+
         branch.SetScanned(store, branchStart, 1, 64, []);
         root.SetScanned(store, 0, 0, 0, [branch]);
         store.Freeze();
@@ -849,13 +917,29 @@ public class ScanMultiSelectionTests
         var branch = new DirectorySpace(store, store.Names.Intern("branch"), root, 0, 0, 0);
 
         writer.WriteFiles(
-            [new FileEntry { Size = 64, NameId = store.Names.Intern("a.bin"), State = SpaceState.Added }],
+            [
+                new()
+                {
+                    Size = 64,
+                    NameId = store.Names.Intern("a.bin"),
+                    State = SpaceState.Added,
+                },
+            ],
             out var branchStart);
+
         branch.SetScanned(store, branchStart, 1, 64, []);
 
         writer.WriteFiles(
-            [new FileEntry { Size = 16, NameId = store.Names.Intern("outside.bin"), State = SpaceState.Added }],
+            [
+                new()
+                {
+                    Size = 16,
+                    NameId = store.Names.Intern("outside.bin"),
+                    State = SpaceState.Added,
+                },
+            ],
             out var rootStart);
+
         root.SetScanned(store, rootStart, 1, 16, [branch]);
         store.Freeze();
         root.AggregateTotals();
@@ -921,15 +1005,34 @@ public class ScanMultiSelectionTests
 
         writer.WriteFiles(
             [
-                new FileEntry { Size = 64, NameId = store.Names.Intern("a.bin"), State = SpaceState.Added },
-                new FileEntry { Size = 128, NameId = store.Names.Intern("b.bin"), State = SpaceState.Added },
+                new()
+                {
+                    Size = 64,
+                    NameId = store.Names.Intern("a.bin"),
+                    State = SpaceState.Added,
+                },
+                new()
+                {
+                    Size = 128,
+                    NameId = store.Names.Intern("b.bin"),
+                    State = SpaceState.Added,
+                },
             ],
             out var branchStart);
+
         branch.SetScanned(store, branchStart, 2, 192, []);
 
         writer.WriteFiles(
-            [new FileEntry { Size = 16, NameId = store.Names.Intern("outside.bin"), State = SpaceState.Added }],
+            [
+                new()
+                {
+                    Size = 16,
+                    NameId = store.Names.Intern("outside.bin"),
+                    State = SpaceState.Added,
+                },
+            ],
             out var rootStart);
+
         root.SetScanned(store, rootStart, 1, 16, [branch]);
         store.Freeze();
         root.AggregateTotals();

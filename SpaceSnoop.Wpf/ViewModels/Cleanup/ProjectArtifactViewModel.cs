@@ -41,26 +41,6 @@ public sealed partial class ProjectArtifactViewModel : ObservableObject
         ? Strings.Cleanup_Proj_OptInHint
         : string.Empty;
 
-    internal bool Matches(string query)
-    {
-        if (_lastQuery == query)
-        {
-            return _matches;
-        }
-
-        if (_matches || !query.Contains(_lastQuery, StringComparison.OrdinalIgnoreCase))
-        {
-            _matches = query.Length == 0
-                || Path.Contains(query, StringComparison.OrdinalIgnoreCase)
-                || ProjectDirectory.Contains(query, StringComparison.OrdinalIgnoreCase)
-                || Name.Contains(query, StringComparison.OrdinalIgnoreCase)
-                || Contents.Any(file => file.Path.Contains(query, StringComparison.OrdinalIgnoreCase));
-        }
-
-        _lastQuery = query;
-        return _matches;
-    }
-
     public ProjectArtifactViewModel(ProjectArtifactScan scan, long projectBytes = 0)
         : this(
             scan.Kind,
@@ -98,5 +78,25 @@ public sealed partial class ProjectArtifactViewModel : ObservableObject
         ProjectDirectory = projectDirectory ?? Directory.GetParent(path)?.FullName ?? path;
         Contents = contents ?? [];
         ProjectBytes = projectBytes == 0 ? bytes : projectBytes;
+    }
+
+    internal bool Matches(string query)
+    {
+        if (_lastQuery == query)
+        {
+            return _matches;
+        }
+
+        if (_matches || !query.Contains(_lastQuery, StringComparison.OrdinalIgnoreCase))
+        {
+            _matches = query.Length == 0
+                || Path.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || ProjectDirectory.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || Contents.Any(file => file.Path.Contains(query, StringComparison.OrdinalIgnoreCase));
+        }
+
+        _lastQuery = query;
+        return _matches;
     }
 }

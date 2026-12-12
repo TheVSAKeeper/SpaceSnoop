@@ -1,6 +1,4 @@
-﻿using SpaceSnoop.Core.Domain;
-
-namespace SpaceSnoop.Core.Mft;
+﻿namespace SpaceSnoop.Core.Mft;
 
 internal sealed class MftStatistics
 {
@@ -99,5 +97,7 @@ internal sealed record MftTable(
     public NameTable Names => Store.Names;
 
     public string GetName(int index)
-        => Entries[index].HasName ? Store.Names.GetString(Entries[index].NameId) : string.Empty;
+    {
+        return Entries[index].HasName ? Store.Names.GetString(Entries[index].NameId) : string.Empty;
+    }
 }

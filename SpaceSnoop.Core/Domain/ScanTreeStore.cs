@@ -22,7 +22,6 @@ internal sealed class ScanTreeStore
     private static long s_nextSnapshotSequence;
 
     private readonly Lock _slabLock = new();
-    private readonly Lock _facadeLock = new();
     private readonly int _maxRegularChunks;
     private FileEntry[][] _chunkTable = new FileEntry[64][];
     private int _chunkCount;
@@ -54,22 +53,22 @@ internal sealed class ScanTreeStore
     {
         get
         {
-            lock (_facadeLock)
+            lock (FacadeLock)
             {
                 return _dirFacades?.Count ?? 0;
             }
         }
     }
 
-    internal Lock FacadeLock => _facadeLock;
+    internal Lock FacadeLock { get; } = new();
 
     public ScanTreeStore(int shardCount = 1, bool singleWriter = false)
-        : this(shardCount, singleWriter, MaxRegularChunks, initialNameSlotsPerShard: 0)
+        : this(shardCount, singleWriter, MaxRegularChunks, 0)
     {
     }
 
     internal ScanTreeStore(int shardCount, bool singleWriter, int maxRegularChunks)
-        : this(shardCount, singleWriter, maxRegularChunks, initialNameSlotsPerShard: 0)
+        : this(shardCount, singleWriter, maxRegularChunks, 0)
     {
     }
 
@@ -312,7 +311,7 @@ internal sealed class ScanTreeStore
 
     public FileSpace GetOrCreateFacade(DirectorySpace dir, int index)
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             return GetOrCreateFacadeLocked(dir, index);
         }
@@ -339,7 +338,7 @@ internal sealed class ScanTreeStore
 
     public void RegisterFacade(DirectorySpace dir, int index, FileSpace existing)
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             _facades ??= new();
 
@@ -367,7 +366,7 @@ internal sealed class ScanTreeStore
             return;
         }
 
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             EnsureDirectoryCapacityLocked(requiredCount);
         }
@@ -375,7 +374,7 @@ internal sealed class ScanTreeStore
 
     public int AllocateDirectorySlot()
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             int dirIndex;
 
@@ -400,6 +399,7 @@ internal sealed class ScanTreeStore
                 TotalDirCount = -1,
                 State = SpaceState.Added,
             };
+
             SetDirectoryIdentity(dirIndex, 0);
             return dirIndex;
         }
@@ -415,7 +415,7 @@ internal sealed class ScanTreeStore
 
     public DirectorySpace GetOrCreateDirectoryFacade(int dirIndex)
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             return GetOrCreateDirectoryFacadeLocked(dirIndex);
         }
@@ -451,13 +451,17 @@ internal sealed class ScanTreeStore
 
     public void SetSyntheticParent(int dirIndex, SpaceBase? parent)
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             if (parent is not null)
             {
                 if (_syntheticParents is null)
                 {
-                    var created = new Dictionary<int, SpaceBase> { [dirIndex] = parent };
+                    var created = new Dictionary<int, SpaceBase>
+                    {
+                        [dirIndex] = parent,
+                    };
+
                     Volatile.Write(ref _syntheticParents, created);
                     return;
                 }
@@ -477,7 +481,7 @@ internal sealed class ScanTreeStore
             return null;
         }
 
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             return GetSyntheticParentLocked(dirIndex);
         }
@@ -485,7 +489,7 @@ internal sealed class ScanTreeStore
 
     public void LinkChildDirectory(int parentIndex, int childIndex)
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             LinkChildDirectoryLocked(parentIndex, childIndex);
         }
@@ -493,7 +497,7 @@ internal sealed class ScanTreeStore
 
     public bool UnlinkChildDirectory(int parentIndex, int childIndex)
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             return UnlinkChildDirectoryLocked(parentIndex, childIndex);
         }
@@ -506,7 +510,7 @@ internal sealed class ScanTreeStore
         out int removedTotalFiles,
         out int removedTotalDirs)
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             if (!subDir.IsAttachedToLocked(this, parentIndex) || !UnlinkChildDirectoryLocked(parentIndex, subDir.DirIndex))
             {
@@ -539,7 +543,7 @@ internal sealed class ScanTreeStore
 
     public bool RemoveFileAtDirectory(DirectorySpace dir, int dirIndex, FileSpace file, out long removedSize)
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             ref var entry = ref GetDirectoryRef(dirIndex);
 
@@ -549,20 +553,20 @@ internal sealed class ScanTreeStore
             }
 
             entry.Size -= removedSize;
-            PropagateDirDeltaLocked(dirIndex, -removedSize, fileDelta: -1, dirDelta: 0);
+            PropagateDirDeltaLocked(dirIndex, -removedSize, -1, 0);
             return true;
         }
     }
 
     public FileSpace AppendFileAtDirectory(DirectorySpace dir, int dirIndex, in FileEntry fileEntry)
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             ref var dirEntry = ref GetDirectoryRef(dirIndex);
             var newIndex = dirEntry.FileCount;
             AppendFile(ref dirEntry.FileStart, ref dirEntry.FileCount, in fileEntry);
             dirEntry.Size += fileEntry.Size;
-            PropagateDirDeltaLocked(dirIndex, fileEntry.Size, fileDelta: 1, dirDelta: 0);
+            PropagateDirDeltaLocked(dirIndex, fileEntry.Size, 1, 0);
             return GetOrCreateFacadeLocked(dir, newIndex);
         }
     }
@@ -574,18 +578,18 @@ internal sealed class ScanTreeStore
             return;
         }
 
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             ref var dirEntry = ref GetDirectoryRef(dirIndex);
             AppendFiles(ref dirEntry.FileStart, ref dirEntry.FileCount, entries);
             dirEntry.Size += addedSize;
-            PropagateDirDeltaLocked(dirIndex, addedSize, fileDelta: entries.Length, dirDelta: 0);
+            PropagateDirDeltaLocked(dirIndex, addedSize, entries.Length, 0);
         }
     }
 
     public void PropagateDirDelta(int startDirIndex, long sizeDelta, int fileDelta, int dirDelta)
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             PropagateDirDeltaLocked(startDirIndex, sizeDelta, fileDelta, dirDelta);
         }
@@ -593,7 +597,7 @@ internal sealed class ScanTreeStore
 
     public void DeleteDirectorySubtree(int dirIndex)
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             var stack = new Stack<int>();
             stack.Push(dirIndex);
@@ -637,7 +641,7 @@ internal sealed class ScanTreeStore
 
     public void RestoreDirectorySubtree(int dirIndex)
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             var stack = new Stack<int>();
             stack.Push(dirIndex);
@@ -712,7 +716,7 @@ internal sealed class ScanTreeStore
 
     public void RestoreDirectoryRecursive(int dirIndex)
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             var stack = new Stack<int>();
             stack.Push(dirIndex);
@@ -755,7 +759,7 @@ internal sealed class ScanTreeStore
 
     public void RestoreDirectoryRecursiveExcluding(int dirIndex, IReadOnlySet<int> excludedDirIndices)
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             if (dirIndex < 0 || dirIndex >= _dirCount || excludedDirIndices.Contains(dirIndex))
             {
@@ -833,7 +837,7 @@ internal sealed class ScanTreeStore
 
     public bool HasMarkedInSubtree(int dirIndex)
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             return HasMarkedInSubtreeLocked(dirIndex);
         }
@@ -841,7 +845,7 @@ internal sealed class ScanTreeStore
 
     public void CollectMarkedInSubtree(int dirIndex, List<SpaceBase> destination)
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             if (GetDirectoryRef(dirIndex).IsDeleted)
             {
@@ -895,7 +899,7 @@ internal sealed class ScanTreeStore
 
     public bool HasAddedChildInDirectory(int dirIndex)
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             ref readonly var entry = ref GetDirectoryRef(dirIndex);
 
@@ -930,7 +934,7 @@ internal sealed class ScanTreeStore
 
     public bool HasMarkedChildInDirectory(int dirIndex)
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             ref readonly var entry = ref GetDirectoryRef(dirIndex);
 
@@ -963,7 +967,7 @@ internal sealed class ScanTreeStore
 
     public bool RemoveFile(DirectorySpace dir, int fileStart, ref int fileCount, FileSpace file, out long removedSize)
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             return RemoveFileLocked(dir, fileStart, ref fileCount, file, out removedSize);
         }
@@ -1200,7 +1204,7 @@ internal sealed class ScanTreeStore
             return Volatile.Read(ref _dirCount);
         }
 
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             var start = _dirCount;
             var nextCount = start + count;
@@ -1217,20 +1221,20 @@ internal sealed class ScanTreeStore
 
     internal int AppendFileAtDirectory(int dirIndex, in FileEntry fileEntry)
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             ref var dirEntry = ref GetDirectoryRef(dirIndex);
             var newIndex = dirEntry.FileCount;
             AppendFile(ref dirEntry.FileStart, ref dirEntry.FileCount, in fileEntry);
             dirEntry.Size += fileEntry.Size;
-            PropagateDirDeltaLocked(dirIndex, fileEntry.Size, fileDelta: 1, dirDelta: 0);
+            PropagateDirDeltaLocked(dirIndex, fileEntry.Size, 1, 0);
             return newIndex;
         }
     }
 
     internal bool TryRemoveFileByNameId(int dirIndex, int nameId, out long removedSize)
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             ref var dirEntry = ref GetDirectoryRef(dirIndex);
 
@@ -1257,7 +1261,7 @@ internal sealed class ScanTreeStore
 
     internal bool TryRemoveFileAtSlotSwap(int dirIndex, int slotIndex, out long removedSize, out int swappedNameId)
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             return TryRemoveFileAtSlotSwapLocked(dirIndex, slotIndex, out removedSize, out swappedNameId);
         }
@@ -1265,7 +1269,7 @@ internal sealed class ScanTreeStore
 
     internal void DetachDirectoryInArena(int dirIndex)
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             ref var entry = ref GetDirectoryRef(dirIndex);
 
@@ -1303,7 +1307,7 @@ internal sealed class ScanTreeStore
 
     internal void AttachDirectoryInArena(int parentIndex, int dirIndex)
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             ref var entry = ref GetDirectoryRef(dirIndex);
 
@@ -1334,7 +1338,7 @@ internal sealed class ScanTreeStore
 
     internal void ComputeSubtreeCounts(int dirIndex, out int totalFiles, out int totalDirs)
     {
-        lock (_facadeLock)
+        lock (FacadeLock)
         {
             ComputeSubtreeCountsLocked(dirIndex, out totalFiles, out totalDirs);
         }
@@ -1424,6 +1428,7 @@ internal sealed class ScanTreeStore
             TotalDirCount = -1,
             Flags = DirectoryEntry.DetachedFlag,
         };
+
         _freeDirSlots ??= new();
         _freeDirSlots.Push(dirIndex);
         return true;
@@ -1495,7 +1500,7 @@ internal sealed class ScanTreeStore
 
         removedSize = removedEntry.Size;
         dirEntry.Size -= removedSize;
-        PropagateDirDeltaLocked(dirIndex, -removedSize, fileDelta: -1, dirDelta: 0);
+        PropagateDirDeltaLocked(dirIndex, -removedSize, -1, 0);
         return true;
     }
 
@@ -1521,7 +1526,7 @@ internal sealed class ScanTreeStore
 
         if (_fileIdentities is not null || _largeFileIdentities is not null)
         {
-            for (var i = removedIndex; i < fileCount - 1; i++)
+            for (var i = removedIndex; i < (fileCount - 1); i++)
             {
                 SetFileIdentity(fileStart, i, GetFileIdentity(fileStart, i + 1));
             }

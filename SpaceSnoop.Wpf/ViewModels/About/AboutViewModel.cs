@@ -16,7 +16,6 @@ public sealed partial class AboutViewModel : ObservableObject, IPageHeader, IDis
     private readonly ErrorReportService _errorReports;
     private readonly IUpdateCoordinator _coordinator;
     private readonly IUpdateRepositoryProvider _repositoryProvider;
-    private readonly UpdateSettingsSectionViewModel _updater;
     private readonly IAppNavigator _navigator;
     private readonly ToastNotifier _notifier;
     private readonly IClipboardService _clipboard;
@@ -36,33 +35,6 @@ public sealed partial class AboutViewModel : ObservableObject, IPageHeader, IDis
 
     [ObservableProperty]
     private bool _isChangelogLoading;
-
-    public AboutViewModel(
-        ErrorReportService errorReports,
-        IUpdateCoordinator coordinator,
-        IUpdateRepositoryProvider repositoryProvider,
-        UpdateSettingsSectionViewModel updater,
-        IAppNavigator navigator,
-        ToastNotifier notifier,
-        IClipboardService clipboard,
-        IShellLauncher shell,
-        IUiDispatcher dispatcher,
-        ILogger<AboutViewModel> logger)
-    {
-        _errorReports = errorReports;
-        _coordinator = coordinator;
-        _repositoryProvider = repositoryProvider;
-        _updater = updater;
-        _navigator = navigator;
-        _notifier = notifier;
-        _clipboard = clipboard;
-        _shell = shell;
-        _dispatcher = dispatcher;
-        _logger = logger;
-
-        _coordinator.Changed += OnCoordinatorChanged;
-        SyncChangelogFromCoordinator();
-    }
 
     public string AppName => AppInfo.Name;
 
@@ -92,7 +64,7 @@ public sealed partial class AboutViewModel : ObservableObject, IPageHeader, IDis
 
     public string PageDescription => Strings.About_PageDescription;
 
-    public UpdateSettingsSectionViewModel Updater => _updater;
+    public UpdateSettingsSectionViewModel Updater { get; }
 
     public bool HasChangelog => ChangelogEntries.Count > 0;
 
@@ -101,6 +73,33 @@ public sealed partial class AboutViewModel : ObservableObject, IPageHeader, IDis
     public string RepositoryUrl => $"https://github.com/{RepoSlug}";
 
     public string ReleasesUrl => $"https://github.com/{RepoSlug}/releases";
+
+    public AboutViewModel(
+        ErrorReportService errorReports,
+        IUpdateCoordinator coordinator,
+        IUpdateRepositoryProvider repositoryProvider,
+        UpdateSettingsSectionViewModel updater,
+        IAppNavigator navigator,
+        ToastNotifier notifier,
+        IClipboardService clipboard,
+        IShellLauncher shell,
+        IUiDispatcher dispatcher,
+        ILogger<AboutViewModel> logger)
+    {
+        _errorReports = errorReports;
+        _coordinator = coordinator;
+        _repositoryProvider = repositoryProvider;
+        Updater = updater;
+        _navigator = navigator;
+        _notifier = notifier;
+        _clipboard = clipboard;
+        _shell = shell;
+        _dispatcher = dispatcher;
+        _logger = logger;
+
+        _coordinator.Changed += OnCoordinatorChanged;
+        SyncChangelogFromCoordinator();
+    }
 
     public void Dispose()
     {
@@ -144,7 +143,10 @@ public sealed partial class AboutViewModel : ObservableObject, IPageHeader, IDis
             _navigator.TryNavigate(SectionKey.Settings);
         }
 
-        bool navigatorTryNavigate(string key) => _navigator.TryNavigate(key);
+        bool navigatorTryNavigate(string key)
+        {
+            return _navigator.TryNavigate(key);
+        }
     }
 
     [RelayCommand]
@@ -204,7 +206,7 @@ public sealed partial class AboutViewModel : ObservableObject, IPageHeader, IDis
             .AppendLine($".NET: {DotNetVersion}")
             .AppendLine(Strings.Format_About_Copy_OS(OperatingSystem))
             .AppendLine(Strings.Format_About_Copy_Arch(Architecture))
-            .Append(Strings.Format_About_Copy_Rights((IsElevated ? Strings.Shell_Elevation_Admin : Strings.Shell_Elevation_User)))
+            .Append(Strings.Format_About_Copy_Rights(IsElevated ? Strings.Shell_Elevation_Admin : Strings.Shell_Elevation_User))
             .ToString();
 
         if (_clipboard.TrySetText(text))

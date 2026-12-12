@@ -33,11 +33,11 @@
                 Visibility="{Binding IsSingleSelection, Converter={StaticResource BoolToVisibility}}">
             <StackPanel Orientation="Horizontal">
                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.ExternalLink}"
-                                          Width="15"
-                                          Height="15"
-                                          VerticalAlignment="Center"
-                                          Margin="0,0,8,0"
-                                          Foreground="{DynamicResource State.InfoText}" />
+                                  Width="15"
+                                  Height="15"
+                                  VerticalAlignment="Center"
+                                  Margin="0,0,8,0"
+                                  Foreground="{DynamicResource State.InfoText}" />
                 <TextBlock Text="{x:Static l:Strings.Scan_Common_OpenExplorer}"
                            VerticalAlignment="Center" />
             </StackPanel>
@@ -54,10 +54,10 @@
                 ToolTip="{x:Static l:Strings.Scan_Inspector_IgnoreTip}">
             <StackPanel Orientation="Horizontal">
                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.EyeOff}"
-                                          Width="15"
-                                          Height="15"
-                                          Margin="0,0,8,0"
-                                          VerticalAlignment="Center" />
+                                  Width="15"
+                                  Height="15"
+                                  Margin="0,0,8,0"
+                                  VerticalAlignment="Center" />
                 <TextBlock Text="{x:Static l:Strings.Scan_Common_Ignore}"
                            VerticalAlignment="Center" />
             </StackPanel>
@@ -67,10 +67,10 @@
                 Visibility="{Binding Node.CanUnignoreSelection, Converter={StaticResource BoolToVisibility}}">
             <StackPanel Orientation="Horizontal">
                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.Eye}"
-                                          Width="15"
-                                          Height="15"
-                                          Margin="0,0,8,0"
-                                          VerticalAlignment="Center" />
+                                  Width="15"
+                                  Height="15"
+                                  Margin="0,0,8,0"
+                                  VerticalAlignment="Center" />
                 <TextBlock Text="{Binding Node.EffectiveUnignoreCaption}"
                            VerticalAlignment="Center"
                            TextWrapping="Wrap" />
@@ -83,11 +83,11 @@
                 Visibility="{Binding Node.CanMarkDeletedSelection, Converter={StaticResource BoolToVisibility}}">
             <StackPanel Orientation="Horizontal">
                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.Trash2}"
-                                          Width="15"
-                                          Height="15"
-                                          VerticalAlignment="Center"
-                                          Margin="0,0,8,0"
-                                          Foreground="{DynamicResource State.ErrorText}" />
+                                  Width="15"
+                                  Height="15"
+                                  VerticalAlignment="Center"
+                                  Margin="0,0,8,0"
+                                  Foreground="{DynamicResource State.ErrorText}" />
                 <TextBlock Text="{x:Static l:Strings.Scan_Common_MarkDelete}"
                            VerticalAlignment="Center" />
             </StackPanel>
@@ -99,11 +99,11 @@
                 Visibility="{Binding Node.CanUnmarkDeletedSelection, Converter={StaticResource BoolToVisibility}}">
             <StackPanel Orientation="Horizontal">
                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.RotateCcw}"
-                                          Width="15"
-                                          Height="15"
-                                          VerticalAlignment="Center"
-                                          Margin="0,0,8,0"
-                                          Foreground="{DynamicResource State.SuccessText}" />
+                                  Width="15"
+                                  Height="15"
+                                  VerticalAlignment="Center"
+                                  Margin="0,0,8,0"
+                                  Foreground="{DynamicResource State.SuccessText}" />
                 <TextBlock Text="{x:Static l:Strings.Scan_Common_UnmarkDelete}"
                            VerticalAlignment="Center" />
             </StackPanel>
@@ -115,11 +115,11 @@
                 Visibility="{Binding Node.CanShowMarkContentsDeleted, Converter={StaticResource BoolToVisibility}}">
             <StackPanel Orientation="Horizontal">
                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.FolderX}"
-                                          Width="15"
-                                          Height="15"
-                                          VerticalAlignment="Center"
-                                          Margin="0,0,8,0"
-                                          Foreground="{DynamicResource State.ErrorText}" />
+                                  Width="15"
+                                  Height="15"
+                                  VerticalAlignment="Center"
+                                  Margin="0,0,8,0"
+                                  Foreground="{DynamicResource State.ErrorText}" />
                 <TextBlock Text="{x:Static l:Strings.Scan_Common_MarkContents}"
                            VerticalAlignment="Center" />
             </StackPanel>
@@ -131,11 +131,11 @@
                 Visibility="{Binding Node.CanShowUnmarkContents, Converter={StaticResource BoolToVisibility}}">
             <StackPanel Orientation="Horizontal">
                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.RotateCcw}"
-                                          Width="15"
-                                          Height="15"
-                                          VerticalAlignment="Center"
-                                          Margin="0,0,8,0"
-                                          Foreground="{DynamicResource State.SuccessText}" />
+                                  Width="15"
+                                  Height="15"
+                                  VerticalAlignment="Center"
+                                  Margin="0,0,8,0"
+                                  Foreground="{DynamicResource State.SuccessText}" />
                 <TextBlock Text="{x:Static l:Strings.Scan_Common_UnmarkContents}"
                            VerticalAlignment="Center" />
             </StackPanel>
@@ -152,10 +152,10 @@
                     ToolTip="{x:Static l:Strings.Scan_Common_CopyPathTip}">
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.Copy}"
-                                              Width="15"
-                                              Height="15"
-                                              VerticalAlignment="Center"
-                                              Margin="0,0,8,0" />
+                                      Width="15"
+                                      Height="15"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,8,0" />
                     <TextBlock VerticalAlignment="Center">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
@@ -180,10 +180,10 @@
                     ToolTip="{x:Static l:Strings.Scan_Common_CopyDetailsTip}">
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.Clipboard}"
-                                              Width="15"
-                                              Height="15"
-                                              VerticalAlignment="Center"
-                                              Margin="0,0,8,0" />
+                                      Width="15"
+                                      Height="15"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,8,0" />
                     <TextBlock Text="{x:Static l:Strings.Scan_Common_DetailsTitle}"
                                VerticalAlignment="Center" />
                 </StackPanel>

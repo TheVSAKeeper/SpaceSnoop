@@ -6,6 +6,8 @@ namespace SpaceSnoop.Core;
 
 public sealed class DirectoryComparer(ExclusionFilter exclusionFilter, ILogger<DirectoryComparer> logger)
 {
+    public static readonly TimeSpan FatTimestampTolerance = TimeSpan.FromSeconds(2);
+
     private static readonly EnumerationOptions Enumeration = new()
     {
         AttributesToSkip = 0,
@@ -13,8 +15,6 @@ public sealed class DirectoryComparer(ExclusionFilter exclusionFilter, ILogger<D
         RecurseSubdirectories = false,
         ReturnSpecialDirectories = false,
     };
-
-    public static readonly TimeSpan FatTimestampTolerance = TimeSpan.FromSeconds(2);
 
     public static bool FilesIdentical(FileInfo left, FileInfo right)
     {
@@ -266,7 +266,7 @@ public sealed class DirectoryComparer(ExclusionFilter exclusionFilter, ILogger<D
         HashSet<string>? leftLinks,
         HashSet<string>? rightLinks)
     {
-        IEnumerable<string> all = leftFiles.Keys
+        var all = leftFiles.Keys
             .Concat(rightFiles.Keys)
             .Concat(leftDirs.Keys)
             .Concat(rightDirs.Keys);

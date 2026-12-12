@@ -8,9 +8,9 @@ internal static partial class SyncPlanNarrative
 {
     private const int RecycleProbeParallelism = 4;
 
-    internal static string NetworkDeleteWarning => Strings.Sync_Plan_NetworkDeleteWarning;
-
     private static readonly Func<string, bool> DefaultSupportsRecycleBin = RecycleBin.SupportsRecycleBin;
+
+    internal static string NetworkDeleteWarning => Strings.Sync_Plan_NetworkDeleteWarning;
 
     internal static Func<string, bool> SupportsRecycleBin { get; set; } = DefaultSupportsRecycleBin;
 
@@ -81,8 +81,7 @@ internal static partial class SyncPlanNarrative
             do
             {
                 yield return targets.Current;
-            }
-            while (targets.MoveNext());
+            } while (targets.MoveNext());
         }
 
         if (forHint || leftNoBin || rightNoBin)
@@ -96,13 +95,16 @@ internal static partial class SyncPlanNarrative
             MaxDegreeOfParallelism = Math.Min(Environment.ProcessorCount, RecycleProbeParallelism),
         };
 
-        var check = Parallel.ForEach(Remaining(), options, (target, loop) =>
-        {
-            if (Permanent(target))
+        var check = Parallel.ForEach(
+            Remaining(),
+            options,
+            (target, loop) =>
             {
-                loop.Stop();
-            }
-        });
+                if (Permanent(target))
+                {
+                    loop.Stop();
+                }
+            });
 
         return !check.IsCompleted;
     }
@@ -223,12 +225,12 @@ internal static partial class SyncPlanNarrative
                 if (dir.Action == SyncAction.DeleteLeft)
                 {
                     left = Path.Combine(result.LeftPath, dir.RelativePath);
-                    yield return new(left, null, Left: true);
+                    yield return new(left, null, true);
                 }
                 else if (dir.Action == SyncAction.DeleteRight)
                 {
                     right = Path.Combine(result.RightPath, dir.RelativePath);
-                    yield return new(right, null, Left: false);
+                    yield return new(right, null, false);
                 }
             }
 
@@ -239,12 +241,12 @@ internal static partial class SyncPlanNarrative
                 if (file.Action == SyncAction.DeleteLeft || (recycleOverwritten && file.Action == SyncAction.CopyToLeft && file.Status == ComparisonStatus.Modified))
                 {
                     left ??= CombineBase(result.LeftPath, dir.RelativePath);
-                    yield return new(left, Path.Combine(result.LeftPath, file.RelativePath), Left: true);
+                    yield return new(left, Path.Combine(result.LeftPath, file.RelativePath), true);
                 }
                 else if (file.Action == SyncAction.DeleteRight || (recycleOverwritten && file.Action == SyncAction.CopyToRight && file.Status == ComparisonStatus.Modified))
                 {
                     right ??= CombineBase(result.RightPath, dir.RelativePath);
-                    yield return new(right, Path.Combine(result.RightPath, file.RelativePath), Left: false);
+                    yield return new(right, Path.Combine(result.RightPath, file.RelativePath), false);
                 }
             }
 
@@ -254,8 +256,6 @@ internal static partial class SyncPlanNarrative
             }
         }
     }
-
-    private readonly record struct RecycleTarget(string Directory, string? File, bool Left);
 
     private static string CombineBase(string basePath, string relativePath)
     {
@@ -280,7 +280,8 @@ internal static partial class SyncPlanNarrative
         {
             return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException or PathTooLongException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException
+            or PathTooLongException)
         {
             return false;
         }
@@ -300,4 +301,6 @@ internal static partial class SyncPlanNarrative
                 || path[trimmed.Length] == Path.DirectorySeparatorChar
                 || path[trimmed.Length] == Path.AltDirectorySeparatorChar);
     }
+
+    private readonly record struct RecycleTarget(string Directory, string? File, bool Left);
 }

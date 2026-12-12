@@ -5,10 +5,6 @@ public sealed partial class SyncProfileViewModel
     private string? _savedPermanentNetworkDeleteTarget;
     private string? _draftPermanentNetworkDeleteTarget;
 
-    private string? MirrorTarget => MirrorWarning
-        ? SyncProfile.MirrorTarget(HeadlessSync.MapMode(SelectedModeIndex), SyncProfile.WinnerFromIndex(SelectedWinnerIndex), LeftPath, RightPath)
-        : null;
-
     public bool MirrorTargetWithoutRecycleBin => MirrorTarget is { } target && UncPath.IsUnc(target);
 
     public string MirrorWarningText => SyncProfileValidation.FormatMirrorWarning(MirrorTargetWithoutRecycleBin, AllowPermanentNetworkDelete);
@@ -26,4 +22,8 @@ public sealed partial class SyncProfileViewModel
             }
         }
     }
+
+    private string? MirrorTarget => MirrorWarning
+        ? SyncProfile.MirrorTarget(HeadlessSync.MapMode(SelectedModeIndex), SyncProfile.WinnerFromIndex(SelectedWinnerIndex), LeftPath, RightPath)
+        : null;
 }

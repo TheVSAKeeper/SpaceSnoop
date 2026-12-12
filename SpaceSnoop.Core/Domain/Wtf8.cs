@@ -26,7 +26,7 @@ internal static class Wtf8
             return 0;
         }
 
-        var status = Utf8.FromUtf16(source, destination, out _, out var written, replaceInvalidSequences: false);
+        var status = Utf8.FromUtf16(source, destination, out _, out var written, false);
 
         if (status == OperationStatus.Done)
         {
@@ -57,7 +57,7 @@ internal static class Wtf8
         {
             Span<char> chars = stackalloc char[MaxStackDecodeBytes];
             var count = ToUtf16(wtf8, chars);
-            return new string(chars[..count]);
+            return new(chars[..count]);
         }
 
         var rented = ArrayPool<char>.Shared.Rent(wtf8.Length);
@@ -65,7 +65,7 @@ internal static class Wtf8
         try
         {
             var count = ToUtf16(wtf8, rented);
-            return new string(rented.AsSpan(0, count));
+            return new(rented.AsSpan(0, count));
         }
         finally
         {
@@ -109,7 +109,7 @@ internal static class Wtf8
             return 0;
         }
 
-        var status = Utf8.ToUtf16(wtf8, destination, out _, out var written, replaceInvalidSequences: false);
+        var status = Utf8.ToUtf16(wtf8, destination, out _, out var written, false);
 
         if (status == OperationStatus.Done)
         {

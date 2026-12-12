@@ -113,6 +113,7 @@ public sealed partial class SyncViewModel : ObservableObject, IPageHeader, IPage
             logger.SyncOperationFailed(exception, SyncOperationsViewModel.CompareCaption);
             dialogs.Error(Strings.Sync_Op_CompareTitle, exception.Message);
         };
+
         Rows.ActionsChanged += OnActionsChanged;
 
         _settings.Changed += OnSettingsChanged;

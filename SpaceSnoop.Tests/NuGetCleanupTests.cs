@@ -104,8 +104,11 @@ public class NuGetCleanupTests
         }
 
         var result = await Clean(plan);
-        Assert.That(result.Errors, Is.Not.Empty);
-        Assert.That(File.Exists(file), Is.True);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Errors, Is.Not.Empty);
+            Assert.That(File.Exists(file), Is.True);
+        }
     }
 
     [Test]
@@ -139,6 +142,35 @@ public class NuGetCleanupTests
         });
     }
 
+    [Test]
+    public async Task Discovery_script_supports_cyrillic_and_apostrophe_paths()
+    {
+        var specialRoot = Path.Combine(_root, "Проекты О'Коннор и О\u2019Коннор");
+        var paths = Enum.GetValues<NuGetCacheKind>()
+            .Where(x => x != NuGetCacheKind.None)
+            .ToDictionary(x => x, x => Path.Combine(specialRoot, x.ToString()));
+
+        foreach (var path in paths.Values)
+        {
+            Directory.CreateDirectory(path);
+        }
+
+        var script = Path.Combine(specialRoot, "discovery.ps1");
+        await WriteDiscoveryScriptAsync(script, paths, false);
+
+        var starts = 0;
+        var cli = CreateDiscoveryCli(specialRoot, script, () => starts++);
+        var log = Path.Combine(specialRoot, "discovery.log");
+
+        var locations = await NuGetCacheDiscovery.DiscoverAsync(cli, specialRoot, _context, log, default);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(starts, Is.EqualTo(1));
+            Assert.That(locations.Paths, Is.EquivalentTo(paths));
+        }
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public async Task Discovery_uses_shared_runner_and_rejects_truncated_output(bool truncated)
@@ -161,34 +193,13 @@ public class NuGetCleanupTests
         }
 
         var recorded = await File.ReadAllTextAsync(log);
-        Assert.That(starts, Is.EqualTo(1));
-        Assert.That(recorded, Does.Contain("Outcome: Succeeded"));
-        Assert.That(recorded, Does.Contain("http-cache:"));
-    }
-
-    [Test]
-    public async Task Discovery_script_supports_cyrillic_and_apostrophe_paths()
-    {
-        var specialRoot = Path.Combine(_root, "Проекты О'Коннор и О\u2019Коннор");
-        var paths = Enum.GetValues<NuGetCacheKind>()
-            .Where(x => x != NuGetCacheKind.None)
-            .ToDictionary(x => x, x => Path.Combine(specialRoot, x.ToString()));
-        foreach (var path in paths.Values)
+        using (Assert.EnterMultipleScope())
         {
-            Directory.CreateDirectory(path);
+            Assert.That(starts, Is.EqualTo(1));
+            Assert.That(recorded, Does.Contain("Outcome: Succeeded"));
         }
 
-        var script = Path.Combine(specialRoot, "discovery.ps1");
-        await WriteDiscoveryScriptAsync(script, paths, truncated: false);
-
-        var starts = 0;
-        var cli = CreateDiscoveryCli(specialRoot, script, () => starts++);
-        var log = Path.Combine(specialRoot, "discovery.log");
-
-        var locations = await NuGetCacheDiscovery.DiscoverAsync(cli, specialRoot, _context, log, default);
-
-        Assert.That(starts, Is.EqualTo(1));
-        Assert.That(locations.Paths, Is.EquivalentTo(paths));
+        Assert.That(recorded, Does.Contain("http-cache:"));
     }
 
     [Test]
@@ -198,8 +209,11 @@ public class NuGetCleanupTests
         var plan = await _service.ScanAsync(default);
         Assert.That(plan.Caches.Single(x => x.Kind == NuGetCacheKind.GlobalPackages).CanClean, Is.False);
         var result = await Clean(plan, NuGetCacheKind.GlobalPackages);
-        Assert.That(result.Errors, Is.Not.Empty);
-        Assert.That(File.Exists(file), Is.True);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Errors, Is.Not.Empty);
+            Assert.That(File.Exists(file), Is.True);
+        }
     }
 
     [Test]
@@ -213,8 +227,85 @@ public class NuGetCleanupTests
         var plan = await _service.ScanAsync(default);
         Assert.That(plan.Caches.Single(x => x.Kind == NuGetCacheKind.HttpCache).Files, Is.EqualTo(2));
         var result = await Clean(plan);
-        Assert.That(result.Deleted, Is.EqualTo(2));
-        Assert.That(File.Exists(hidden) || File.Exists(nested), Is.False);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Deleted, Is.EqualTo(2));
+            Assert.That(File.Exists(hidden) || File.Exists(nested), Is.False);
+        }
+    }
+
+    [Test]
+    public async Task Incomplete_package_is_excluded_while_valid_package_is_cleaned()
+    {
+        var bad = Write("incomplete/1.0.0/lib/a.dll", kind: NuGetCacheKind.GlobalPackages);
+        var good = WritePackage("complete", "1.0.0");
+        var plan = await _service.ScanAsync(default);
+        var cache = plan.Caches.Single(x => x.Kind == NuGetCacheKind.GlobalPackages);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(cache.CanClean, Is.True);
+            Assert.That(cache.ExcludedPackages, Is.EqualTo(1));
+        }
+
+        var result = await Clean(plan, NuGetCacheKind.GlobalPackages);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Errors, Is.Empty);
+            Assert.That(File.Exists(good), Is.False);
+            Assert.That(File.Exists(bad), Is.True);
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Linked_package_is_excluded_without_following_it(bool entireVersion)
+    {
+        var good = WritePackage("complete", "1.0.0");
+        var outside = Path.Combine(_root, "outside");
+        Directory.CreateDirectory(outside);
+        var sentinel = Path.Combine(outside, "important.dat");
+        await File.WriteAllTextAsync(sentinel, "important");
+        var link = Path.Combine(_paths[NuGetCacheKind.GlobalPackages], "linked", "1.0.0");
+        if (!entireVersion)
+        {
+            WritePackage("linked", "1.0.0");
+            link = Path.Combine(link, "nested");
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(link)!);
+        try
+        {
+            Directory.CreateSymbolicLink(link, outside);
+        }
+        catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
+        {
+            Assert.Ignore($"Создание ссылки недоступно: {exception.Message}");
+        }
+
+        try
+        {
+            var sibling = WritePackage("linked", "2.0.0");
+            var plan = await _service.ScanAsync(default);
+            var cache = plan.Caches.Single(x => x.Kind == NuGetCacheKind.GlobalPackages);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(cache.CanClean, Is.True);
+                Assert.That(cache.ExcludedPackages, Is.EqualTo(1));
+            }
+
+            var result = await Clean(plan, NuGetCacheKind.GlobalPackages);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(result.Errors, Is.Empty);
+                Assert.That(File.Exists(good), Is.False);
+                Assert.That(File.Exists(sibling), Is.False);
+                Assert.That(await File.ReadAllTextAsync(sentinel), Is.EqualTo("important"));
+            }
+        }
+        finally
+        {
+            Directory.Delete(link);
+        }
     }
 
     [Test]
@@ -224,8 +315,35 @@ public class NuGetCleanupTests
         var plan = await _service.ScanAsync(default);
         using var reader = File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Read);
         var result = await Clean(plan);
-        Assert.That(result.Deleted, Is.Zero);
-        Assert.That(result.Skipped, Is.EqualTo(1));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Deleted, Is.Zero);
+            Assert.That(result.Skipped, Is.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public async Task Long_paths_are_measured_and_cleaned_through_native_handles()
+    {
+        var file = Write(new string('d', 160) + "/" + new string('f', 100) + ".dat");
+        Assert.That(file.Length, Is.GreaterThan(260));
+        var plan = await _service.ScanAsync(default);
+        var cache = plan.Caches.Single(x => x.Kind == NuGetCacheKind.HttpCache);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(cache.Errors, Is.Empty);
+            Assert.That(cache.Files, Is.EqualTo(1));
+        }
+
+        var result = await Clean(plan);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Errors, Is.Empty);
+            Assert.That(result.Deleted, Is.EqualTo(1));
+            Assert.That(File.Exists(file), Is.False);
+        }
+
+        using var directory = CacheFileAccess.OpenDirectoryForDelete(Path.GetDirectoryName(file)!);
     }
 
     [Test]
@@ -236,6 +354,18 @@ public class NuGetCleanupTests
             NuGetCacheDiscovery.DiscoverAsync(cli, _root, _context, Path.Combine(_root, "discovery.log"), default));
 
         Assert.That(error!.InnerException, Is.TypeOf<Win32Exception>());
+    }
+
+    [Test]
+    public void Native_failure_preserves_the_windows_error_code()
+    {
+        var error = Assert.Throws<IOException>(() => CacheFileAccess.OpenFile(Path.Combine(_root, "missing.dat"), false));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(error!.InnerException, Is.TypeOf<Win32Exception>());
+            Assert.That(((Win32Exception)error.InnerException!).NativeErrorCode, Is.EqualTo(2));
+            Assert.That(error.Message, Does.Contain("Win32: 2"));
+        }
     }
 
     [Test]
@@ -275,8 +405,11 @@ public class NuGetCleanupTests
         await Clean(plan);
         var added = Write("new.dat");
         var result = await Clean(plan);
-        Assert.That(result.Errors, Is.Not.Empty);
-        Assert.That(File.Exists(added), Is.True);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Errors, Is.Not.Empty);
+            Assert.That(File.Exists(added), Is.True);
+        }
     }
 
     [TestCase("project.csproj")]
@@ -296,8 +429,11 @@ public class NuGetCleanupTests
         _paths[NuGetCacheKind.HttpCache] = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
         var plan = await _service.ScanAsync(default);
         var cache = plan.Caches.Single(x => x.Kind == NuGetCacheKind.HttpCache);
-        Assert.That(cache.Files, Is.Zero);
-        Assert.That(cache.Errors, Is.Not.Empty);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(cache.Files, Is.Zero);
+            Assert.That(cache.Errors, Is.Not.Empty);
+        }
     }
 
     [Test]
@@ -346,25 +482,35 @@ public class NuGetCleanupTests
         Directory.Move(_paths[NuGetCacheKind.HttpCache], _paths[NuGetCacheKind.HttpCache] + "-old");
         var replacement = Write("cache.dat");
         var result = await Clean(plan);
-        Assert.That(result.Deleted, Is.Zero);
-        Assert.That(result.Errors, Is.Not.Empty);
-        Assert.That(File.Exists(replacement), Is.True);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Deleted, Is.Zero);
+            Assert.That(result.Errors, Is.Not.Empty);
+            Assert.That(File.Exists(replacement), Is.True);
+        }
     }
 
-    [Test]
-    public async Task Long_paths_are_measured_and_cleaned_through_native_handles()
+    [TestCase(".git/config")]
+    [TestCase("package/.git/config")]
+    public async Task Repository_above_package_version_still_blocks_the_whole_category_and_is_logged(string gitPath)
     {
-        var file = Write(new string('d', 160) + "/" + new string('f', 100) + ".dat");
-        Assert.That(file.Length, Is.GreaterThan(260));
+        var good = WritePackage("package", "1.0.0");
+        Write(gitPath, kind: NuGetCacheKind.GlobalPackages);
         var plan = await _service.ScanAsync(default);
-        var cache = plan.Caches.Single(x => x.Kind == NuGetCacheKind.HttpCache);
-        Assert.That(cache.Errors, Is.Empty);
-        Assert.That(cache.Files, Is.EqualTo(1));
-        var result = await Clean(plan);
-        Assert.That(result.Errors, Is.Empty);
-        Assert.That(result.Deleted, Is.EqualTo(1));
-        Assert.That(File.Exists(file), Is.False);
-        using var directory = CacheFileAccess.OpenDirectoryForDelete(Path.GetDirectoryName(file)!);
+        var cache = plan.Caches.Single(x => x.Kind == NuGetCacheKind.GlobalPackages);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(cache.CanClean, Is.False);
+            Assert.That(cache.Errors, Is.Not.Empty);
+            Assert.That(_logger.Entries.Any(x => x.EventId == 1548 && x.Exception is IOException), Is.True);
+        }
+
+        var result = await Clean(plan, NuGetCacheKind.GlobalPackages);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Deleted, Is.Zero);
+            Assert.That(File.Exists(good), Is.True);
+        }
     }
 
     [TestCase(".git")]
@@ -387,97 +533,16 @@ public class NuGetCleanupTests
             Assert.That(_logger.Entries.Any(x => x.EventId == 1548 && x.Exception is IOException && x.Message.Contains("1.0.0")), Is.True);
             Assert.That(_logger.Entries.Count(x => x.EventId == 1549), Is.EqualTo(4));
         });
+
         var result = await Clean(plan, NuGetCacheKind.GlobalPackages);
-        Assert.That(result.Errors, Is.Empty);
-        Assert.That(result.Deleted, Is.EqualTo(4));
-        Assert.That(File.Exists(good), Is.False);
-        Assert.That(File.Exists(bad) && File.Exists(git), Is.True);
-        Assert.That(File.Exists(Path.Combine(Path.GetDirectoryName(bad)!, ".nupkg.metadata")), Is.True);
-    }
-
-    [Test]
-    public async Task Incomplete_package_is_excluded_while_valid_package_is_cleaned()
-    {
-        var bad = Write("incomplete/1.0.0/lib/a.dll", kind: NuGetCacheKind.GlobalPackages);
-        var good = WritePackage("complete", "1.0.0");
-        var plan = await _service.ScanAsync(default);
-        var cache = plan.Caches.Single(x => x.Kind == NuGetCacheKind.GlobalPackages);
-        Assert.That(cache.CanClean, Is.True);
-        Assert.That(cache.ExcludedPackages, Is.EqualTo(1));
-        var result = await Clean(plan, NuGetCacheKind.GlobalPackages);
-        Assert.That(result.Errors, Is.Empty);
-        Assert.That(File.Exists(good), Is.False);
-        Assert.That(File.Exists(bad), Is.True);
-    }
-
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task Linked_package_is_excluded_without_following_it(bool entireVersion)
-    {
-        var good = WritePackage("complete", "1.0.0");
-        var outside = Path.Combine(_root, "outside");
-        Directory.CreateDirectory(outside);
-        var sentinel = Path.Combine(outside, "important.dat");
-        await File.WriteAllTextAsync(sentinel, "important");
-        var link = Path.Combine(_paths[NuGetCacheKind.GlobalPackages], "linked", "1.0.0");
-        if (!entireVersion)
+        using (Assert.EnterMultipleScope())
         {
-            WritePackage("linked", "1.0.0");
-            link = Path.Combine(link, "nested");
-        }
-
-        Directory.CreateDirectory(Path.GetDirectoryName(link)!);
-        try
-        {
-            Directory.CreateSymbolicLink(link, outside);
-        }
-        catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
-        {
-            Assert.Ignore($"Создание ссылки недоступно: {exception.Message}");
-        }
-
-        try
-        {
-            var sibling = WritePackage("linked", "2.0.0");
-            var plan = await _service.ScanAsync(default);
-            var cache = plan.Caches.Single(x => x.Kind == NuGetCacheKind.GlobalPackages);
-            Assert.That(cache.CanClean, Is.True);
-            Assert.That(cache.ExcludedPackages, Is.EqualTo(1));
-            var result = await Clean(plan, NuGetCacheKind.GlobalPackages);
             Assert.That(result.Errors, Is.Empty);
+            Assert.That(result.Deleted, Is.EqualTo(4));
             Assert.That(File.Exists(good), Is.False);
-            Assert.That(File.Exists(sibling), Is.False);
-            Assert.That(await File.ReadAllTextAsync(sentinel), Is.EqualTo("important"));
+            Assert.That(File.Exists(bad) && File.Exists(git), Is.True);
+            Assert.That(File.Exists(Path.Combine(Path.GetDirectoryName(bad)!, ".nupkg.metadata")), Is.True);
         }
-        finally
-        {
-            Directory.Delete(link);
-        }
-    }
-
-    [TestCase(".git/config")]
-    [TestCase("package/.git/config")]
-    public async Task Repository_above_package_version_still_blocks_the_whole_category_and_is_logged(string gitPath)
-    {
-        var good = WritePackage("package", "1.0.0");
-        Write(gitPath, kind: NuGetCacheKind.GlobalPackages);
-        var plan = await _service.ScanAsync(default);
-        var cache = plan.Caches.Single(x => x.Kind == NuGetCacheKind.GlobalPackages);
-        Assert.That(cache.CanClean, Is.False);
-        Assert.That(cache.Errors, Is.Not.Empty);
-        Assert.That(_logger.Entries.Any(x => x.EventId == 1548 && x.Exception is IOException), Is.True);
-        var result = await Clean(plan, NuGetCacheKind.GlobalPackages);
-        Assert.That(result.Deleted, Is.Zero);
-        Assert.That(File.Exists(good), Is.True);
-    }
-
-    [Test]
-    public void Native_failure_preserves_the_windows_error_code()
-    {
-        var error = Assert.Throws<IOException>(() => CacheFileAccess.OpenFile(Path.Combine(_root, "missing.dat"), false));
-        Assert.That(error!.InnerException, Is.TypeOf<Win32Exception>());
-        Assert.That(((Win32Exception)error.InnerException!).NativeErrorCode, Is.EqualTo(2));
-        Assert.That(error.Message, Does.Contain("Win32: 2"));
     }
 
     private static async Task WriteDiscoveryScriptAsync(string script, IReadOnlyDictionary<NuGetCacheKind, string> paths, bool truncated)
@@ -495,9 +560,9 @@ public class NuGetCleanupTests
 
         var body = new[]
         {
-            "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)",
-            "Get-Content -LiteralPath (Join-Path $PSScriptRoot 'discovery.out') -Encoding UTF8",
+            "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)", "Get-Content -LiteralPath (Join-Path $PSScriptRoot 'discovery.out') -Encoding UTF8",
         };
+
         await File.WriteAllLinesAsync(script, body, utf8Bom);
     }
 
@@ -505,7 +570,7 @@ public class NuGetCleanupTests
     {
         return exception is UnauthorizedAccessException
             || (exception is IOException
-                && (unchecked((uint)exception.HResult) >> 16) == 0x8007
+                && unchecked((uint)exception.HResult) >> 16 == 0x8007
                 && (exception.HResult & 0xFFFF) is 1 or 5 or 50 or 1314);
     }
 
@@ -516,16 +581,19 @@ public class NuGetCleanupTests
             _ => true,
             x =>
             {
-                Assert.That(
-                    x.ArgumentList,
-                    Is.EqualTo(
-                        new[]
-                        {
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(
+                        x.ArgumentList,
+                        Is.EqualTo(
+                        [
                             "nuget", "locals", "all", "--list", "--force-english-output",
-                        }));
+                        ]));
 
-                Assert.That(x.WorkingDirectory, Is.EqualTo(root));
-                Assert.That(x.Environment["DOTNET_SKIP_FIRST_TIME_EXPERIENCE"], Is.EqualTo("1"));
+                    Assert.That(x.WorkingDirectory, Is.EqualTo(root));
+                    Assert.That(x.Environment["DOTNET_SKIP_FIRST_TIME_EXPERIENCE"], Is.EqualTo("1"));
+                }
+
                 onStart();
                 x.FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell", "v1.0", "powershell.exe");
                 x.ArgumentList.Clear();

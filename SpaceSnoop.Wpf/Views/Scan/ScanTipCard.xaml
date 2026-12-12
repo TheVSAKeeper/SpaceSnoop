@@ -43,10 +43,10 @@
             </Grid.ColumnDefinitions>
 
             <icons:VectorIcon Grid.Column="0"
-                                      Glyph="{x:Static icons:IconKind.Lightbulb}"
-                                      Width="16"
-                                      Height="16"
-                                      Foreground="{DynamicResource Accent.Text}">
+                              Glyph="{x:Static icons:IconKind.Lightbulb}"
+                              Width="16"
+                              Height="16"
+                              Foreground="{DynamicResource Accent.Text}">
                 <icons:VectorIcon.Style>
                     <Style TargetType="icons:VectorIcon">
                         <Setter Property="Margin"
@@ -129,7 +129,7 @@
                                  Converter="{StaticResource BoolToVisibility}" />
                     </ToggleButton.Visibility>
                     <icons:VectorIcon Width="14"
-                                              Height="14">
+                                      Height="14">
                         <icons:VectorIcon.Style>
                             <Style TargetType="icons:VectorIcon">
                                 <Setter Property="Kind"

@@ -106,10 +106,10 @@ internal static class ReparsePoint
         }
 
         if (!GetFileInformationByHandleEx(
-                handle,
-                FileAttributeTagInfoClass,
-                out var info,
-                Marshal.SizeOf<FileAttributeTagInfoData>()))
+            handle,
+            FileAttributeTagInfoClass,
+            out var info,
+            Marshal.SizeOf<FileAttributeTagInfoData>()))
         {
             return false;
         }
@@ -182,13 +182,6 @@ internal static class ReparsePoint
         out int lpBytesReturned,
         IntPtr lpOverlapped);
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct FileAttributeTagInfoData
-    {
-        public uint FileAttributes;
-        public uint ReparseTag;
-    }
-
     [StructLayout(LayoutKind.Explicit, Size = 592)]
     internal struct Win32FindData
     {
@@ -197,5 +190,12 @@ internal static class ReparsePoint
 
         [FieldOffset(36)]
         public uint dwReserved0;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FileAttributeTagInfoData
+    {
+        public uint FileAttributes;
+        public uint ReparseTag;
     }
 }

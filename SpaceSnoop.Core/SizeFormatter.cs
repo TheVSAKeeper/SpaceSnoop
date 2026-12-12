@@ -8,6 +8,7 @@ namespace SpaceSnoop.Core;
 public static class SizeFormatter
 {
     private const decimal SizeUnit = 1024m;
+
     private static readonly string[] EnglishSuffixes =
         ["B", "KB", "MB", "GB", "TB"];
 
@@ -32,7 +33,7 @@ public static class SizeFormatter
         var i = 0;
         var value = Math.Abs((decimal)size);
 
-        while (value >= SizeUnit && i < suffixes.Length - 1)
+        while (value >= SizeUnit && i < (suffixes.Length - 1))
         {
             value /= SizeUnit;
             i++;

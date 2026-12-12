@@ -1,6 +1,6 @@
-﻿using KeepShell.Updates;
+﻿using KeepShell.Localization;
+using KeepShell.Updates;
 using KeepShell.Updates.Wpf;
-using KeepShell.Localization;
 
 namespace SpaceSnoop.Wpf.ViewModels.Settings;
 
@@ -53,7 +53,7 @@ public static class SettingsResetCatalog
                         Strings.Settings_Reset_Appearance_Theme,
                         AppThemes.SystemDisplayName,
                         () => string.IsNullOrWhiteSpace(theme.PreferredKey)
-                              || string.Equals(theme.PreferredKey, AppDefaults.ThemeDefault, StringComparison.OrdinalIgnoreCase),
+                            || string.Equals(theme.PreferredKey, AppDefaults.ThemeDefault, StringComparison.OrdinalIgnoreCase),
                         () => theme.Select(AppDefaults.ThemeDefault)),
                     Field(
                         SettingsKeys.FontScale,
@@ -338,7 +338,10 @@ public static class SettingsResetCatalog
                         () => agent.Backend == AppDefaults.AgentBackendDefault,
                         () => agent.Backend = AppDefaults.AgentBackendDefault),
                 ],
-                [Strings.Settings_Reset_Agent_UntouchedConsent, Strings.Settings_Reset_Agent_UntouchedModel, Strings.Settings_Reset_Agent_UntouchedEffort, Strings.Settings_Reset_Agent_UntouchedCliPath]),
+                [
+                    Strings.Settings_Reset_Agent_UntouchedConsent, Strings.Settings_Reset_Agent_UntouchedModel, Strings.Settings_Reset_Agent_UntouchedEffort,
+                    Strings.Settings_Reset_Agent_UntouchedCliPath,
+                ]),
         ];
 
         EnsureFieldKeysUnique(plans);
@@ -358,7 +361,8 @@ public static class SettingsResetCatalog
 
         if (missing.Length > 0)
         {
-            throw new InvalidOperationException($"Settings sections without a reset policy: {string.Join(", ", missing)}. Add a row in SettingsResetCatalog.Build, with an empty list if there are no settings to reset.");
+            throw new InvalidOperationException(
+                $"Settings sections without a reset policy: {string.Join(", ", missing)}. Add a row in SettingsResetCatalog.Build, with an empty list if there are no settings to reset.");
         }
 
         var orphans = plans.Keys
@@ -382,7 +386,8 @@ public static class SettingsResetCatalog
 
         if (duplicates.Length > 0)
         {
-            throw new InvalidOperationException($"Duplicate settings reset keys: {string.Join(", ", duplicates)}. A row is looked up by key, so the button for a later row would reset the first one.");
+            throw new InvalidOperationException(
+                $"Duplicate settings reset keys: {string.Join(", ", duplicates)}. A row is looked up by key, so the button for a later row would reset the first one.");
         }
     }
 

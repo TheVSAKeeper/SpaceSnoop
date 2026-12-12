@@ -95,7 +95,11 @@ public sealed partial class DeleteProgressDialogViewModel : OperationDialogViewM
             : Strings.Schedule_Card_Delete;
 
     public string IntroText => IsMixed
-        ? Strings.Format_Dialog_Delete_IntroMixed($"{_recycleCount} {Strings.Format_Scan_Inspector_ObjectWord(_recycleCount)}", SizeFormatter.Format(_recycleBytes), $"{_permanentCount} {Strings.Format_Scan_Inspector_ObjectWord(_permanentCount)}", SizeFormatter.Format(_permanentBytes))
+        ? Strings.Format_Dialog_Delete_IntroMixed(
+            $"{_recycleCount} {Strings.Format_Scan_Inspector_ObjectWord(_recycleCount)}",
+            SizeFormatter.Format(_recycleBytes),
+            $"{_permanentCount} {Strings.Format_Scan_Inspector_ObjectWord(_permanentCount)}",
+            SizeFormatter.Format(_permanentBytes))
         : Strings.Format_Dialog_Delete_IntroUniform(ActionVerb, $"{Items.Count} {Strings.Format_Scan_Inspector_ObjectWord(Items.Count)}", SizeFormatter.Format(_totalBytes));
 
     public string CancelHint => IsMixed

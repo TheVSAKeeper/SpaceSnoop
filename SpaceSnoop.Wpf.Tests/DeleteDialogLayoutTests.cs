@@ -152,8 +152,11 @@ public class DeleteDialogLayoutTests
             Assert.That(progress.IsIndeterminate, Is.False);
 
             var cancel = Descendants<Button>(view).Single(button => Equals(button.Content, "Остановить удаление"));
-            Assert.That(cancel.IsVisible && cancel.IsEnabled, Is.True);
-            Assert.That(cancel.ToolTip, Does.Contain("в конце текущей пачки"));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(cancel.IsVisible && cancel.IsEnabled, Is.True);
+                Assert.That(cancel.ToolTip, Does.Contain("в конце текущей пачки"));
+            }
 
             dialog.ChunkElapsedText = "идёт 3 с";
             dialog.CancelRequested = true;
@@ -169,11 +172,15 @@ public class DeleteDialogLayoutTests
                 Assert.That(
                     Descendants<FrameworkElement>(view).Any(element => element.ToolTip is string tip && tip.Contains(error, StringComparison.Ordinal)),
                     Is.True);
+
                 Assert.That(
                     text.Any(block => block.Text == "118 файлов/с" && AutomationProperties.GetName(block) == "Диагностика удаления"),
                     Is.True);
 
-                foreach (var announcement in new[] { "Удаление…", "1 / 3", "объекты 2–3 из 3", "идёт 3 с" })
+                foreach (var announcement in new[]
+                {
+                    "Удаление…", "1 / 3", "объекты 2–3 из 3", "идёт 3 с",
+                })
                 {
                     Assert.That(
                         text.Any(block => block.Text == announcement && AutomationProperties.GetLiveSetting(block) == AutomationLiveSetting.Polite),
@@ -271,12 +278,15 @@ public class DeleteDialogLayoutTests
         {
             var (list, scroll, panel) = Parts();
 
-            Assert.That(list.Items, Has.Count.EqualTo(Rows), "Список получил не все строки – мерить нечего.");
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(list.Items, Has.Count.EqualTo(Rows), "Список получил не все строки – мерить нечего.");
 
-            Assert.That(
-                VirtualizingPanel.GetScrollUnit(list),
-                Is.EqualTo(ScrollUnit.Item),
-                "Прокрутка перешла в пиксели: видимая область больше не считается строками, и бюджет ниже теряет смысл.");
+                Assert.That(
+                    VirtualizingPanel.GetScrollUnit(list),
+                    Is.EqualTo(ScrollUnit.Item),
+                    "Прокрутка перешла в пиксели: видимая область больше не считается строками, и бюджет ниже теряет смысл.");
+            }
 
             var viewport = scroll.ViewportHeight;
 
@@ -388,12 +398,15 @@ public class DeleteDialogLayoutTests
             dialog.FollowIndex = AfterManual;
             _host.Settle();
 
-            Assert.That(
-                scroll.VerticalOffset,
-                Is.EqualTo(manual),
-                $"После ручной прокрутки на {manual:N1} список уехал на {scroll.VerticalOffset:N1} – следование выдёргивает его из-под человека.");
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(
+                    scroll.VerticalOffset,
+                    Is.EqualTo(manual),
+                    $"После ручной прокрутки на {manual:N1} список уехал на {scroll.VerticalOffset:N1} – следование выдёргивает его из-под человека.");
 
-            Assert.That(list.Items, Has.Count.EqualTo(Rows));
+                Assert.That(list.Items, Has.Count.EqualTo(Rows));
+            }
         }
         finally
         {
@@ -457,8 +470,11 @@ public class DeleteDialogLayoutTests
         var scroll = Descendant<ScrollViewer>(list);
         var panel = Descendant<VirtualizingStackPanel>(list);
 
-        Assert.That(scroll, Is.Not.Null, "У списка нет своего ScrollViewer – прокручивает его кто-то снаружи.");
-        Assert.That(panel, Is.Not.Null, "Список построен не виртуализирующей панелью.");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(scroll, Is.Not.Null, "У списка нет своего ScrollViewer – прокручивает его кто-то снаружи.");
+            Assert.That(panel, Is.Not.Null, "Список построен не виртуализирующей панелью.");
+        }
 
         return (list, scroll!, panel!);
     }

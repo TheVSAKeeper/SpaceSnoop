@@ -135,10 +135,10 @@
                         AutomationProperties.Name="{x:Static l:Strings.Settings_Agent_ReloadModelsName}"
                         ToolTip="{x:Static l:Strings.Settings_Agent_ReloadModelsTip}">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.RefreshCw}"
-                                              Width="16"
-                                              Height="16"
-                                              HorizontalAlignment="Center"
-                                              VerticalAlignment="Center" />
+                                      Width="16"
+                                      Height="16"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center" />
                 </Button>
             </StackPanel>
             <TextBlock Style="{StaticResource Form.Hint}"

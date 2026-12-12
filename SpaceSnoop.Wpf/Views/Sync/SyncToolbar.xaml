@@ -84,7 +84,7 @@
             <sync:SyncEndpointsRow />
 
             <keepshell:StretchWrapPanel Margin="0,12,0,0"
-                                    ItemWidth="240">
+                                        ItemWidth="240">
                 <Button Style="{StaticResource CompareButton}"
                         Command="{Binding Operations.CompareCommand}"
                         VerticalAlignment="Center"
@@ -93,9 +93,9 @@
                         AutomationProperties.Name="{x:Static l:Strings.Sync_Toolbar_CompareName}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.GitCompare}"
-                                                  Width="15"
-                                                  Height="15"
-                                                  VerticalAlignment="Center" />
+                                          Width="15"
+                                          Height="15"
+                                          VerticalAlignment="Center" />
                         <TextBlock Text="{x:Static l:Strings.Sync_Toolbar_Compare}"
                                    Padding="6,0,0,0"
                                    VerticalAlignment="Center" />
@@ -110,14 +110,14 @@
                         AutomationProperties.Name="{x:Static l:Strings.Sync_Toolbar_SyncName}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Kind="{Binding Setup.DirectionIconKind}"
-                                                  Width="15"
-                                                  Height="15"
-                                                  VerticalAlignment="Center" />
+                                          Width="15"
+                                          Height="15"
+                                          VerticalAlignment="Center" />
                         <TextBlock Text="{x:Static l:Strings.Settings_Option_Git_Keep}"
                                    Padding="6,0,0,0"
                                    VerticalAlignment="Center" />
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Trash2}"
-                                                  Style="{StaticResource SyncDeleteMark}" />
+                                          Style="{StaticResource SyncDeleteMark}" />
                     </StackPanel>
                 </Button>
                 <Button Style="{StaticResource Button.Secondary}"
@@ -130,10 +130,10 @@
                         AutomationProperties.Name="{x:Static l:Strings.Sync_Toolbar_HashName}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Fingerprint}"
-                                                  Width="14"
-                                                  Height="14"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,6,0" />
+                                          Width="14"
+                                          Height="14"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,6,0" />
                         <TextBlock Text="{x:Static l:Strings.Sync_Toolbar_Hashes}"
                                    VerticalAlignment="Center" />
                     </StackPanel>
@@ -146,10 +146,10 @@
                               Margin="0,0,16,8">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Ellipsis}"
-                                                  Width="14"
-                                                  Height="14"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,6,0" />
+                                          Width="14"
+                                          Height="14"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,6,0" />
                         <TextBlock Text="{x:Static l:Strings.Sync_Toolbar_More}"
                                    VerticalAlignment="Center" />
                     </StackPanel>
@@ -176,11 +176,11 @@
                         <StackPanel Orientation="Horizontal"
                                     VerticalAlignment="Center">
                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.GitMerge}"
-                                                      Width="13"
-                                                      Height="13"
-                                                      VerticalAlignment="Center"
-                                                      Margin="2,0,8,0"
-                                                      Foreground="{DynamicResource Fg.Muted}" />
+                                              Width="13"
+                                              Height="13"
+                                              VerticalAlignment="Center"
+                                              Margin="2,0,8,0"
+                                              Foreground="{DynamicResource Fg.Muted}" />
                             <Button Style="{StaticResource Button.Ghost}"
                                     Command="{Binding Operations.ResolveAllToRightCommand}"
                                     Padding="9,2"
@@ -189,8 +189,8 @@
                                     ToolTip="{x:Static l:Strings.Sync_Toolbar_ResolveRight}"
                                     AutomationProperties.Name="{x:Static l:Strings.Sync_Toolbar_ResolveRight}">
                                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.ArrowRight}"
-                                                          Width="14"
-                                                          Height="14" />
+                                                  Width="14"
+                                                  Height="14" />
                             </Button>
                             <Button Style="{StaticResource Button.Ghost}"
                                     Command="{Binding Operations.ResolveAllToLeftCommand}"
@@ -200,8 +200,8 @@
                                     ToolTip="{x:Static l:Strings.Sync_Toolbar_ResolveLeft}"
                                     AutomationProperties.Name="{x:Static l:Strings.Sync_Toolbar_ResolveLeft}">
                                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.ArrowLeft}"
-                                                          Width="14"
-                                                          Height="14" />
+                                                  Width="14"
+                                                  Height="14" />
                             </Button>
                             <Button Style="{StaticResource Button.Ghost}"
                                     Command="{Binding Operations.ResolveAllSkipCommand}"
@@ -210,8 +210,8 @@
                                     ToolTip="{x:Static l:Strings.Sync_Toolbar_ResolveSkip}"
                                     AutomationProperties.Name="{x:Static l:Strings.Sync_Toolbar_ResolveSkip}">
                                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.Ban}"
-                                                          Width="14"
-                                                          Height="14" />
+                                                  Width="14"
+                                                  Height="14" />
                             </Button>
                         </StackPanel>
                     </Border>
@@ -235,8 +235,8 @@
                                 ToolTip="{x:Static l:Strings.Sync_Toolbar_SaveProfileTip}"
                                 AutomationProperties.Name="{x:Static l:Strings.Sync_Toolbar_SaveProfileTip}">
                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.Plus}"
-                                                      Width="14"
-                                                      Height="14" />
+                                              Width="14"
+                                              Height="14" />
                         </Button>
 
                         <ComboBox ItemsSource="{Binding Setup.Profiles.Items}"
@@ -299,21 +299,20 @@
                                           ToolTip="{Binding Setup.MirrorHint}"
                                           AutomationProperties.Name="{Binding Setup.MirrorHint}">
                                 <StackPanel Orientation="Horizontal">
-                                    <icons:VectorIcon
-                                        Glyph="{x:Static icons:IconKind.FlipHorizontal2}"
-                                        Width="14"
-                                        Height="14"
-                                        VerticalAlignment="Center"
-                                        Margin="0,0,6,0" />
+                                    <icons:VectorIcon Glyph="{x:Static icons:IconKind.FlipHorizontal2}"
+                                                      Width="14"
+                                                      Height="14"
+                                                      VerticalAlignment="Center"
+                                                      Margin="0,0,6,0" />
                                     <TextBlock Text="{x:Static l:Strings.Schedule_Bulk_Mirror}"
                                                VerticalAlignment="Center" />
                                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.TriangleAlert}"
-                                                              Width="13"
-                                                              Height="13"
-                                                              VerticalAlignment="Center"
-                                                              Margin="7,0,0,0"
-                                                              Foreground="{DynamicResource State.ErrorText}"
-                                                              Visibility="{Binding Setup.MirrorDeletes, Converter={StaticResource BoolToVisibility}}" />
+                                                      Width="13"
+                                                      Height="13"
+                                                      VerticalAlignment="Center"
+                                                      Margin="7,0,0,0"
+                                                      Foreground="{DynamicResource State.ErrorText}"
+                                                      Visibility="{Binding Setup.MirrorDeletes, Converter={StaticResource BoolToVisibility}}" />
                                 </StackPanel>
                             </ToggleButton>
                             <ToggleButton Style="{StaticResource ToggleButton.Toolbar}"
@@ -327,10 +326,10 @@
                                           AutomationProperties.Name="{x:Static l:Strings.Sync_Toolbar_VerifyName}">
                                 <StackPanel Orientation="Horizontal">
                                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.ShieldCheck}"
-                                                              Width="14"
-                                                              Height="14"
-                                                              VerticalAlignment="Center"
-                                                              Margin="0,0,6,0" />
+                                                      Width="14"
+                                                      Height="14"
+                                                      VerticalAlignment="Center"
+                                                      Margin="0,0,6,0" />
                                     <TextBlock Text="{x:Static l:Strings.Sync_Toolbar_Verify}"
                                                VerticalAlignment="Center" />
                                 </StackPanel>
@@ -362,10 +361,10 @@
                                 AutomationProperties.Name="{x:Static l:Strings.Sync_Toolbar_ExportName}">
                             <StackPanel Orientation="Horizontal">
                                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.FileBraces}"
-                                                          Width="14"
-                                                          Height="14"
-                                                          VerticalAlignment="Center"
-                                                          Margin="0,0,6,0" />
+                                                  Width="14"
+                                                  Height="14"
+                                                  VerticalAlignment="Center"
+                                                  Margin="0,0,6,0" />
                                 <TextBlock Text="{x:Static l:Strings.Sync_Export_Title}"
                                            VerticalAlignment="Center" />
                             </StackPanel>

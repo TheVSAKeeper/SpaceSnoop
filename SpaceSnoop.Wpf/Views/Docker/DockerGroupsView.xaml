@@ -45,12 +45,12 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <icons:VectorIcon Grid.Column="0"
-                                              Kind="{Binding IconKind}"
-                                              Width="15"
-                                              Height="15"
-                                              VerticalAlignment="Center"
-                                              Margin="0,0,10,0"
-                                              Foreground="{DynamicResource Fg.Muted}" />
+                                      Kind="{Binding IconKind}"
+                                      Width="15"
+                                      Height="15"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,10,0"
+                                      Foreground="{DynamicResource Fg.Muted}" />
                     <StackPanel Grid.Column="1"
                                 VerticalAlignment="Center">
                         <TextBlock Text="{Binding Name}"
@@ -79,10 +79,10 @@
                                 ToolTip="{Binding DeleteTooltip}"
                                 ToolTipService.ShowOnDisabled="True">
                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.Trash2}"
-                                                      Width="15"
-                                                      Height="15"
-                                                      HorizontalAlignment="Center"
-                                                      VerticalAlignment="Center" />
+                                              Width="15"
+                                              Height="15"
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
                         </Button>
                         <StackPanel Orientation="Horizontal"
                                     Visibility="{Binding ConfirmingDelete, Converter={StaticResource BoolToVisibility}}">
@@ -93,22 +93,22 @@
                                     AutomationProperties.Name="{x:Static l:Strings.Sync_Profile_ConfirmDelete}"
                                     ToolTip="{x:Static l:Strings.Docker_ObjectRemoveTip}">
                                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.Check}"
-                                                          Width="15"
-                                                          Height="15"
-                                                          HorizontalAlignment="Center"
-                                                          VerticalAlignment="Center"
-                                                          Foreground="{DynamicResource State.SuccessText}" />
+                                                  Width="15"
+                                                  Height="15"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"
+                                                  Foreground="{DynamicResource State.SuccessText}" />
                             </Button>
                             <Button Style="{StaticResource Button.Icon}"
                                     Command="{Binding CancelDeleteCommand}"
                                     AutomationProperties.Name="{x:Static l:Strings.Schedule_Card_CancelDeleteName}"
                                     ToolTip="{x:Static l:Strings.Settings_Storage_Cancel}">
                                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.X}"
-                                                          Width="15"
-                                                          Height="15"
-                                                          HorizontalAlignment="Center"
-                                                          VerticalAlignment="Center"
-                                                          Foreground="{DynamicResource State.ErrorText}" />
+                                                  Width="15"
+                                                  Height="15"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"
+                                                  Foreground="{DynamicResource State.ErrorText}" />
                             </Button>
                         </StackPanel>
                     </Grid>
@@ -122,12 +122,11 @@
         <StackPanel>
             <TextBlock Text="{x:Static l:Strings.Docker_Groups_Heading}"
                        Style="{StaticResource Docker.SectionTitle}" />
-            <TextBlock
-                Text="{x:Static l:Strings.Docker_Groups_Desc}"
-                Style="{StaticResource TextBlock.Subtle}"
-                Foreground="{DynamicResource Fg.Muted}"
-                TextWrapping="Wrap"
-                Margin="0,4,0,0" />
+            <TextBlock Text="{x:Static l:Strings.Docker_Groups_Desc}"
+                       Style="{StaticResource TextBlock.Subtle}"
+                       Foreground="{DynamicResource Fg.Muted}"
+                       TextWrapping="Wrap"
+                       Margin="0,4,0,0" />
 
             <ItemsControl ItemsSource="{Binding Groups}"
                           Margin="0,8,0,0">
@@ -141,12 +140,12 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <icons:VectorIcon Grid.Column="0"
-                                                          Kind="{Binding IconKind}"
-                                                          Width="16"
-                                                          Height="16"
-                                                          VerticalAlignment="Center"
-                                                          Margin="0,0,8,0"
-                                                          Foreground="{DynamicResource Fg.Secondary}" />
+                                                  Kind="{Binding IconKind}"
+                                                  Width="16"
+                                                  Height="16"
+                                                  VerticalAlignment="Center"
+                                                  Margin="0,0,8,0"
+                                                  Foreground="{DynamicResource Fg.Secondary}" />
                                 <TextBlock Grid.Column="1"
                                            VerticalAlignment="Center"
                                            Style="{StaticResource Docker.SectionTitle}">
@@ -183,10 +182,10 @@
                                     Visibility="{Binding HasRest, Converter={StaticResource BoolToVisibility}}">
                                 <StackPanel Orientation="Horizontal">
                                     <icons:VectorIcon Kind="{Binding ToggleIconKind}"
-                                                              Width="14"
-                                                              Height="14"
-                                                              VerticalAlignment="Center"
-                                                              Margin="0,0,6,0" />
+                                                      Width="14"
+                                                      Height="14"
+                                                      VerticalAlignment="Center"
+                                                      Margin="0,0,6,0" />
                                     <TextBlock Text="{Binding ToggleLabel}"
                                                VerticalAlignment="Center" />
                                 </StackPanel>

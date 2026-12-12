@@ -103,7 +103,7 @@ public sealed partial class McpServerHost : ObservableObject, IDisposable
                 mcp.WithTools<SpaceSnoopDuplicateTools>();
             }
 
-            _server = new McpHttpListener(port, token, services, _logger);
+            _server = new(port, token, services, _logger);
             LastError = null;
             Endpoint = _server.Endpoint;
             _ = ObserveAsync(_server);

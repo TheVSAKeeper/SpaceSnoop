@@ -2,14 +2,12 @@
 using KeepShell.Services;
 using KeepShell.Services.Modal;
 using KeepShell.Testing;
-using KeepShell.ViewModels;
 using Microsoft.Extensions.Logging.Abstractions;
 using SpaceSnoop.Core;
 using SpaceSnoop.Core.Cleanup;
 using SpaceSnoop.Wpf.Bootstrap;
 using SpaceSnoop.Wpf.Bootstrap.Storage;
 using SpaceSnoop.Wpf.Diagnostics;
-using SpaceSnoop.Wpf.ViewModels;
 using SpaceSnoop.Wpf.ViewModels.Cleanup;
 using SpaceSnoop.Wpf.ViewModels.Dialogs;
 using System.Globalization;
@@ -33,6 +31,127 @@ public sealed class CleanupViewModelTests
         if (Directory.Exists(_root))
         {
             Directory.Delete(_root, true);
+        }
+    }
+
+    [Test]
+    public async Task Отменённая_первичная_загрузка_Windows_повторяется_при_входе_а_успешная_кэшируется()
+    {
+        var directory = Path.Combine(_root, "ensure-loaded");
+        Directory.CreateDirectory(directory);
+        var item = Path.Combine(directory, "cached.tmp");
+        await File.WriteAllBytesAsync(item, new byte[256]);
+        var stamp = DateTime.UtcNow.AddHours(-48);
+        File.SetCreationTimeUtc(item, stamp);
+        File.SetLastWriteTimeUtc(item, stamp);
+
+        var service = new CleanupService();
+        using var monitor = TestDiagnostics.Monitor();
+        var pause = true;
+        var calls = 0;
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var blocked = new TaskCompletionSource<CleanupMeasurement>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var vm = CreateViewModel(
+            service,
+            monitor,
+            minAge => [Target("InitialLoad", "Кэш Windows", directory, minAge)],
+            async (target, token) =>
+            {
+                Interlocked.Increment(ref calls);
+                if (pause)
+                {
+                    started.TrySetResult();
+                    return await blocked.Task.WaitAsync(token);
+                }
+
+                return await service.MeasureAsync(target, token);
+            });
+
+        var first = vm.EnsureLoadedAsync();
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        vm.CancelCommand!.Execute(null);
+        await first;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(vm.Targets.Single().IsMeasured, Is.False);
+            Assert.That(calls, Is.EqualTo(1));
+        }
+
+        pause = false;
+        await vm.EnsureLoadedAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(vm.Targets.Single().IsMeasured, Is.True);
+            Assert.That(vm.TotalBytes, Is.EqualTo(256));
+            Assert.That(calls, Is.EqualTo(2));
+        }
+
+        await vm.EnsureLoadedAsync();
+        Assert.That(calls, Is.EqualTo(2));
+    }
+
+    [Test]
+    public async Task Повторный_замер_после_очистки_показывает_фазу_и_отменяется_без_потери_отчёта()
+    {
+        var directory = Path.Combine(_root, "post-clean");
+        Directory.CreateDirectory(directory);
+        var item = Path.Combine(directory, "stale.tmp");
+        await File.WriteAllBytesAsync(item, new byte[512]);
+        var stamp = DateTime.UtcNow.AddHours(-48);
+        File.SetCreationTimeUtc(item, stamp);
+        File.SetLastWriteTimeUtc(item, stamp);
+
+        var service = new CleanupService();
+        using var monitor = TestDiagnostics.Monitor();
+        var dialogs = new AutoRunCleanupDialogs();
+        var remeasureStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var blockRemeasure = new TaskCompletionSource<CleanupMeasurement>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var blockNextMeasure = false;
+
+        var vm = CreateViewModel(
+            service,
+            monitor,
+            minAge => [Target("PostClean", "Кэш приложения", directory, minAge)],
+            async (target, token) =>
+            {
+                if (blockNextMeasure)
+                {
+                    remeasureStarted.TrySetResult();
+                    return await blockRemeasure.Task.WaitAsync(token);
+                }
+
+                return await service.MeasureAsync(target, token);
+            },
+            dialogs: dialogs);
+
+        await vm.RefreshCommand.ExecuteAsync(null);
+        vm.Targets.Single().IsSelected = true;
+        blockNextMeasure = true;
+
+        var cleanup = vm.CleanSelectedCommand.ExecuteAsync(null);
+        await remeasureStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(File.Exists(item), Is.False);
+            Assert.That(vm.IsBusy, Is.True);
+            Assert.That(vm.IsIndeterminate, Is.False);
+            Assert.That(vm.ProgressMax, Is.EqualTo(1));
+            Assert.That(vm.ProgressValue, Is.Zero);
+            Assert.That(vm.CancelCommand, Is.Not.Null);
+            Assert.That(vm.StatusText, Does.Contain("Завершено:").And.Contain("Повторный замер 1 из 1: Кэш приложения"));
+        }
+
+        vm.CancelCommand!.Execute(null);
+        await cleanup;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(vm.IsBusy, Is.False);
+            Assert.That(vm.CancelCommand, Is.Null);
+            Assert.That(vm.StatusText, Does.StartWith("Завершено: удалено 1").And.EndWith("Повторный замер остановлен."));
         }
     }
 
@@ -110,7 +229,7 @@ public sealed class CleanupViewModelTests
 
                 return await service.MeasureAsync(target, token);
             },
-            initialMinAgeHours: 1);
+            1);
 
         var run = vm.RefreshCommand.ExecuteAsync(null);
         await firstPassStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
@@ -136,127 +255,6 @@ public sealed class CleanupViewModelTests
         }
     }
 
-    [Test]
-    public async Task Повторный_замер_после_очистки_показывает_фазу_и_отменяется_без_потери_отчёта()
-    {
-        var directory = Path.Combine(_root, "post-clean");
-        Directory.CreateDirectory(directory);
-        var item = Path.Combine(directory, "stale.tmp");
-        await File.WriteAllBytesAsync(item, new byte[512]);
-        var stamp = DateTime.UtcNow.AddHours(-48);
-        File.SetCreationTimeUtc(item, stamp);
-        File.SetLastWriteTimeUtc(item, stamp);
-
-        var service = new CleanupService();
-        using var monitor = TestDiagnostics.Monitor();
-        var dialogs = new AutoRunCleanupDialogs();
-        var remeasureStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var blockRemeasure = new TaskCompletionSource<CleanupMeasurement>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var blockNextMeasure = false;
-
-        var vm = CreateViewModel(
-            service,
-            monitor,
-            minAge => [Target("PostClean", "Кэш приложения", directory, minAge)],
-            async (target, token) =>
-            {
-                if (blockNextMeasure)
-                {
-                    remeasureStarted.TrySetResult();
-                    return await blockRemeasure.Task.WaitAsync(token);
-                }
-
-                return await service.MeasureAsync(target, token);
-            },
-            dialogs: dialogs);
-
-        await vm.RefreshCommand.ExecuteAsync(null);
-        vm.Targets.Single().IsSelected = true;
-        blockNextMeasure = true;
-
-        var cleanup = vm.CleanSelectedCommand.ExecuteAsync(null);
-        await remeasureStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(File.Exists(item), Is.False);
-            Assert.That(vm.IsBusy, Is.True);
-            Assert.That(vm.IsIndeterminate, Is.False);
-            Assert.That(vm.ProgressMax, Is.EqualTo(1));
-            Assert.That(vm.ProgressValue, Is.Zero);
-            Assert.That(vm.CancelCommand, Is.Not.Null);
-            Assert.That(vm.StatusText, Does.Contain("Завершено:").And.Contain("Повторный замер 1 из 1: Кэш приложения"));
-        }
-
-        vm.CancelCommand!.Execute(null);
-        await cleanup;
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(vm.IsBusy, Is.False);
-            Assert.That(vm.CancelCommand, Is.Null);
-            Assert.That(vm.StatusText, Does.StartWith("Завершено: удалено 1").And.EndWith("Повторный замер остановлен."));
-        }
-    }
-
-    [Test]
-    public async Task Отменённая_первичная_загрузка_Windows_повторяется_при_входе_а_успешная_кэшируется()
-    {
-        var directory = Path.Combine(_root, "ensure-loaded");
-        Directory.CreateDirectory(directory);
-        var item = Path.Combine(directory, "cached.tmp");
-        await File.WriteAllBytesAsync(item, new byte[256]);
-        var stamp = DateTime.UtcNow.AddHours(-48);
-        File.SetCreationTimeUtc(item, stamp);
-        File.SetLastWriteTimeUtc(item, stamp);
-
-        var service = new CleanupService();
-        using var monitor = TestDiagnostics.Monitor();
-        var pause = true;
-        var calls = 0;
-        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var blocked = new TaskCompletionSource<CleanupMeasurement>(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        var vm = CreateViewModel(
-            service,
-            monitor,
-            minAge => [Target("InitialLoad", "Кэш Windows", directory, minAge)],
-            async (target, token) =>
-            {
-                Interlocked.Increment(ref calls);
-                if (pause)
-                {
-                    started.TrySetResult();
-                    return await blocked.Task.WaitAsync(token);
-                }
-
-                return await service.MeasureAsync(target, token);
-            });
-
-        var first = vm.EnsureLoadedAsync();
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
-        vm.CancelCommand!.Execute(null);
-        await first;
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(vm.Targets.Single().IsMeasured, Is.False);
-            Assert.That(calls, Is.EqualTo(1));
-        }
-
-        pause = false;
-        await vm.EnsureLoadedAsync();
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(vm.Targets.Single().IsMeasured, Is.True);
-            Assert.That(vm.TotalBytes, Is.EqualTo(256));
-            Assert.That(calls, Is.EqualTo(2));
-        }
-
-        await vm.EnsureLoadedAsync();
-        Assert.That(calls, Is.EqualTo(2));
-    }
-
     private static CleanupViewModel CreateViewModel(
         CleanupService service,
         PerformanceMonitor monitor,
@@ -274,12 +272,13 @@ public sealed class CleanupViewModelTests
             dispatcher,
             operations,
             NullLogger<CleanupProgressDialogViewModel>.Instance);
-        var notifier = new ToastNotifier(new ToastHostViewModel(), new ShellPreferences(settings));
+
+        var notifier = new ToastNotifier(new(), new(settings));
 
         return new(
             factory,
             dialogs ?? new NoopDialogs(),
-            new ModalHostViewModel(),
+            new(),
             new FakeShellLauncher(),
             settings,
             dispatcher,

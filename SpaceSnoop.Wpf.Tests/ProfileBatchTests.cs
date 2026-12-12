@@ -28,58 +28,186 @@ public class ProfileBatchTests
     }
 
     [Test]
-    public void Перекрывающаяся_пара_остаётся_в_списке_с_причиной_и_не_выбирается()
+    public async Task Быстрая_смена_каталога_не_очищает_прежние_строки_до_готовности_новых()
     {
-        var source = Make("src", "A");
+        var previous = BatchCreateProfilesDialogViewModel.PairBuilder;
+        using var secondEntered = new ManualResetEventSlim();
+        using var secondRelease = new ManualResetEventSlim();
 
-        var row = ProfileBatch.BuildPairs(source, source, []).Single();
-
-        using (Assert.EnterMultipleScope())
+        BatchCreateProfilesDialogViewModel.PairBuilder = (source, dest, _, _) =>
         {
-            Assert.That(row.Refusal, Is.EqualTo(SyncRoots.OverlapMessage));
-            Assert.That(row.IsSelectable, Is.False);
-            Assert.That(row.Include, Is.False);
+            if (dest.Contains("second", StringComparison.Ordinal))
+            {
+                secondEntered.Set();
+                secondRelease.Wait(TimeSpan.FromSeconds(10));
+                return [new("Second", Path.Combine(source, "Second"), Path.Combine(dest, "Second"), false)];
+            }
+
+            return [new("First", Path.Combine(source, "First"), Path.Combine(dest, "First"), false)];
+        };
+
+        try
+        {
+            var dialog = new BatchCreateProfilesDialogViewModel(new MemorySettings(), new FakeFilePicker(), new FakeUiDispatcher())
+            {
+                SourceParent = @"C:\Source",
+                DestParent = @"D:\first",
+            };
+
+            await dialog.PendingRebuild.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.That(
+                dialog.Rows.Select(row => row.Name),
+                Is.EqualTo(
+                    new[]
+                    {
+                        "First",
+                    }));
+
+            dialog.DestParent = @"D:\second";
+            var pending = dialog.PendingRebuild;
+            Assert.That(secondEntered.Wait(TimeSpan.FromSeconds(5)), Is.True);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(
+                    dialog.Rows.Select(row => row.Name),
+                    Is.EqualTo(
+                        new[]
+                        {
+                            "First",
+                        }));
+
+                Assert.That(dialog.CreateCommand.CanExecute(null), Is.False);
+            }
+
+            secondRelease.Set();
+            await pending.WaitAsync(TimeSpan.FromSeconds(5));
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(
+                    dialog.Rows.Select(row => row.Name),
+                    Is.EqualTo(
+                        new[]
+                        {
+                            "Second",
+                        }));
+
+                Assert.That(dialog.CreateCommand.CanExecute(null), Is.True);
+            }
+        }
+        finally
+        {
+            secondRelease.Set();
+            BatchCreateProfilesDialogViewModel.PairBuilder = previous;
         }
     }
 
     [Test]
-    public void Подпапки_источника_дают_пары_с_зеркальным_приёмником()
+    public async Task Отмена_диалога_пачки_отменяет_фоновую_сборку_и_не_заполняет_список()
     {
-        var source = Make("src", "A", "B");
-        var dest = Path.Combine(_root, "dst");
+        var previous = BatchCreateProfilesDialogViewModel.PairBuilder;
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        CancellationToken observedToken = default;
 
-        var rows = ProfileBatch.BuildPairs(source, dest, []);
-
-        using (Assert.EnterMultipleScope())
+        BatchCreateProfilesDialogViewModel.PairBuilder = (source, dest, _, token) =>
         {
-            Assert.That(
-                rows.Select(row => row.Name),
-                Is.EquivalentTo(
-                    new[]
-                    {
-                        "A", "B",
-                    }));
+            observedToken = token;
+            entered.Set();
+            release.Wait(TimeSpan.FromSeconds(10));
+            return [new("Late", Path.Combine(source, "Late"), Path.Combine(dest, "Late"), false)];
+        };
 
-            Assert.That(rows.Select(static row => row.Right), Is.EquivalentTo(new[] { Path.Combine(dest, "A"), Path.Combine(dest, "B") }));
-            Assert.That(rows.All(row => row.Include), Is.True);
+        try
+        {
+            var dialog = new BatchCreateProfilesDialogViewModel(new MemorySettings(), new FakeFilePicker(), new FakeUiDispatcher())
+            {
+                DestParent = @"D:\Dest",
+                SourceParent = @"\\hung-server\share",
+            };
+
+            var pending = dialog.PendingRebuild;
+            Assert.That(entered.Wait(TimeSpan.FromSeconds(5)), Is.True);
+
+            dialog.CancelCommand.Execute(null);
+            Assert.That(observedToken.IsCancellationRequested, Is.True);
+
+            release.Set();
+            await pending.WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.That(dialog.Rows, Is.Empty);
+        }
+        finally
+        {
+            release.Set();
+            BatchCreateProfilesDialogViewModel.PairBuilder = previous;
         }
     }
 
-    [TestCase(0, "A,B,C")]
-    [TestCase(1, "C,B,A")]
-    [TestCase(2, "B,C,A")]
-    public void Сортировка_пар_по_режиму(int mode, string expected)
+    [Test]
+    public async Task Ошибка_сборки_пар_не_замораживает_диалог_и_применяет_результат_через_диспетчер()
     {
-        var rows = new List<BatchPairRow>
+        var previous = BatchCreateProfilesDialogViewModel.PairBuilder;
+        var dispatcher = new TrackingUiDispatcher();
+
+        BatchCreateProfilesDialogViewModel.PairBuilder = (source, dest, _, _) =>
         {
-            new("B", "l", "r", false),
-            new("A", "l", "r", true),
-            new("C", "l", "r", false),
+            if (source.Contains("broken", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("Сбой чтения каталога");
+            }
+
+            return [new("Ok", Path.Combine(source, "Ok"), Path.Combine(dest, "Ok"), false)];
         };
 
-        var sorted = ProfileBatch.Sort(rows, mode);
+        try
+        {
+            using var dialog = new BatchCreateProfilesDialogViewModel(new MemorySettings(), new FakeFilePicker(), dispatcher)
+            {
+                DestParent = @"D:\Dest",
+                SourceParent = @"C:\first",
+            };
 
-        Assert.That(string.Join(",", sorted.Select(row => row.Name)), Is.EqualTo(expected));
+            await dialog.PendingRebuild.WaitAsync(TimeSpan.FromSeconds(5));
+            var invokesBeforeError = dispatcher.InvokeCount;
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(invokesBeforeError, Is.GreaterThanOrEqualTo(1));
+                Assert.That(dialog.CreateCommand.CanExecute(null), Is.True);
+            }
+
+            dialog.SourceParent = @"C:\broken";
+            await dialog.PendingRebuild.WaitAsync(TimeSpan.FromSeconds(5));
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(dispatcher.InvokeCount, Is.GreaterThan(invokesBeforeError));
+                Assert.That(dialog.Rows, Is.Empty);
+                Assert.That(dialog.HasRows, Is.False);
+                Assert.That(dialog.CreateCommand.CanExecute(null), Is.False);
+            }
+
+            dialog.SourceParent = @"C:\recovered";
+            await dialog.PendingRebuild.WaitAsync(TimeSpan.FromSeconds(5));
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(
+                    dialog.Rows.Select(row => row.Name),
+                    Is.EqualTo(
+                        new[]
+                        {
+                            "Ok",
+                        }));
+
+                Assert.That(dialog.CreateCommand.CanExecute(null), Is.True);
+            }
+        }
+        finally
+        {
+            BatchCreateProfilesDialogViewModel.PairBuilder = previous;
+        }
     }
 
     [Test]
@@ -119,8 +247,22 @@ public class ProfileBatchTests
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(changes, Is.EqualTo(2));
-                Assert.That(dialog.Rows, Is.EqualTo(new[] { blocked, second, first }));
-                Assert.That(summaries, Is.EqualTo(new[] { 0, 2, 1 }));
+                Assert.That(
+                    dialog.Rows,
+                    Is.EqualTo(
+                        new[]
+                        {
+                            blocked, second, first,
+                        }));
+
+                Assert.That(
+                    summaries,
+                    Is.EqualTo(
+                        new[]
+                        {
+                            0, 2, 1,
+                        }));
+
                 Assert.That(dialog.AllSelected, Is.Null);
                 Assert.That(blocked.Include, Is.False);
                 Assert.That(dialog.CreateCommand.CanExecute(null), Is.True);
@@ -129,6 +271,51 @@ public class ProfileBatchTests
         finally
         {
             BatchCreateProfilesDialogViewModel.PairBuilder = previous;
+        }
+    }
+
+    [Test]
+    public void Перекрывающаяся_пара_остаётся_в_списке_с_причиной_и_не_выбирается()
+    {
+        var source = Make("src", "A");
+
+        var row = ProfileBatch.BuildPairs(source, source, []).Single();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(row.Refusal, Is.EqualTo(SyncRoots.OverlapMessage));
+            Assert.That(row.IsSelectable, Is.False);
+            Assert.That(row.Include, Is.False);
+        }
+    }
+
+    [Test]
+    public void Подпапки_источника_дают_пары_с_зеркальным_приёмником()
+    {
+        var source = Make("src", "A", "B");
+        var dest = Path.Combine(_root, "dst");
+
+        var rows = ProfileBatch.BuildPairs(source, dest, []);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                rows.Select(row => row.Name),
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        "A", "B",
+                    }));
+
+            Assert.That(
+                rows.Select(static row => row.Right),
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        Path.Combine(dest, "A"), Path.Combine(dest, "B"),
+                    }));
+
+            Assert.That(rows.All(row => row.Include), Is.True);
         }
     }
 
@@ -153,26 +340,6 @@ public class ProfileBatchTests
         {
             Assert.That(dialog.SelectedSort, Is.EqualTo(1));
             Assert.That(changed, Does.Contain(nameof(BatchCreateProfilesDialogViewModel.SelectedSort)));
-        }
-    }
-
-    [Test]
-    public void Существующий_профиль_помечает_пару_как_дубль_и_снимает_галочку()
-    {
-        var source = Make("src", "A");
-        var dest = Path.Combine(_root, "dst");
-        var existing = new SyncProfile
-        {
-            Left = Path.Combine(source, "A"),
-            Right = Path.Combine(dest, "A"),
-        };
-
-        var row = ProfileBatch.BuildPairs(source, dest, [existing]).Single();
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(row.AlreadyExists, Is.True);
-            Assert.That(row.Include, Is.False);
         }
     }
 
@@ -229,7 +396,14 @@ public class ProfileBatchTests
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(dialog.Rows.Select(row => row.Name), Is.EqualTo(new[] { "Fresh" }));
+                Assert.That(
+                    dialog.Rows.Select(row => row.Name),
+                    Is.EqualTo(
+                        new[]
+                        {
+                            "Fresh",
+                        }));
+
                 Assert.That(dialog.HasRows, Is.True);
                 Assert.That(dialog.CreateCommand.CanExecute(null), Is.True);
             }
@@ -241,156 +415,40 @@ public class ProfileBatchTests
         }
     }
 
-    [Test]
-    public async Task Отмена_диалога_пачки_отменяет_фоновую_сборку_и_не_заполняет_список()
+    [TestCase(0, "A,B,C")]
+    [TestCase(1, "C,B,A")]
+    [TestCase(2, "B,C,A")]
+    public void Сортировка_пар_по_режиму(int mode, string expected)
     {
-        var previous = BatchCreateProfilesDialogViewModel.PairBuilder;
-        using var entered = new ManualResetEventSlim();
-        using var release = new ManualResetEventSlim();
-        CancellationToken observedToken = default;
-
-        BatchCreateProfilesDialogViewModel.PairBuilder = (source, dest, _, token) =>
+        var rows = new List<BatchPairRow>
         {
-            observedToken = token;
-            entered.Set();
-            release.Wait(TimeSpan.FromSeconds(10));
-            return [new("Late", Path.Combine(source, "Late"), Path.Combine(dest, "Late"), false)];
+            new("B", "l", "r", false),
+            new("A", "l", "r", true),
+            new("C", "l", "r", false),
         };
 
-        try
-        {
-            var dialog = new BatchCreateProfilesDialogViewModel(new MemorySettings(), new FakeFilePicker(), new FakeUiDispatcher())
-            {
-                DestParent = @"D:\Dest",
-                SourceParent = @"\\hung-server\share",
-            };
+        var sorted = ProfileBatch.Sort(rows, mode);
 
-            var pending = dialog.PendingRebuild;
-            Assert.That(entered.Wait(TimeSpan.FromSeconds(5)), Is.True);
-
-            dialog.CancelCommand.Execute(null);
-            Assert.That(observedToken.IsCancellationRequested, Is.True);
-
-            release.Set();
-            await pending.WaitAsync(TimeSpan.FromSeconds(5));
-
-            Assert.That(dialog.Rows, Is.Empty);
-        }
-        finally
-        {
-            release.Set();
-            BatchCreateProfilesDialogViewModel.PairBuilder = previous;
-        }
+        Assert.That(string.Join(",", sorted.Select(row => row.Name)), Is.EqualTo(expected));
     }
 
     [Test]
-    public async Task Быстрая_смена_каталога_не_очищает_прежние_строки_до_готовности_новых()
+    public void Существующий_профиль_помечает_пару_как_дубль_и_снимает_галочку()
     {
-        var previous = BatchCreateProfilesDialogViewModel.PairBuilder;
-        using var secondEntered = new ManualResetEventSlim();
-        using var secondRelease = new ManualResetEventSlim();
-
-        BatchCreateProfilesDialogViewModel.PairBuilder = (source, dest, _, _) =>
+        var source = Make("src", "A");
+        var dest = Path.Combine(_root, "dst");
+        var existing = new SyncProfile
         {
-            if (dest.Contains("second", StringComparison.Ordinal))
-            {
-                secondEntered.Set();
-                secondRelease.Wait(TimeSpan.FromSeconds(10));
-                return [new("Second", Path.Combine(source, "Second"), Path.Combine(dest, "Second"), false)];
-            }
-
-            return [new("First", Path.Combine(source, "First"), Path.Combine(dest, "First"), false)];
+            Left = Path.Combine(source, "A"),
+            Right = Path.Combine(dest, "A"),
         };
 
-        try
+        var row = ProfileBatch.BuildPairs(source, dest, [existing]).Single();
+
+        using (Assert.EnterMultipleScope())
         {
-            var dialog = new BatchCreateProfilesDialogViewModel(new MemorySettings(), new FakeFilePicker(), new FakeUiDispatcher())
-            {
-                SourceParent = @"C:\Source",
-                DestParent = @"D:\first",
-            };
-
-            await dialog.PendingRebuild.WaitAsync(TimeSpan.FromSeconds(5));
-            Assert.That(dialog.Rows.Select(row => row.Name), Is.EqualTo(new[] { "First" }));
-
-            dialog.DestParent = @"D:\second";
-            var pending = dialog.PendingRebuild;
-            Assert.That(secondEntered.Wait(TimeSpan.FromSeconds(5)), Is.True);
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(dialog.Rows.Select(row => row.Name), Is.EqualTo(new[] { "First" }));
-                Assert.That(dialog.CreateCommand.CanExecute(null), Is.False);
-            }
-
-            secondRelease.Set();
-            await pending.WaitAsync(TimeSpan.FromSeconds(5));
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(dialog.Rows.Select(row => row.Name), Is.EqualTo(new[] { "Second" }));
-                Assert.That(dialog.CreateCommand.CanExecute(null), Is.True);
-            }
-        }
-        finally
-        {
-            secondRelease.Set();
-            BatchCreateProfilesDialogViewModel.PairBuilder = previous;
-        }
-    }
-
-    [Test]
-    public async Task Ошибка_сборки_пар_не_замораживает_диалог_и_применяет_результат_через_диспетчер()
-    {
-        var previous = BatchCreateProfilesDialogViewModel.PairBuilder;
-        var dispatcher = new TrackingUiDispatcher();
-
-        BatchCreateProfilesDialogViewModel.PairBuilder = (source, dest, _, _) =>
-        {
-            if (source.Contains("broken", StringComparison.Ordinal))
-            {
-                throw new InvalidOperationException("Сбой чтения каталога");
-            }
-
-            return [new("Ok", Path.Combine(source, "Ok"), Path.Combine(dest, "Ok"), false)];
-        };
-
-        try
-        {
-            using var dialog = new BatchCreateProfilesDialogViewModel(new MemorySettings(), new FakeFilePicker(), dispatcher)
-            {
-                DestParent = @"D:\Dest",
-                SourceParent = @"C:\first",
-            };
-
-            await dialog.PendingRebuild.WaitAsync(TimeSpan.FromSeconds(5));
-            var invokesBeforeError = dispatcher.InvokeCount;
-            Assert.That(invokesBeforeError, Is.GreaterThanOrEqualTo(1));
-            Assert.That(dialog.CreateCommand.CanExecute(null), Is.True);
-
-            dialog.SourceParent = @"C:\broken";
-            await dialog.PendingRebuild.WaitAsync(TimeSpan.FromSeconds(5));
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(dispatcher.InvokeCount, Is.GreaterThan(invokesBeforeError));
-                Assert.That(dialog.Rows, Is.Empty);
-                Assert.That(dialog.HasRows, Is.False);
-                Assert.That(dialog.CreateCommand.CanExecute(null), Is.False);
-            }
-
-            dialog.SourceParent = @"C:\recovered";
-            await dialog.PendingRebuild.WaitAsync(TimeSpan.FromSeconds(5));
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(dialog.Rows.Select(row => row.Name), Is.EqualTo(new[] { "Ok" }));
-                Assert.That(dialog.CreateCommand.CanExecute(null), Is.True);
-            }
-        }
-        finally
-        {
-            BatchCreateProfilesDialogViewModel.PairBuilder = previous;
+            Assert.That(row.AlreadyExists, Is.True);
+            Assert.That(row.Include, Is.False);
         }
     }
 

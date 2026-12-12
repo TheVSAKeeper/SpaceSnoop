@@ -1,5 +1,4 @@
 ﻿using KeepShell.Bootstrap;
-using SpaceSnoop.Wpf.Agent;
 using SpaceSnoop.Wpf.Bootstrap.Storage;
 using SpaceSnoop.Wpf.ViewModels.Settings;
 

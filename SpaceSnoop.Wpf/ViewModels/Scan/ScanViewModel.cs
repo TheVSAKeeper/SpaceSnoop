@@ -1,6 +1,6 @@
 ﻿using KeepShell.Services;
-using MahApps.Metro.IconPacks;
 using KeepShell.Updates;
+using MahApps.Metro.IconPacks;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 

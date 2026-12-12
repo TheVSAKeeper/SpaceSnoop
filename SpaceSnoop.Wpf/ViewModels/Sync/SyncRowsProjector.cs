@@ -42,7 +42,10 @@ internal static partial class SyncRowsProjector
 
         if (request.DirSizeCache is null)
         {
-            request = request with { DirSizeCache = BuildDirSizeCache(request.Result.Root) };
+            request = request with
+            {
+                DirSizeCache = BuildDirSizeCache(request.Result.Root),
+            };
         }
 
         return (request, BuildTreeRows(request));

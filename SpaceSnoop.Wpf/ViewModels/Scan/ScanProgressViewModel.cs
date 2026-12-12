@@ -5,14 +5,15 @@ namespace SpaceSnoop.Wpf.ViewModels.Scan;
 
 public sealed partial class ScanProgressViewModel : ObservableObject
 {
-    internal static string MeasuringText => Strings.Scan_Progress_Measuring;
+    private static readonly Lock EstimateProbeGate = new();
+    private static readonly Dictionary<string, Task<long?>> ActiveVolumeProbes = new(StringComparer.OrdinalIgnoreCase);
+
+    private static readonly Func<string, long?> DefaultVolumeUsedReader = ReadVolumeUsedBytes;
 
     private readonly PerformanceOperations _operations;
     private readonly IUiDispatcher _uiDispatcher;
     private readonly IUiTimer _progressTimer;
     private readonly Lock _estimateGate = new();
-    private static readonly Lock EstimateProbeGate = new();
-    private static readonly Dictionary<string, Task<long?>> ActiveVolumeProbes = new(StringComparer.OrdinalIgnoreCase);
 
     private ScanProgress? _progress;
     private PerformanceOperation? _reported;
@@ -76,8 +77,7 @@ public sealed partial class ScanProgressViewModel : ObservableObject
     public double ProgressValue => _progressFraction ?? 0;
 
     public double ProgressMax => 1;
-
-    private static readonly Func<string, long?> DefaultVolumeUsedReader = ReadVolumeUsedBytes;
+    internal static string MeasuringText => Strings.Scan_Progress_Measuring;
 
     internal static Func<string, long?> VolumeUsedReader { get; set; } = DefaultVolumeUsedReader;
 
@@ -127,21 +127,6 @@ public sealed partial class ScanProgressViewModel : ObservableObject
         return probe.WaitAsync(cancellationToken);
     }
 
-    private static async Task<long?> ProbeVolumeAsync(string volumeRoot, Func<string, long?> reader)
-    {
-        try
-        {
-            return await Task.Run(() => reader(volumeRoot)).ConfigureAwait(false);
-        }
-        finally
-        {
-            lock (EstimateProbeGate)
-            {
-                ActiveVolumeProbes.Remove(volumeRoot);
-            }
-        }
-    }
-
     internal ScanProgress Begin(
         DirectoryInfo directory,
         string path,
@@ -187,23 +172,6 @@ public sealed partial class ScanProgressViewModel : ObservableObject
         }
 
         return _progress;
-    }
-
-    private void ResumeProgressTimer(int runId)
-    {
-        _uiDispatcher.Invoke(() =>
-        {
-            lock (_estimateGate)
-            {
-                if (runId != _runId || _progress is null)
-                {
-                    return;
-                }
-            }
-
-            _progressTimer.Start();
-            UpdateLiveProgress();
-        });
     }
 
     internal void ShiftStartForAutomation(TimeSpan elapsed)
@@ -256,7 +224,10 @@ public sealed partial class ScanProgressViewModel : ObservableObject
                 Name = name,
                 EnglishName = englishName,
             }
-            : new(name, 0, 0, TimeSpan.Zero) { EnglishName = englishName };
+            : new(name, 0, 0, TimeSpan.Zero)
+            {
+                EnglishName = englishName,
+            };
 
         if (_operations.TryReport(phase, _reported))
         {
@@ -295,6 +266,38 @@ public sealed partial class ScanProgressViewModel : ObservableObject
         {
             return false;
         }
+    }
+
+    private static async Task<long?> ProbeVolumeAsync(string volumeRoot, Func<string, long?> reader)
+    {
+        try
+        {
+            return await Task.Run(() => reader(volumeRoot)).ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (EstimateProbeGate)
+            {
+                ActiveVolumeProbes.Remove(volumeRoot);
+            }
+        }
+    }
+
+    private void ResumeProgressTimer(int runId)
+    {
+        _uiDispatcher.Invoke(() =>
+        {
+            lock (_estimateGate)
+            {
+                if (runId != _runId || _progress is null)
+                {
+                    return;
+                }
+            }
+
+            _progressTimer.Start();
+            UpdateLiveProgress();
+        });
     }
 
     private static long? ReadVolumeUsedBytes(string volumeRoot)

@@ -17,11 +17,10 @@
                     <TextBlock Text="{x:Static l:Strings.Cleanup_Projects_Title}"
                                Style="{StaticResource SectionTitle}"
                                Margin="0,0,0,6" />
-                    <TextBlock
-                        Text="{x:Static l:Strings.Cleanup_Projects_Desc}"
-                        TextWrapping="Wrap"
-                        Style="{StaticResource TextBlock.Subtle}"
-                        Margin="0,0,0,12" />
+                    <TextBlock Text="{x:Static l:Strings.Cleanup_Projects_Desc}"
+                               TextWrapping="Wrap"
+                               Style="{StaticResource TextBlock.Subtle}"
+                               Margin="0,0,0,12" />
                     <TextBlock Text="{x:Static l:Strings.Cleanup_Projects_PrimaryRoot}"
                                Style="{StaticResource Caption}"
                                Margin="0,0,0,4" />
@@ -113,16 +112,14 @@
                                 Margin="0,0,0,6"
                                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
                     </WrapPanel>
-                    <TextBlock
-                        Text="{x:Static l:Strings.Cleanup_Projects_StopTip}"
-                        TextWrapping="Wrap"
-                        Foreground="{DynamicResource State.WarningText}"
-                        Margin="0,4,0,0" />
-                    <TextBlock
-                        Text="{x:Static l:Strings.Cleanup_Projects_RecycleNote}"
-                        TextWrapping="Wrap"
-                        Style="{StaticResource Caption}"
-                        Margin="0,6,0,0" />
+                    <TextBlock Text="{x:Static l:Strings.Cleanup_Projects_StopTip}"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource State.WarningText}"
+                               Margin="0,4,0,0" />
+                    <TextBlock Text="{x:Static l:Strings.Cleanup_Projects_RecycleNote}"
+                               TextWrapping="Wrap"
+                               Style="{StaticResource Caption}"
+                               Margin="0,6,0,0" />
                 </StackPanel>
             </Border>
             <Border Style="{StaticResource Card.Inset}"

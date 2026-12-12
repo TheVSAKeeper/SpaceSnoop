@@ -25,8 +25,8 @@
             <MenuItem.Header>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource MenuGlyph}"
-                                              Glyph="{x:Static icons:IconKind.GitCompareArrows}"
-                                              Foreground="{DynamicResource State.InfoText}" />
+                                      Glyph="{x:Static icons:IconKind.GitCompareArrows}"
+                                      Foreground="{DynamicResource State.InfoText}" />
                     <TextBlock
                         Text="{Binding PlacementTarget.DataContext.CompareContentHeader, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                         VerticalAlignment="Center" />
@@ -40,8 +40,8 @@
             <MenuItem.Header>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource MenuGlyph}"
-                                              Glyph="{x:Static icons:IconKind.MessageCircle}"
-                                              Foreground="{DynamicResource State.InfoText}" />
+                                      Glyph="{x:Static icons:IconKind.MessageCircle}"
+                                      Foreground="{DynamicResource State.InfoText}" />
                     <TextBlock Text="{x:Static agent:AgentPersona.AskHeader}"
                                VerticalAlignment="Center" />
                 </StackPanel>
@@ -59,8 +59,8 @@
             <MenuItem.Header>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource MenuGlyph}"
-                                              Glyph="{x:Static icons:IconKind.ArrowRight}"
-                                              Foreground="{DynamicResource Sync.LeftOnly}" />
+                                      Glyph="{x:Static icons:IconKind.ArrowRight}"
+                                      Foreground="{DynamicResource Sync.LeftOnly}" />
                     <TextBlock Text="{x:Static l:Strings.Sync_Ctx_CopyRight}"
                                VerticalAlignment="Center" />
                 </StackPanel>
@@ -75,8 +75,8 @@
             <MenuItem.Header>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource MenuGlyph}"
-                                              Glyph="{x:Static icons:IconKind.ArrowLeft}"
-                                              Foreground="{DynamicResource State.InfoText}" />
+                                      Glyph="{x:Static icons:IconKind.ArrowLeft}"
+                                      Foreground="{DynamicResource State.InfoText}" />
                     <TextBlock Text="{x:Static l:Strings.Sync_Ctx_CopyLeft}"
                                VerticalAlignment="Center" />
                 </StackPanel>
@@ -88,8 +88,8 @@
             <MenuItem.Header>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource MenuGlyph}"
-                                              Glyph="{x:Static icons:IconKind.Ban}"
-                                              Foreground="{DynamicResource Fg.Muted}" />
+                                      Glyph="{x:Static icons:IconKind.Ban}"
+                                      Foreground="{DynamicResource Fg.Muted}" />
                     <TextBlock Text="{x:Static l:Strings.Sync_Ctx_Skip}"
                                VerticalAlignment="Center" />
                 </StackPanel>
@@ -104,8 +104,8 @@
             <MenuItem.Header>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource MenuGlyph}"
-                                              Glyph="{x:Static icons:IconKind.Trash2}"
-                                              Foreground="{DynamicResource State.ErrorText}" />
+                                      Glyph="{x:Static icons:IconKind.Trash2}"
+                                      Foreground="{DynamicResource State.ErrorText}" />
                     <TextBlock
                         Text="{Binding PlacementTarget.DataContext.FileDeleteHeader, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                         VerticalAlignment="Center" />
@@ -119,8 +119,8 @@
             <MenuItem.Header>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource MenuGlyph}"
-                                              Glyph="{x:Static icons:IconKind.ArrowRight}"
-                                              Foreground="{DynamicResource Sync.LeftOnly}" />
+                                      Glyph="{x:Static icons:IconKind.ArrowRight}"
+                                      Foreground="{DynamicResource Sync.LeftOnly}" />
                     <TextBlock Text="{x:Static l:Strings.Sync_Ctx_DirRight}"
                                VerticalAlignment="Center" />
                 </StackPanel>
@@ -132,8 +132,8 @@
             <MenuItem.Header>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource MenuGlyph}"
-                                              Glyph="{x:Static icons:IconKind.ArrowLeft}"
-                                              Foreground="{DynamicResource State.InfoText}" />
+                                      Glyph="{x:Static icons:IconKind.ArrowLeft}"
+                                      Foreground="{DynamicResource State.InfoText}" />
                     <TextBlock Text="{x:Static l:Strings.Sync_Ctx_DirLeft}"
                                VerticalAlignment="Center" />
                 </StackPanel>
@@ -145,8 +145,8 @@
             <MenuItem.Header>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource MenuGlyph}"
-                                              Glyph="{x:Static icons:IconKind.Ban}"
-                                              Foreground="{DynamicResource Fg.Muted}" />
+                                      Glyph="{x:Static icons:IconKind.Ban}"
+                                      Foreground="{DynamicResource Fg.Muted}" />
                     <TextBlock Text="{x:Static l:Strings.Sync_Ctx_DirSkip}"
                                VerticalAlignment="Center" />
                 </StackPanel>
@@ -161,8 +161,8 @@
             <MenuItem.Header>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource MenuGlyph}"
-                                              Glyph="{x:Static icons:IconKind.Trash2}"
-                                              Foreground="{DynamicResource State.ErrorText}" />
+                                      Glyph="{x:Static icons:IconKind.Trash2}"
+                                      Foreground="{DynamicResource State.ErrorText}" />
                     <TextBlock
                         Text="{Binding PlacementTarget.DataContext.DirDeleteHeader, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                         VerticalAlignment="Center" />
@@ -178,8 +178,8 @@
             <MenuItem.Header>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource MenuGlyph}"
-                                              Glyph="{x:Static icons:IconKind.ChevronsUpDown}"
-                                              Foreground="{DynamicResource Fg.Muted}" />
+                                      Glyph="{x:Static icons:IconKind.ChevronsUpDown}"
+                                      Foreground="{DynamicResource Fg.Muted}" />
                     <TextBlock Text="{x:Static l:Strings.Sync_Ctx_ExpandBranch}"
                                VerticalAlignment="Center" />
                 </StackPanel>
@@ -191,8 +191,8 @@
             <MenuItem.Header>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource MenuGlyph}"
-                                              Glyph="{x:Static icons:IconKind.ChevronsDownUp}"
-                                              Foreground="{DynamicResource Fg.Muted}" />
+                                      Glyph="{x:Static icons:IconKind.ChevronsDownUp}"
+                                      Foreground="{DynamicResource Fg.Muted}" />
                     <TextBlock Text="{x:Static l:Strings.Sync_Ctx_CollapseBranch}"
                                VerticalAlignment="Center" />
                 </StackPanel>

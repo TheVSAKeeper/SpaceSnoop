@@ -69,12 +69,16 @@ internal sealed class MftRawDiskVolume : IMftVolume
         return _disk.ReadAtAsync(TranslateOffset(offset, buffer.Length), buffer, cancel);
     }
 
+    public void Dispose()
+    {
+        _disk.Dispose();
+    }
+
     private long TranslateOffset(long offset, int length)
     {
-        if (offset < 0 || offset > _extentLength || length > _extentLength - offset)
+        if (offset < 0 || offset > _extentLength || length > (_extentLength - offset))
         {
-            throw new InvalidDataException(
-                Strings.Format_Mft_Error_RawOutOfBounds(offset, length, _extentLength));
+            throw new InvalidDataException(Strings.Format_Mft_Error_RawOutOfBounds(offset, length, _extentLength));
         }
 
         try
@@ -85,11 +89,6 @@ internal sealed class MftRawDiskVolume : IMftVolume
         {
             throw new InvalidDataException(Strings.Format_Mft_Error_RawOffsetOverflow(_baseOffset, offset), exception);
         }
-    }
-
-    public void Dispose()
-    {
-        _disk.Dispose();
     }
 }
 
@@ -214,7 +213,7 @@ internal static class MftRawDiskGuard
         if (boot.BytesPerCluster <= 0
             || extentLength <= 0
             || mftStartLcn <= 0
-            || mftStartLcn > extentLength / boot.BytesPerCluster)
+            || mftStartLcn > (extentLength / boot.BytesPerCluster))
         {
             reason = Strings.Mft_Error_MftStartOutOfPartition;
             return false;
@@ -222,7 +221,7 @@ internal static class MftRawDiskGuard
 
         var selfOffset = mftStartLcn * boot.BytesPerCluster;
 
-        if (selfOffset > extentLength || boot.RecordSize > extentLength - selfOffset)
+        if (selfOffset > extentLength || boot.RecordSize > (extentLength - selfOffset))
         {
             reason = Strings.Mft_Error_SelfRecordOutOfBounds;
             return false;
@@ -271,7 +270,7 @@ internal static class MftRawDiskGuard
             if (run.Cluster < 0
                 || run.Count <= 0
                 || run.Cluster > maxClusters
-                || run.Count > maxClusters - run.Cluster)
+                || run.Count > (maxClusters - run.Cluster))
             {
                 reason = Strings.Format_Mft_Error_ExtentOutOfBounds(run.Cluster, run.Count);
                 return false;
@@ -350,7 +349,7 @@ internal static class MftRawDiskProbe
             return false;
         }
 
-        MftFileVolume? ownedVolume = noFlushVolume;
+        var ownedVolume = noFlushVolume;
 
         try
         {
@@ -426,14 +425,14 @@ internal static class MftRawDiskProbe
         var ntfsBuffer = new byte[96];
 
         if (!DeviceIoControl(
-                metadataHandle,
-                FsctlGetNtfsVolumeData,
-                IntPtr.Zero,
-                0,
-                ntfsBuffer,
-                (uint)ntfsBuffer.Length,
-                out var ntfsBytes,
-                IntPtr.Zero))
+            metadataHandle,
+            FsctlGetNtfsVolumeData,
+            IntPtr.Zero,
+            0,
+            ntfsBuffer,
+            (uint)ntfsBuffer.Length,
+            out var ntfsBytes,
+            IntPtr.Zero))
         {
             var error = Marshal.GetLastWin32Error();
             return MftRawDiskAttempt.Fail(Strings.Format_Mft_Error_QueryNtfsParams(letter, error));
@@ -447,14 +446,14 @@ internal static class MftRawDiskProbe
         var extentBuffer = new byte[256];
 
         if (!DeviceIoControl(
-                metadataHandle,
-                IoctlVolumeGetVolumeDiskExtents,
-                IntPtr.Zero,
-                0,
-                extentBuffer,
-                (uint)extentBuffer.Length,
-                out var extentBytes,
-                IntPtr.Zero))
+            metadataHandle,
+            IoctlVolumeGetVolumeDiskExtents,
+            IntPtr.Zero,
+            0,
+            extentBuffer,
+            (uint)extentBuffer.Length,
+            out var extentBytes,
+            IntPtr.Zero))
         {
             var error = Marshal.GetLastWin32Error();
             return MftRawDiskAttempt.Fail(

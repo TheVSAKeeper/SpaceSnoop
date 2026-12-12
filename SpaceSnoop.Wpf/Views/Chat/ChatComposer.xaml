@@ -37,9 +37,9 @@
                     </Grid.ColumnDefinitions>
 
                     <icons:VectorIcon Grid.Column="0"
-                                              Style="{StaticResource Chat.NoticeIcon}"
-                                              Foreground="{DynamicResource Accent.Text}"
-                                              Kind="{Binding Gates.PendingNavigation.Icon}" />
+                                      Style="{StaticResource Chat.NoticeIcon}"
+                                      Foreground="{DynamicResource Accent.Text}"
+                                      Kind="{Binding Gates.PendingNavigation.Icon}" />
 
                     <TextBlock Grid.Column="1"
                                Style="{StaticResource Chat.NoticeText}"
@@ -59,8 +59,8 @@
                             AutomationProperties.Name="{x:Static l:Strings.Chat_Composer_Hide}"
                             Margin="4,0,0,0">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.X}"
-                                                  Width="14"
-                                                  Height="14" />
+                                          Width="14"
+                                          Height="14" />
                     </Button>
                 </Grid>
             </Border>
@@ -71,7 +71,7 @@
                     Visibility="{Binding Gates.MutationsAllowed, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource Chat.NoticeIcon}"
-                                              Glyph="{x:Static icons:IconKind.TriangleAlert}" />
+                                      Glyph="{x:Static icons:IconKind.TriangleAlert}" />
                     <TextBlock Style="{StaticResource Chat.NoticeText}"
                                Text="{Binding Gates.MutationsNoticeShort}" />
                 </StackPanel>
@@ -107,8 +107,8 @@
                             ToolTip="{Binding History.HistoryToggleHint}"
                             AutomationProperties.Name="{Binding History.HistoryToggleHint}">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.PanelLeft}"
-                                                  Width="16"
-                                                  Height="16" />
+                                          Width="16"
+                                          Height="16" />
                     </Button>
 
                     <Button Style="{StaticResource Button.Icon}"
@@ -117,8 +117,8 @@
                             AutomationProperties.Name="{x:Static l:Strings.Chat_History_NewChat}"
                             Margin="8,0,0,0">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.SquarePen}"
-                                                  Width="16"
-                                                  Height="16" />
+                                          Width="16"
+                                          Height="16" />
                     </Button>
 
                     <Button Style="{StaticResource Button.Icon}"
@@ -128,8 +128,8 @@
                             Margin="8,0,0,0"
                             Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Square}"
-                                                  Width="16"
-                                                  Height="16" />
+                                          Width="16"
+                                          Height="16" />
                     </Button>
 
                     <Button Style="{StaticResource Button.Primary}"
@@ -139,10 +139,10 @@
                             Margin="8,0,0,0">
                         <StackPanel Orientation="Horizontal">
                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.Send}"
-                                                      Width="15"
-                                                      Height="15"
-                                                      VerticalAlignment="Center"
-                                                      Margin="0,0,8,0" />
+                                              Width="15"
+                                              Height="15"
+                                              VerticalAlignment="Center"
+                                              Margin="0,0,8,0" />
                             <TextBlock Text="{x:Static l:Strings.Chat_Composer_Send}"
                                        VerticalAlignment="Center" />
                         </StackPanel>

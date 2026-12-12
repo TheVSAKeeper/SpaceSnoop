@@ -61,19 +61,6 @@ public static class GalleryFixtures
         return new(root, left, right);
     }
 
-    internal static IEnumerable<SyncNodeViewModel> Files(SyncViewModel sync)
-    {
-        if (sync.Operations.Result is not { } result)
-        {
-            return [];
-        }
-
-        var rows = sync.Rows;
-        var files = SyncRowsProjector.CollectVisibleFiles(result.Root, rows.ShowIdentical, rows.HideApplied, sync.Operations.Outcomes);
-        return SyncRowsProjector.SortFiles(files, rows.RowSort, rows.RowSortDescending)
-            .Select(file => new SyncNodeViewModel(file, 0, rows, true));
-    }
-
     public static IReadOnlyList<SyncProfile> Profiles(GalleryFixture fixture)
     {
         return
@@ -142,6 +129,19 @@ public static class GalleryFixtures
                 $"{AppInfo.ReleasesUrl}/tag/v{AppInfo.Version}",
                 groups),
         ];
+    }
+
+    internal static IEnumerable<SyncNodeViewModel> Files(SyncViewModel sync)
+    {
+        if (sync.Operations.Result is not { } result)
+        {
+            return [];
+        }
+
+        var rows = sync.Rows;
+        var files = SyncRowsProjector.CollectVisibleFiles(result.Root, rows.ShowIdentical, rows.HideApplied, sync.Operations.Outcomes);
+        return SyncRowsProjector.SortFiles(files, rows.RowSort, rows.RowSortDescending)
+            .Select(file => new SyncNodeViewModel(file, 0, rows, true));
     }
 
     private static void WriteTree(string root)

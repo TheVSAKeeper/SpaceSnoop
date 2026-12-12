@@ -173,8 +173,11 @@ public class ScanPageNoticeTests
         {
             var run = _scan.StartCommand.ExecuteAsync(null);
 
-            Assert.That(entered.Wait(TimeSpan.FromSeconds(5)), Is.True);
-            Assert.That(Volatile.Read(ref probeThread), Is.Not.EqualTo(uiThread));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(entered.Wait(TimeSpan.FromSeconds(5)), Is.True);
+                Assert.That(Volatile.Read(ref probeThread), Is.Not.EqualTo(uiThread));
+            }
 
             release.Set();
             await run.WaitAsync(TimeSpan.FromSeconds(5));
@@ -314,12 +317,6 @@ public class ScanPageNoticeTests
         }
     }
 
-    private async Task CancelledScanAsync(string path)
-    {
-        await CancelWhenTraversalBeginsAsync(_scan, path);
-        await SettleDriveLabelsAsync();
-    }
-
     internal static async Task CancelWhenTraversalBeginsAsync(ScanViewModel scan, string path)
     {
         using var cancelled = new CancellationTokenSource();
@@ -342,6 +339,12 @@ public class ScanPageNoticeTests
                 cancelled.Cancel();
             }
         }
+    }
+
+    private async Task CancelledScanAsync(string path)
+    {
+        await CancelWhenTraversalBeginsAsync(_scan, path);
+        await SettleDriveLabelsAsync();
     }
 
     private async Task SettleDriveLabelsAsync()

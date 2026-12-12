@@ -79,8 +79,8 @@ public sealed class PriorityRowPanel : Panel
         var plan = _hasCachedPlan
             && _cachedCount == count
             && BitConverter.DoubleToInt64Bits(_cachedAvailable) == BitConverter.DoubleToInt64Bits(finalSize.Width)
-            ? _cachedPlan
-            : PlanFor(finalSize.Width);
+                ? _cachedPlan
+                : PlanFor(finalSize.Width);
 
         children[0].Arrange(new(0, 0, plan.FillWidth, finalSize.Height));
 

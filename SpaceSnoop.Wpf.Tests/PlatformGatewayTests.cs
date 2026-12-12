@@ -51,7 +51,14 @@ public class PlatformGatewayTests
             Succeeds = succeeds,
         };
 
-        var schedule = new ScheduleViewModel(settings, new NoopDialogs(), new FakeFilePicker(), shell, new FakeScheduleRunner(), new FakeUiDispatcher(), NullLogger<ScheduleViewModel>.Instance);
+        var schedule = new ScheduleViewModel(
+            settings,
+            new NoopDialogs(),
+            new FakeFilePicker(),
+            shell,
+            new FakeScheduleRunner(),
+            new FakeUiDispatcher(),
+            NullLogger<ScheduleViewModel>.Instance);
 
         var profile = schedule.Profiles[0];
         await profile.RunNowCommand.ExecuteAsync(null);

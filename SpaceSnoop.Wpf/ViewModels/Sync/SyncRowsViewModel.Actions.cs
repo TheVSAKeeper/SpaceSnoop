@@ -6,17 +6,6 @@ public sealed partial class SyncRowsViewModel
 
     public bool CanEditPlan { get; private set; } = true;
 
-    internal void SetPlanEditable(bool value)
-    {
-        if (CanEditPlan == value)
-        {
-            return;
-        }
-
-        CanEditPlan = value;
-        Rows.RefreshPlanAccess();
-    }
-
     public void ApplyToSubtree(DirectoryComparison dir, SyncAction action)
     {
         if (!CanEditPlan)
@@ -32,6 +21,17 @@ public sealed partial class SyncRowsViewModel
     {
         Rows.RefreshSubtreeActions();
         ActionsChanged?.Invoke();
+    }
+
+    internal void SetPlanEditable(bool value)
+    {
+        if (CanEditPlan == value)
+        {
+            return;
+        }
+
+        CanEditPlan = value;
+        Rows.RefreshPlanAccess();
     }
 
     internal void RefreshActions()

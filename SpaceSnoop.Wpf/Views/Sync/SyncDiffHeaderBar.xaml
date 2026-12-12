@@ -76,8 +76,8 @@
                         AutomationProperties.Name="{x:Static l:Strings.Sync_Diff_ExpandAllName}"
                         Visibility="{Binding FlatView, Converter={StaticResource InverseBoolToVisibility}}">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.ChevronsUpDown}"
-                                              Width="14"
-                                              Height="14" />
+                                      Width="14"
+                                      Height="14" />
                 </Button>
                 <Button Style="{StaticResource Button.Secondary}"
                         Command="{Binding CollapseAllCommand}"
@@ -87,8 +87,8 @@
                         AutomationProperties.Name="{x:Static l:Strings.Sync_Diff_CollapseAllName}"
                         Visibility="{Binding FlatView, Converter={StaticResource InverseBoolToVisibility}}">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.ChevronsDownUp}"
-                                              Width="14"
-                                              Height="14" />
+                                      Width="14"
+                                      Height="14" />
                 </Button>
             </StackPanel>
 
@@ -150,8 +150,8 @@
                           ToolTip="{x:Static l:Strings.Overview_SortDescTip}"
                           AutomationProperties.Name="{x:Static l:Strings.Overview_SortDescTip}">
                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.ArrowDownUp}"
-                                          Width="14"
-                                          Height="14" />
+                                  Width="14"
+                                  Height="14" />
             </ToggleButton>
         </Grid>
 
@@ -178,7 +178,7 @@
                         <TextBlock Text="{x:Static l:Strings.Sync_Diff_Left}"
                                    Style="{StaticResource Caption}" />
                         <icons:VectorIcon Style="{StaticResource SortMark}"
-                                                  Visibility="{Binding SortByPath, Converter={StaticResource BoolToVisibility}}" />
+                                          Visibility="{Binding SortByPath, Converter={StaticResource BoolToVisibility}}" />
                     </StackPanel>
                 </Button>
                 <Button Grid.Column="1"
@@ -191,7 +191,7 @@
                         <TextBlock Text="{x:Static l:Strings.Sync_Diff_Date}"
                                    Style="{StaticResource Caption}" />
                         <icons:VectorIcon Style="{StaticResource SortMark}"
-                                                  Visibility="{Binding SortByModified, Converter={StaticResource BoolToVisibility}}" />
+                                          Visibility="{Binding SortByModified, Converter={StaticResource BoolToVisibility}}" />
                     </StackPanel>
                 </Button>
                 <Button Grid.Column="2"
@@ -204,19 +204,19 @@
                         <TextBlock Text="{x:Static l:Strings.Sync_Diff_Size}"
                                    Style="{StaticResource Caption}" />
                         <icons:VectorIcon Style="{StaticResource SortMark}"
-                                                  Visibility="{Binding SortBySize, Converter={StaticResource BoolToVisibility}}" />
+                                          Visibility="{Binding SortBySize, Converter={StaticResource BoolToVisibility}}" />
                     </StackPanel>
                 </Button>
             </Grid>
 
             <icons:VectorIcon Grid.Column="1"
-                                      Glyph="{x:Static icons:IconKind.MousePointerClick}"
-                                      Width="14"
-                                      Height="14"
-                                      HorizontalAlignment="Center"
-                                      Foreground="{DynamicResource Fg.Muted}"
-                                      ToolTip="{x:Static l:Strings.Sync_Diff_ActionTip}"
-                                      AutomationProperties.Name="{x:Static l:Strings.Sync_Diff_ActionName}" />
+                              Glyph="{x:Static icons:IconKind.MousePointerClick}"
+                              Width="14"
+                              Height="14"
+                              HorizontalAlignment="Center"
+                              Foreground="{DynamicResource Fg.Muted}"
+                              ToolTip="{x:Static l:Strings.Sync_Diff_ActionTip}"
+                              AutomationProperties.Name="{x:Static l:Strings.Sync_Diff_ActionName}" />
 
             <Grid Grid.Column="2"
                   Margin="8,0,0,0">
@@ -232,7 +232,7 @@
                         <TextBlock Text="{x:Static l:Strings.Sync_Diff_Right}"
                                    Style="{StaticResource Caption}" />
                         <icons:VectorIcon Style="{StaticResource SortMark}"
-                                                  Visibility="{Binding SortByPath, Converter={StaticResource BoolToVisibility}}" />
+                                          Visibility="{Binding SortByPath, Converter={StaticResource BoolToVisibility}}" />
                     </StackPanel>
                 </Button>
                 <Button Grid.Column="1"
@@ -245,7 +245,7 @@
                         <TextBlock Text="{x:Static l:Strings.Sync_Diff_Date}"
                                    Style="{StaticResource Caption}" />
                         <icons:VectorIcon Style="{StaticResource SortMark}"
-                                                  Visibility="{Binding SortByModified, Converter={StaticResource BoolToVisibility}}" />
+                                          Visibility="{Binding SortByModified, Converter={StaticResource BoolToVisibility}}" />
                     </StackPanel>
                 </Button>
                 <Button Grid.Column="2"
@@ -258,7 +258,7 @@
                         <TextBlock Text="{x:Static l:Strings.Sync_Diff_Size}"
                                    Style="{StaticResource Caption}" />
                         <icons:VectorIcon Style="{StaticResource SortMark}"
-                                                  Visibility="{Binding SortBySize, Converter={StaticResource BoolToVisibility}}" />
+                                          Visibility="{Binding SortBySize, Converter={StaticResource BoolToVisibility}}" />
                     </StackPanel>
                 </Button>
             </Grid>

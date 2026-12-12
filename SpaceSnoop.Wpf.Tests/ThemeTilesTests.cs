@@ -2,11 +2,13 @@
 using KeepShell.Services;
 using KeepShell.Testing;
 using KeepShell.ViewModels;
+using KeepShell.Views;
 using KeepShell.Views.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using SpaceSnoop.Wpf.Bootstrap;
 using SpaceSnoop.Wpf.Bootstrap.Platform;
 using SpaceSnoop.Wpf.Bootstrap.Storage;
+using SpaceSnoop.Wpf.Converters;
 using SpaceSnoop.Wpf.ViewModels;
 using SpaceSnoop.Wpf.ViewModels.Settings;
 using SpaceSnoop.Wpf.Views;
@@ -21,17 +23,16 @@ namespace SpaceSnoop.Wpf.Tests;
 public partial class BindingSmokeTests
 {
     [Test]
-    public void Настройки_находятся_по_ключам_и_именам_зарегистрированных_тем()
+    public void Каталог_тем_в_DI_подключён_и_открывается_через_оконный_сервис()
     {
-        var appearance = _services.GetRequiredService<SettingsViewModel>().Sections["appearance"];
-        foreach (var theme in ThemeManager.Themes)
-        {
-            Assert.That(appearance.Matches(SettingsSection.ParseQuery(theme.Key)), Is.True);
-            Assert.That(appearance.Matches(SettingsSection.ParseQuery(theme.DisplayName)), Is.True);
-        }
+        var settings = _services.GetRequiredService<SettingsViewModel>();
+        var catalogWindow = _services.GetRequiredService<IThemeCatalogWindowService>();
 
-        Assert.That(appearance.Matches(SettingsSection.ParseQuery("каталог")), Is.True);
-        Assert.That(appearance.Matches(SettingsSection.ParseQuery("zip")), Is.True);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(settings.ThemePacks.HasCatalog, Is.True);
+            Assert.That(catalogWindow, Is.InstanceOf<ThemeCatalogWindowService>());
+        }
     }
 
     [Test]
@@ -60,13 +61,16 @@ public partial class BindingSmokeTests
             {
                 var button = (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(option);
                 var icon = Descendants<VectorIcon>(button).Single();
-                var right = button.TransformToAncestor(title).Transform(new Point(button.ActualWidth, 0)).X;
+                var right = button.TransformToAncestor(title).Transform(new(button.ActualWidth, 0)).X;
 
-                Assert.That(button.IsVisible, Is.True);
-                Assert.That(right, Is.LessThanOrEqualTo(title.ActualWidth));
-                Assert.That(AutomationProperties.GetName(button), Is.EqualTo(option.DisplayName));
-                Assert.That(icon.IsVisible, Is.True);
-                Assert.That(icon.Kind, Is.EqualTo(option.Icon));
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(button.IsVisible, Is.True);
+                    Assert.That(right, Is.LessThanOrEqualTo(title.ActualWidth));
+                    Assert.That(AutomationProperties.GetName(button), Is.EqualTo(option.DisplayName));
+                    Assert.That(icon.IsVisible, Is.True);
+                    Assert.That(icon.Kind, Is.EqualTo(option.Icon));
+                }
             }
 
             var darkOption = options.Single(option => option.Key == AppThemes.DarkKey);
@@ -74,8 +78,11 @@ public partial class BindingSmokeTests
             dark.SetCurrentValue(ListBoxItem.IsSelectedProperty, true);
             Settle();
 
-            Assert.That(ThemeManager.Current?.Key, Is.EqualTo(AppThemes.DarkKey));
-            Assert.That(store.GetStringValue(SettingsKeys.Theme), Is.EqualTo(AppThemes.DarkKey));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(ThemeManager.Current?.Key, Is.EqualTo(AppThemes.DarkKey));
+                Assert.That(store.GetStringValue(SettingsKeys.Theme), Is.EqualTo(AppThemes.DarkKey));
+            }
 
             dark.SetCurrentValue(ListBoxItem.IsSelectedProperty, false);
             Settle();
@@ -93,6 +100,26 @@ public partial class BindingSmokeTests
             _window.Width = width;
             _window.Height = height;
             Settle();
+        }
+    }
+
+    [Test]
+    public void Настройки_находятся_по_ключам_и_именам_зарегистрированных_тем()
+    {
+        var appearance = _services.GetRequiredService<SettingsViewModel>().Sections["appearance"];
+        foreach (var theme in ThemeManager.Themes)
+        {
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(appearance.Matches(SettingsSection.ParseQuery(theme.Key)), Is.True);
+                Assert.That(appearance.Matches(SettingsSection.ParseQuery(theme.DisplayName)), Is.True);
+            }
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(appearance.Matches(SettingsSection.ParseQuery("каталог")), Is.True);
+            Assert.That(appearance.Matches(SettingsSection.ParseQuery("zip")), Is.True);
         }
     }
 
@@ -133,6 +160,48 @@ public partial class BindingSmokeTests
     }
 
     [Test]
+    public void Переключение_на_тему_с_заставкой_показывает_её_в_оверлее()
+    {
+        if (!SystemParameters.ClientAreaAnimation)
+        {
+            Assert.Ignore("Системные анимации клиентской области отключены.");
+        }
+
+        var themesWithTransitions = ThemeManager.Themes.Where(t => t.CreateTransition is not null).ToArray();
+        var previousTheme = ThemeManager.Current!.Key;
+        var overlay = Descendants<ThemeTransitionOverlay>(_window).Single();
+        var slot = (Border)overlay.FindName("uiCustomTransition");
+
+        try
+        {
+            foreach (var theme in themesWithTransitions)
+            {
+                ThemeManager.Apply(AppThemes.DarkKey);
+                Settle();
+
+                ThemeManager.Apply(theme.Key);
+                _window.UpdateLayout();
+
+                var transition = slot.Child as FrameworkElement;
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(overlay.Visibility, Is.EqualTo(Visibility.Visible), theme.Key);
+                    Assert.That(overlay.IsVisible, Is.True, theme.Key);
+                    Assert.That(transition, Is.Not.Null, theme.Key);
+                    Assert.That(transition!.IsVisible, Is.True, theme.Key);
+                    Assert.That(transition.ActualWidth, Is.GreaterThan(0d), theme.Key);
+                    Assert.That(transition.ActualHeight, Is.GreaterThan(0d), theme.Key);
+                }
+            }
+        }
+        finally
+        {
+            ThemeManager.Apply(previousTheme);
+            Settle();
+        }
+    }
+
+    [Test]
     public void Стрелка_вправо_применяет_соседнюю_тему_в_настройках()
     {
         var settings = _services.GetRequiredService<SettingsViewModel>();
@@ -146,7 +215,7 @@ public partial class BindingSmokeTests
         {
             sections.SelectCommand.Execute(sections["appearance"]);
             settings.Theme.Select(AppThemes.SystemKey);
-            using var host = ShowAppearance(settings, keyboardFocus: true);
+            using var host = ShowAppearance(settings, true);
             var list = ThemeList(host);
             Assert.That(list.SelectedIndex, Is.Zero);
             var next = (ThemeDefinition)list.Items[1];
@@ -209,16 +278,16 @@ public partial class BindingSmokeTests
                     Assert.That(host.IsHitTestVisible, Is.False);
                 }
 
-                Assert.That(Converters.HeatColor.Palette.HasCustomStops, Is.False);
+                Assert.That(HeatColor.Palette.HasCustomStops, Is.False);
             }
 
             foreach (var theme in ThemeManager.Themes.Where(t => t.CreateChrome is not null))
             {
-                var revisionBefore = Converters.HeatColor.Palette.Revision;
+                var revisionBefore = HeatColor.Palette.Revision;
                 ThemeManager.Apply(theme.Key);
                 Settle();
 
-                var hasStops = ThemeManager.FindPaletteDictionary()?.Contains(Converters.HeatColor.PaletteStopsResourceKey) == true;
+                var hasStops = ThemeManager.FindPaletteDictionary()?.Contains(HeatColor.PaletteStopsResourceKey) == true;
                 using (Assert.EnterMultipleScope())
                 {
                     foreach (var host in allHosts)
@@ -235,10 +304,10 @@ public partial class BindingSmokeTests
 
                     Assert.That(title.ActualHeight, Is.EqualTo(baselineHeight).Within(0.5));
                     Assert.That(statusBar.ActualHeight, Is.EqualTo(baselineStatusHeight).Within(0.5));
-                    Assert.That(Converters.HeatColor.Palette.HasCustomStops, Is.EqualTo(hasStops));
+                    Assert.That(HeatColor.Palette.HasCustomStops, Is.EqualTo(hasStops));
                     if (hasStops)
                     {
-                        Assert.That(Converters.HeatColor.Palette.Revision, Is.GreaterThanOrEqualTo(revisionBefore));
+                        Assert.That(HeatColor.Palette.Revision, Is.GreaterThanOrEqualTo(revisionBefore));
                     }
                 }
 
@@ -253,7 +322,7 @@ public partial class BindingSmokeTests
                         Assert.That(host.Visibility, Is.EqualTo(Visibility.Collapsed));
                     }
 
-                    Assert.That(Converters.HeatColor.Palette.HasCustomStops, Is.False);
+                    Assert.That(HeatColor.Palette.HasCustomStops, Is.False);
                 }
             }
         }
@@ -261,74 +330,23 @@ public partial class BindingSmokeTests
         {
             ThemeManager.Apply(previousTheme);
             Settle();
-        }
-    }
-
-    [Test]
-    public void Переключение_на_тему_с_заставкой_показывает_её_в_оверлее()
-    {
-        if (!SystemParameters.ClientAreaAnimation)
-        {
-            Assert.Ignore("Системные анимации клиентской области отключены.");
-        }
-
-        var themesWithTransitions = ThemeManager.Themes.Where(t => t.CreateTransition is not null).ToArray();
-        var previousTheme = ThemeManager.Current!.Key;
-        var overlay = Descendants<KeepShell.Views.ThemeTransitionOverlay>(_window).Single();
-        var slot = (Border)overlay.FindName("uiCustomTransition");
-
-        try
-        {
-            foreach (var theme in themesWithTransitions)
-            {
-                ThemeManager.Apply(AppThemes.DarkKey);
-                Settle();
-
-                ThemeManager.Apply(theme.Key);
-                _window.UpdateLayout();
-
-                var transition = slot.Child as FrameworkElement;
-                using (Assert.EnterMultipleScope())
-                {
-                    Assert.That(overlay.Visibility, Is.EqualTo(Visibility.Visible), theme.Key);
-                    Assert.That(overlay.IsVisible, Is.True, theme.Key);
-                    Assert.That(transition, Is.Not.Null, theme.Key);
-                    Assert.That(transition!.IsVisible, Is.True, theme.Key);
-                    Assert.That(transition.ActualWidth, Is.GreaterThan(0d), theme.Key);
-                    Assert.That(transition.ActualHeight, Is.GreaterThan(0d), theme.Key);
-                }
-            }
-        }
-        finally
-        {
-            ThemeManager.Apply(previousTheme);
-            Settle();
-        }
-    }
-
-    [Test]
-    public void Каталог_тем_в_DI_подключён_и_открывается_через_оконный_сервис()
-    {
-        var settings = _services.GetRequiredService<SettingsViewModel>();
-        var catalogWindow = _services.GetRequiredService<IThemeCatalogWindowService>();
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(settings.ThemePacks.HasCatalog, Is.True);
-            Assert.That(catalogWindow, Is.InstanceOf<ThemeCatalogWindowService>());
         }
     }
 
     private static VisualTestHost ShowAppearance(SettingsViewModel settings, bool keyboardFocus = false)
     {
         var host = VisualTestHost.Show(
-            new Window
+            new()
             {
-                Content = new SettingsAppearanceCard { DataContext = settings },
+                Content = new SettingsAppearanceCard
+                {
+                    DataContext = settings,
+                },
             },
             900,
             550,
             keyboardFocus);
+
         host.Settle();
 
         return host;
@@ -336,7 +354,8 @@ public partial class BindingSmokeTests
 
     private static ListBox ThemeList(VisualTestHost host)
     {
-        return Descendants<ListBox>(host.Window).Single(list =>
-            list.IsVisible && AutomationProperties.GetName(list) == "Тема оформления");
+        return Descendants<ListBox>(host.Window)
+            .Single(list =>
+                list.IsVisible && AutomationProperties.GetName(list) == "Тема оформления");
     }
 }

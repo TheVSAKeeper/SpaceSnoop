@@ -11,82 +11,35 @@ public sealed class DockerViewModelTests
     private const string BasePath = @"C:\Docker\wsl";
 
     [Test]
-    public async Task Повторный_вход_дожидается_уже_запущенного_опроса()
+    public async Task Вход_во_время_другой_операции_не_помечает_снимок_загруженным()
     {
-        var runner = new PausedRunner();
-        var vm = new DockerViewModel(
-            IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), NullLogger<DockerViewModel>.Instance);
-        var first = vm.EnsureLoadedAsync();
-        var second = Task.CompletedTask;
-        try
+        var runner = new PausedRunner
         {
-            await runner.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            second = vm.EnsureLoadedAsync();
-            Assert.That(second.IsCompleted, Is.False);
-            Assert.That(runner.Calls, Is.EqualTo(1));
-        }
-        finally
-        {
-            runner.Pause = false;
-            runner.Completion.TrySetResult(
-                Success("""{"Type":"Images","TotalCount":"1","Active":"0","Size":"1GB","Reclaimable":"1GB (100%)"}"""));
-            await Task.WhenAll(first, second);
-        }
+            Pause = false,
+        };
 
-        Assert.That(vm.Buckets.Select(bucket => bucket.Title), Does.Contain("Образы"));
-    }
-
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task Остановка_опроса_передаёт_отмену_и_повторный_вход_загружает_первый_снимок(bool firstLoad)
-    {
-        var runner = new PausedRunner { Pause = firstLoad };
-        var vm = new DockerViewModel(
-            IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), NullLogger<DockerViewModel>.Instance);
-        if (!firstLoad)
+        var vm = new DockerViewModel(IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), NullLogger<DockerViewModel>.Instance);
+        vm.IsBusy = true;
+        await vm.EnsureLoadedAsync();
+        Assert.That(runner.Calls, Is.Zero);
+        vm.IsBusy = false;
+        await vm.EnsureLoadedAsync();
+        using (Assert.EnterMultipleScope())
         {
-            await vm.EnsureLoadedAsync();
-            runner.Pause = true;
-        }
-        var run = firstLoad ? vm.EnsureLoadedAsync() : vm.RefreshCommand.ExecuteAsync(null);
-        try
-        {
-            await runner.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            Assert.That(vm.CancelCommand, Is.Not.Null);
-            vm.CancelCommand!.Execute(null);
-            await run;
-            Assert.Multiple(() =>
-            {
-                Assert.That(vm.IsBusy, Is.False);
-                Assert.That(vm.IsAvailable, Is.EqualTo(!firstLoad));
-                Assert.That(vm.CanRun, Is.EqualTo(!firstLoad));
-                Assert.That(vm.CancelCommand, Is.Null);
-                Assert.That(vm.StatusText, Does.Contain("остановлен"));
-                Assert.That(vm.ShowUnavailable, Is.False);
-            });
-            runner.Pause = false;
-            await vm.EnsureLoadedAsync();
             Assert.That(vm.CanRun, Is.True);
             Assert.That(vm.Buckets, Is.Not.Empty);
         }
-        finally
-        {
-            runner.Completion.TrySetResult(new(0, string.Empty, string.Empty));
-            await run;
-        }
-    }
-
-    internal static DockerService IsolatedService(IDockerProcessRunner runner)
-    {
-        return new(runner, new FakeFileSystem([]), new StaticSettingsProvider(new(BasePath, false, null)));
     }
 
     [Test]
     public async Task Забытый_снимок_блокирует_действия_и_повторяется_после_отмены()
     {
-        var runner = new PausedRunner { Pause = false };
-        var vm = new DockerViewModel(
-            IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), NullLogger<DockerViewModel>.Instance);
+        var runner = new PausedRunner
+        {
+            Pause = false,
+        };
+
+        var vm = new DockerViewModel(IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), NullLogger<DockerViewModel>.Instance);
         await vm.EnsureLoadedAsync();
         vm.ForgetSnapshot();
         Assert.Multiple(() =>
@@ -96,6 +49,7 @@ public sealed class DockerViewModelTests
             Assert.That(vm.ShowUnavailable, Is.False);
             Assert.That(vm.Buckets, Is.Empty);
         });
+
         runner.Pause = true;
         var run = vm.EnsureLoadedAsync();
         await runner.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
@@ -103,72 +57,10 @@ public sealed class DockerViewModelTests
         await run;
         runner.Pause = false;
         await vm.EnsureLoadedAsync();
-        Assert.That(vm.CanRun, Is.True);
-        Assert.That(vm.Buckets, Is.Not.Empty);
-    }
-
-    [Test]
-    public async Task Вход_во_время_другой_операции_не_помечает_снимок_загруженным()
-    {
-        var runner = new PausedRunner { Pause = false };
-        var vm = new DockerViewModel(
-            IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), NullLogger<DockerViewModel>.Instance);
-        vm.IsBusy = true;
-        await vm.EnsureLoadedAsync();
-        Assert.That(runner.Calls, Is.Zero);
-        vm.IsBusy = false;
-        await vm.EnsureLoadedAsync();
-        Assert.That(vm.CanRun, Is.True);
-        Assert.That(vm.Buckets, Is.Not.Empty);
-    }
-
-    [Test]
-    public async Task Недоступность_показывается_только_после_неудачного_опроса()
-    {
-        var runner = new ScriptedProcessRunner((_, _) => new(-1, string.Empty, "Docker offline"));
-        var vm = new DockerViewModel(
-            IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), NullLogger<DockerViewModel>.Instance);
-        Assert.That(vm.ShowUnavailable, Is.False);
-        await vm.EnsureLoadedAsync();
-        Assert.Multiple(() =>
+        using (Assert.EnterMultipleScope())
         {
-            Assert.That(vm.ShowUnavailable, Is.True);
-            Assert.That(vm.UnavailableReason, Is.Not.Null.And.Not.Empty);
-            Assert.That(vm.CanRun, Is.False);
-        });
-    }
-
-    [Test]
-    public async Task Отмена_во_время_замера_VHDX_не_запускает_процессы_Docker()
-    {
-        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var release = new ManualResetEventSlim();
-        var files = new FakeFileSystem([new(100, 80)])
-        {
-            BeforeMetrics = () =>
-            {
-                started.TrySetResult();
-                Assert.That(release.Wait(TimeSpan.FromSeconds(10)), Is.True);
-            },
-        };
-        var runner = new PausedRunner { Pause = false };
-        var vm = new DockerViewModel(
-            new(runner, files, new StaticSettingsProvider(new(BasePath, true, null))),
-            new NoopDialogs(), new FakeUiDispatcher(), NullLogger<DockerViewModel>.Instance);
-        var run = vm.EnsureLoadedAsync();
-        try
-        {
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            vm.CancelCommand!.Execute(null);
-            release.Set();
-            await run;
-            Assert.That(runner.Calls, Is.Zero);
-            Assert.That(vm.StatusText, Does.Contain("остановлен"));
-        }
-        finally
-        {
-            release.Set();
-            await run;
+            Assert.That(vm.CanRun, Is.True);
+            Assert.That(vm.Buckets, Is.Not.Empty);
         }
     }
 
@@ -196,25 +88,138 @@ public sealed class DockerViewModelTests
     }
 
     [Test]
-    public async Task Провал_diskpart_оставляет_статус_об_остановленном_Docker()
+    public async Task Недоступность_показывается_только_после_неудачного_опроса()
     {
-        var vm = CreateViewModel(diskpart: new(1, string.Empty, "DiskPart error: compact failed"));
+        var runner = new ScriptedProcessRunner((_, _) => new(-1, string.Empty, "Docker offline"));
+        var vm = new DockerViewModel(IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), NullLogger<DockerViewModel>.Instance);
+        Assert.That(vm.ShowUnavailable, Is.False);
+        await vm.EnsureLoadedAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.ShowUnavailable, Is.True);
+            Assert.That(vm.UnavailableReason, Is.Not.Null.And.Not.Empty);
+            Assert.That(vm.CanRun, Is.False);
+        });
+    }
 
-        await vm.Compact.RunCommand.ExecuteAsync(null);
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Остановка_опроса_передаёт_отмену_и_повторный_вход_загружает_первый_снимок(bool firstLoad)
+    {
+        var runner = new PausedRunner
+        {
+            Pause = firstLoad,
+        };
 
-        Assert.That(vm.StatusText, Does.Contain("Docker остановлен"));
+        var vm = new DockerViewModel(IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), NullLogger<DockerViewModel>.Instance);
+        if (!firstLoad)
+        {
+            await vm.EnsureLoadedAsync();
+            runner.Pause = true;
+        }
+
+        var run = firstLoad ? vm.EnsureLoadedAsync() : vm.RefreshCommand.ExecuteAsync(null);
+        try
+        {
+            await runner.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.That(vm.CancelCommand, Is.Not.Null);
+            vm.CancelCommand!.Execute(null);
+            await run;
+            Assert.Multiple(() =>
+            {
+                Assert.That(vm.IsBusy, Is.False);
+                Assert.That(vm.IsAvailable, Is.EqualTo(!firstLoad));
+                Assert.That(vm.CanRun, Is.EqualTo(!firstLoad));
+                Assert.That(vm.CancelCommand, Is.Null);
+                Assert.That(vm.StatusText, Does.Contain("остановлен"));
+                Assert.That(vm.ShowUnavailable, Is.False);
+            });
+
+            runner.Pause = false;
+            await vm.EnsureLoadedAsync();
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(vm.CanRun, Is.True);
+                Assert.That(vm.Buckets, Is.Not.Empty);
+            }
+        }
+        finally
+        {
+            runner.Completion.TrySetResult(new(0, string.Empty, string.Empty));
+            await run;
+        }
     }
 
     [Test]
-    public async Task Успешное_сжатие_оставляет_статус_о_необходимости_запустить_Docker()
+    public async Task Отмена_во_время_замера_VHDX_не_запускает_процессы_Docker()
     {
-        var vm = CreateViewModel(diskpart: Success("DiskPart successfully compacted the virtual disk file."));
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim();
+        var files = new FakeFileSystem([new(100, 80)])
+        {
+            BeforeMetrics = () =>
+            {
+                started.TrySetResult();
+                Assert.That(release.Wait(TimeSpan.FromSeconds(10)), Is.True);
+            },
+        };
 
-        await vm.Compact.RunCommand.ExecuteAsync(null);
+        var runner = new PausedRunner
+        {
+            Pause = false,
+        };
 
-        Assert.That(vm.StatusText, Is.EqualTo("Готово. Запустите Docker заново."));
-        Assert.That(vm.IsBusy, Is.False);
-        Assert.That(vm.CancelCommand, Is.Null);
+        var vm = new DockerViewModel(
+            new(runner, files, new StaticSettingsProvider(new(BasePath, true, null))),
+            new NoopDialogs(),
+            new FakeUiDispatcher(),
+            NullLogger<DockerViewModel>.Instance);
+
+        var run = vm.EnsureLoadedAsync();
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            vm.CancelCommand!.Execute(null);
+            release.Set();
+            await run;
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(runner.Calls, Is.Zero);
+                Assert.That(vm.StatusText, Does.Contain("остановлен"));
+            }
+        }
+        finally
+        {
+            release.Set();
+            await run;
+        }
+    }
+
+    [Test]
+    public async Task Повторный_вход_дожидается_уже_запущенного_опроса()
+    {
+        var runner = new PausedRunner();
+        var vm = new DockerViewModel(IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), NullLogger<DockerViewModel>.Instance);
+        var first = vm.EnsureLoadedAsync();
+        var second = Task.CompletedTask;
+        try
+        {
+            await runner.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            second = vm.EnsureLoadedAsync();
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(second.IsCompleted, Is.False);
+                Assert.That(runner.Calls, Is.EqualTo(1));
+            }
+        }
+        finally
+        {
+            runner.Pause = false;
+            runner.Completion.TrySetResult(Success("""{"Type":"Images","TotalCount":"1","Active":"0","Size":"1GB","Reclaimable":"1GB (100%)"}"""));
+            await Task.WhenAll(first, second);
+        }
+
+        Assert.That(vm.Buckets.Select(bucket => bucket.Title), Does.Contain("Образы"));
     }
 
     [Test]
@@ -225,6 +230,7 @@ public sealed class DockerViewModelTests
             new NoopDialogs(),
             new FakeUiDispatcher(),
             NullLogger<DockerViewModel>.Instance);
+
         var elevated = new DockerViewModel(
             new(new PausedRunner(), new FakeFileSystem([]), new StaticSettingsProvider(new(BasePath, false, null)), administratorCheck: static () => true),
             new NoopDialogs(),
@@ -251,8 +257,41 @@ public sealed class DockerViewModelTests
 
         elevated.UnavailableReason = null;
         elevated.IsAvailable = true;
-        Assert.That(elevated.CanRun, Is.True);
-        Assert.That(elevated.CompactHint, Is.EqualTo("Остановить Docker Desktop и сжать образ VHDX через diskpart"));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(elevated.CanRun, Is.True);
+            Assert.That(elevated.CompactHint, Is.EqualTo("Остановить Docker Desktop и сжать образ VHDX через diskpart"));
+        }
+    }
+
+    [Test]
+    public async Task Провал_diskpart_оставляет_статус_об_остановленном_Docker()
+    {
+        var vm = CreateViewModel(diskpart: new(1, string.Empty, "DiskPart error: compact failed"));
+
+        await vm.Compact.RunCommand.ExecuteAsync(null);
+
+        Assert.That(vm.StatusText, Does.Contain("Docker остановлен"));
+    }
+
+    [Test]
+    public async Task Успешное_сжатие_оставляет_статус_о_необходимости_запустить_Docker()
+    {
+        var vm = CreateViewModel(diskpart: Success("DiskPart successfully compacted the virtual disk file."));
+
+        await vm.Compact.RunCommand.ExecuteAsync(null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(vm.StatusText, Is.EqualTo("Готово. Запустите Docker заново."));
+            Assert.That(vm.IsBusy, Is.False);
+            Assert.That(vm.CancelCommand, Is.Null);
+        }
+    }
+
+    internal static DockerService IsolatedService(IDockerProcessRunner runner)
+    {
+        return new(runner, new FakeFileSystem([]), new StaticSettingsProvider(new(BasePath, false, null)));
     }
 
     private static DockerViewModel CreateViewModel(
@@ -291,6 +330,38 @@ public sealed class DockerViewModelTests
     private static DockerProcessResult Success(string output = "")
     {
         return new(0, output, string.Empty);
+    }
+
+    internal sealed class PausedRunner : IDockerProcessRunner
+    {
+        private int _calls;
+
+        internal int Calls => Volatile.Read(ref _calls);
+        internal bool Pause { get; set; } = true;
+        internal TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource<DockerProcessResult> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task<DockerProcessResult> RunAsync(string fileName, string arguments, DockerProcessOptions options, CancellationToken cancel = default)
+        {
+            Interlocked.Increment(ref _calls);
+            if (!Pause)
+            {
+                return Success(
+                    arguments.Contains("-v", StringComparison.Ordinal)
+                        ? "{}"
+                        : """{"Type":"Images","TotalCount":"1","Active":"0","Size":"1GB","Reclaimable":"1GB (100%)"}""");
+            }
+
+            Started.TrySetResult();
+            try
+            {
+                return await Completion.Task.WaitAsync(cancel);
+            }
+            catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+            {
+                return new(-1, string.Empty, string.Empty, Canceled: true);
+            }
+        }
     }
 
     private sealed class DeferringUiDispatcher : IUiDispatcher
@@ -350,36 +421,6 @@ public sealed class DockerViewModelTests
             BeforeMetrics?.Invoke();
             Assert.That(path, Is.EqualTo(VhdxPath));
             return _measurements.Dequeue();
-        }
-    }
-
-    internal sealed class PausedRunner : IDockerProcessRunner
-    {
-        private int _calls;
-
-        internal int Calls => Volatile.Read(ref _calls);
-        internal bool Pause { get; set; } = true;
-        internal TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        internal TaskCompletionSource<DockerProcessResult> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public async Task<DockerProcessResult> RunAsync(string fileName, string arguments, DockerProcessOptions options, CancellationToken cancel = default)
-        {
-            Interlocked.Increment(ref _calls);
-            if (!Pause)
-            {
-                return Success(arguments.Contains("-v", StringComparison.Ordinal)
-                    ? "{}"
-                    : """{"Type":"Images","TotalCount":"1","Active":"0","Size":"1GB","Reclaimable":"1GB (100%)"}""");
-            }
-            Started.TrySetResult();
-            try
-            {
-                return await Completion.Task.WaitAsync(cancel);
-            }
-            catch (OperationCanceledException) when (cancel.IsCancellationRequested)
-            {
-                return new(-1, string.Empty, string.Empty, Canceled: true);
-            }
         }
     }
 

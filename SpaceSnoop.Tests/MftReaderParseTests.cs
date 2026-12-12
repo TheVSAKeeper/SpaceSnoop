@@ -18,7 +18,7 @@ public class MftReaderParseTests
             .FileName(Parent, 1, "битый.bin")
             .BrokenAttribute();
 
-        var names = new NameTable(1);
+        var names = new NameTable();
         var entry = Parse(record, statistics, names: names);
 
         using (Assert.EnterMultipleScope())
@@ -33,7 +33,7 @@ public class MftReaderParseTests
     public void Второе_имя_копится_отдельно_от_выбранного()
     {
         var pending = new MftPending();
-        var names = new NameTable(1);
+        var names = new NameTable();
 
         var record = new MftRecordBuilder()
             .FileName(Parent, 1, "ссылка.dll")
@@ -55,7 +55,7 @@ public class MftReaderParseTests
     public void Длина_атрибута_у_края_int_не_роняет_разбор()
     {
         var statistics = new MftStatistics();
-        var names = new NameTable(1);
+        var names = new NameTable();
 
         var record = new MftRecordBuilder()
             .FileName(Parent, 1, "переполнение.bin")
@@ -89,7 +89,7 @@ public class MftReaderParseTests
     public void Имя_в_пространстве_dos_не_выбирается()
     {
         var pending = new MftPending();
-        var names = new NameTable(1);
+        var names = new NameTable();
 
         var record = new MftRecordBuilder()
             .FileName(Parent, 1, "PROGRA~1", MftLayout.NamespaceDos)
@@ -124,7 +124,7 @@ public class MftReaderParseTests
     public void Имя_родитель_и_размер_читаются_из_базовой_записи()
     {
         var statistics = new MftStatistics();
-        var names = new NameTable(1);
+        var names = new NameTable();
         var creation = new DateTime(2024, 5, 1, 10, 0, 0, DateTimeKind.Utc);
         var access = new DateTime(2025, 6, 2, 11, 0, 0, DateTimeKind.Utc);
 
@@ -184,7 +184,7 @@ public class MftReaderParseTests
         var entries = new MftEntry[1];
         var statistics = new MftStatistics();
 
-        MftReader.Parse(new byte[1024], 512, 0, entries, new(), statistics, new(1));
+        MftReader.Parse(new byte[1024], 512, 0, entries, new(), statistics, new());
 
         using (Assert.EnterMultipleScope())
         {
@@ -293,7 +293,7 @@ public class MftReaderParseTests
         NameTable? names = null)
     {
         var entries = new MftEntry[1];
-        MftReader.Parse(builder.Build(), 512, 0, entries, pending ?? new(), statistics ?? new(), names ?? new(1));
+        MftReader.Parse(builder.Build(), 512, 0, entries, pending ?? new(), statistics ?? new(), names ?? new());
         return entries[0];
     }
 }

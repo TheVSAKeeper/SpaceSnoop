@@ -78,7 +78,7 @@
             </Grid>
 
             <keepshell:SettingRowPanel Margin="0,16,0,0"
-                                      IsEnabled="{Binding Updater.AutomaticCheckEnabled}">
+                                       IsEnabled="{Binding Updater.AutomaticCheckEnabled}">
                 <StackPanel>
                     <TextBlock Text="{x:Static l:Strings.Settings_Update_IntervalLabel}"
                                Style="{StaticResource Form.Label}"
@@ -98,8 +98,9 @@
                             Width="{StaticResource Setting.SliderWidth}"
                             VerticalAlignment="Center"
                             AutomationProperties.Name="{x:Static l:Strings.Settings_Update_IntervalName}" />
-                    <TextBlock Text="{Binding Updater.CheckIntervalHours, StringFormat={x:Static l:Strings.Settings_Update_IntervalFormat}}"
-                               Style="{StaticResource Form.Value}" />
+                    <TextBlock
+                        Text="{Binding Updater.CheckIntervalHours, StringFormat={x:Static l:Strings.Settings_Update_IntervalFormat}}"
+                        Style="{StaticResource Form.Value}" />
                 </StackPanel>
                 <Button Style="{StaticResource Form.RowReset}"
                         DataContext="{Binding ResetFields[updates.check_interval_hours]}"

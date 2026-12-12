@@ -4,7 +4,14 @@ namespace SpaceSnoop.Wpf.ViewModels.Sync;
 
 internal static class SyncHasher
 {
-    internal static void HashModified(DirectoryComparison dir, string leftBase, string rightBase, IProgress<OperationProgress> progress, ref int done, CancellationToken token, ILogger logger)
+    internal static void HashModified(
+        DirectoryComparison dir,
+        string leftBase,
+        string rightBase,
+        IProgress<OperationProgress> progress,
+        ref int done,
+        CancellationToken token,
+        ILogger logger)
     {
         foreach (var file in dir.Files.Where(static f => f.Status == ComparisonStatus.Modified))
         {

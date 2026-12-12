@@ -79,6 +79,7 @@ public sealed class NuGetCleanupService
                             errors.AsReadOnly(),
                             warnings: warnings.AsReadOnly(),
                             excludedPackages: excluded.Count);
+
                         scans.Add(scan);
                         _logger.NuGetCacheScanCompleted(kind.ToString(), path, scan.Files, scan.Bytes, errors.Count, excluded.Count);
                     }

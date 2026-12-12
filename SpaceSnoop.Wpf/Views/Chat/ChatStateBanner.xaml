@@ -61,8 +61,8 @@
                 Visibility="{Binding Gates.IsDetectingCli, Converter={StaticResource BoolToVisibility}}">
             <StackPanel Orientation="Horizontal">
                 <icons:VectorIcon Style="{StaticResource Chat.BannerIcon}"
-                                          Glyph="{x:Static icons:IconKind.LoaderCircle}"
-                                          Foreground="{DynamicResource Fg.Muted}" />
+                                  Glyph="{x:Static icons:IconKind.LoaderCircle}"
+                                  Foreground="{DynamicResource Fg.Muted}" />
                 <TextBlock Text="{Binding Gates.DetectingCliText}"
                            Style="{StaticResource TextBlock.Subtle}"
                            VerticalAlignment="Center" />
@@ -75,8 +75,8 @@
             <StackPanel>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource Chat.BannerIcon}"
-                                              Glyph="{x:Static icons:IconKind.BotOff}"
-                                              Foreground="{DynamicResource State.WarningText}" />
+                                      Glyph="{x:Static icons:IconKind.BotOff}"
+                                      Foreground="{DynamicResource State.WarningText}" />
                     <TextBlock Text="{Binding Gates.CliMissingTitle}"
                                FontWeight="{DynamicResource Font.Weight.SemiBold}"
                                VerticalAlignment="Center" />
@@ -110,8 +110,8 @@
             <StackPanel>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource Chat.BannerIcon}"
-                                              Glyph="{x:Static icons:IconKind.ShieldAlert}"
-                                              Foreground="{DynamicResource State.InfoText}" />
+                                      Glyph="{x:Static icons:IconKind.ShieldAlert}"
+                                      Foreground="{DynamicResource State.InfoText}" />
                     <TextBlock Text="{x:Static l:Strings.Chat_Banner_ConsentTitle}"
                                FontWeight="{DynamicResource Font.Weight.SemiBold}"
                                VerticalAlignment="Center" />
@@ -134,8 +134,8 @@
             <StackPanel>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource Chat.BannerIcon}"
-                                              Glyph="{x:Static icons:IconKind.Unplug}"
-                                              Foreground="{DynamicResource State.WarningText}" />
+                                      Glyph="{x:Static icons:IconKind.Unplug}"
+                                      Foreground="{DynamicResource State.WarningText}" />
                     <TextBlock Text="{x:Static l:Strings.Chat_Banner_AccessOffTitle}"
                                FontWeight="{DynamicResource Font.Weight.SemiBold}"
                                VerticalAlignment="Center" />
@@ -160,7 +160,7 @@
                 Visibility="{Binding Gates.ShowShellBanner, Converter={StaticResource BoolToVisibility}}">
             <StackPanel Orientation="Horizontal">
                 <icons:VectorIcon Style="{StaticResource Chat.NoticeIcon}"
-                                          Glyph="{x:Static icons:IconKind.SquareTerminal}" />
+                                  Glyph="{x:Static icons:IconKind.SquareTerminal}" />
                 <TextBlock Style="{StaticResource Chat.NoticeText}"
                            Text="{Binding Gates.ShellNoticeShort}" />
             </StackPanel>

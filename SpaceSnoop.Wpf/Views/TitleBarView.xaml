@@ -58,14 +58,15 @@
                            VerticalAlignment="Center"
                            Margin="10,0,0,0"
                            Style="{StaticResource TextBlock.Subtle}">
-                    <Run Text="{x:Static l:Strings.TitleBar_VersionPrefix}" /><Run Text="{Binding AppVersion, Mode=OneTime}" />
+                    <Run Text="{x:Static l:Strings.TitleBar_VersionPrefix}" />
+                    <Run Text="{Binding AppVersion, Mode=OneTime}" />
                 </TextBlock>
 
                 <keepshell:FirstFitPanel x:Name="ElevationSlot"
-                                     Grid.Column="3"
-                                     Margin="14,0,0,0"
-                                     HorizontalAlignment="Left"
-                                     VerticalAlignment="Center">
+                                         Grid.Column="3"
+                                         Margin="14,0,0,0"
+                                         HorizontalAlignment="Left"
+                                         VerticalAlignment="Center">
                     <Border x:Name="ElevationPill"
                             Padding="8,2"
                             CornerRadius="4"
@@ -76,17 +77,17 @@
                         <StackPanel Orientation="Horizontal"
                                     VerticalAlignment="Center">
                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.ShieldCheck}"
-                                                      Width="13"
-                                                      Height="13"
-                                                      Margin="0,0,6,0"
-                                                      VerticalAlignment="Center"
-                                                      Visibility="{Binding IsElevated, Converter={StaticResource BoolToVisibility}}" />
+                                              Width="13"
+                                              Height="13"
+                                              Margin="0,0,6,0"
+                                              VerticalAlignment="Center"
+                                              Visibility="{Binding IsElevated, Converter={StaticResource BoolToVisibility}}" />
                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.Shield}"
-                                                      Width="13"
-                                                      Height="13"
-                                                      Margin="0,0,6,0"
-                                                      VerticalAlignment="Center"
-                                                      Visibility="{Binding IsElevated, Converter={StaticResource InverseBoolToVisibility}}" />
+                                              Width="13"
+                                              Height="13"
+                                              Margin="0,0,6,0"
+                                              VerticalAlignment="Center"
+                                              Visibility="{Binding IsElevated, Converter={StaticResource InverseBoolToVisibility}}" />
                             <TextBlock Text="{Binding ElevationCaption}"
                                        Style="{StaticResource TextBlock.Subtle}"
                                        VerticalAlignment="Center" />
@@ -117,8 +118,8 @@
                                 AutomationProperties.Name="{x:Static l:Strings.TitleBar_RestartAdminName}"
                                 Visibility="{Binding IsElevated, Converter={StaticResource InverseBoolToVisibility}}">
                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.Shield}"
-                                                      Width="14"
-                                                      Height="14" />
+                                              Width="14"
+                                              Height="14" />
                         </Button>
                         <Border Width="30"
                                 MinHeight="24"
@@ -131,11 +132,11 @@
                                 AutomationProperties.Name="{x:Static l:Strings.TitleBar_AdminModeIconTip}"
                                 Visibility="{Binding IsElevated, Converter={StaticResource BoolToVisibility}}">
                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.ShieldCheck}"
-                                                      Width="14"
-                                                      Height="14"
-                                                      HorizontalAlignment="Center"
-                                                      VerticalAlignment="Center"
-                                                      Foreground="{DynamicResource Fg.Secondary}" />
+                                              Width="14"
+                                              Height="14"
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"
+                                              Foreground="{DynamicResource Fg.Secondary}" />
                         </Border>
                     </Grid>
                 </keepshell:FirstFitPanel>
@@ -165,11 +166,11 @@
                             <StackPanel Orientation="Horizontal"
                                         VerticalAlignment="Center">
                                 <icons:VectorIcon Kind="{Binding AppUpdate.Icon}"
-                                                          Width="14"
-                                                          Height="14"
-                                                          Foreground="{DynamicResource Accent.Text}"
-                                                          VerticalAlignment="Center"
-                                                          Margin="0,0,6,0" />
+                                                  Width="14"
+                                                  Height="14"
+                                                  Foreground="{DynamicResource Accent.Text}"
+                                                  VerticalAlignment="Center"
+                                                  Margin="0,0,6,0" />
                                 <TextBlock Text="{Binding AppUpdate.PillText}"
                                            VerticalAlignment="Center"
                                            Foreground="{DynamicResource Fg.Primary}" />
@@ -184,10 +185,10 @@
                                 AutomationProperties.Name="{x:Static l:Strings.TitleBar_SkipUpdateName}"
                                 Visibility="{Binding AppUpdate.CanSkip, Converter={StaticResource BoolToVisibility}}">
                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.X}"
-                                                      Width="12"
-                                                      Height="12"
-                                                      VerticalAlignment="Center"
-                                                      Foreground="{DynamicResource Fg.Secondary}" />
+                                              Width="12"
+                                              Height="12"
+                                              VerticalAlignment="Center"
+                                              Foreground="{DynamicResource Fg.Secondary}" />
                         </Button>
                     </StackPanel>
                 </Border>
@@ -201,8 +202,8 @@
                         AutomationProperties.Name="{x:Static l:Strings.TitleBar_RefreshTip}"
                         Visibility="{Binding CurrentPageRefresh, Converter={StaticResource NullToVisibility}, FallbackValue=Collapsed, TargetNullValue=Collapsed}">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.RotateCcw}"
-                                              Width="16"
-                                              Height="16" />
+                                      Width="16"
+                                      Height="16" />
                 </Button>
                 <Border Width="1"
                         Background="{DynamicResource Border.Subtle}"
@@ -210,8 +211,8 @@
                         Visibility="{Binding CurrentPageRefresh, Converter={StaticResource NullToVisibility}, FallbackValue=Collapsed, TargetNullValue=Collapsed}" />
 
                 <keepshell:ThemeSwitcher DataContext="{Binding Theme}"
-                                       VerticalAlignment="Center"
-                                       Margin="0,0,8,0" />
+                                         VerticalAlignment="Center"
+                                         Margin="0,0,8,0" />
                 <Border Width="1"
                         Background="{DynamicResource Border.Subtle}"
                         Margin="0,8" />

@@ -46,7 +46,7 @@
                        Text="{x:Static l:Strings.Settings_Scan_MultithreadHint}" />
 
             <keepshell:SettingRowPanel Margin="0,16,0,0"
-                                      IsEnabled="{Binding Scan.UseMultithreading}">
+                                       IsEnabled="{Binding Scan.UseMultithreading}">
                 <StackPanel>
                     <TextBlock Text="{x:Static l:Strings.Settings_Scan_ParallelLabel}"
                                Style="{StaticResource Form.Label}"
@@ -253,7 +253,7 @@
             </Expander>
 
             <keepshell:SettingRowPanel Margin="0,16,0,0"
-                                      settings:SettingsBlock.Key="view">
+                                       settings:SettingsBlock.Key="view">
                 <StackPanel>
                     <TextBlock Text="{x:Static l:Strings.Settings_Scan_IntensityLabel}"
                                Style="{StaticResource Form.Label}"

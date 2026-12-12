@@ -1,6 +1,4 @@
-﻿using SpaceSnoop.Wpf.ViewModels.Sync;
-
-namespace SpaceSnoop.Wpf.ViewModels.Overview;
+﻿namespace SpaceSnoop.Wpf.ViewModels.Overview;
 
 internal static class OverviewNarrative
 {
@@ -12,11 +10,11 @@ internal static class OverviewNarrative
     {
         token.ThrowIfCancellationRequested();
         return SyncPlanNarrative.TargetsWithoutRecycleBin(
-            request.LeftPath,
-            request.RightPath,
-            request.Mode,
-            request.Mirror,
-            recycleOverwritten)
+                request.LeftPath,
+                request.RightPath,
+                request.Mode,
+                request.Mirror,
+                recycleOverwritten)
             || (comparison is not null && SyncPlanNarrative.HasNetworkDeleteOrOverwrite(comparison, recycleOverwritten, token));
     }
 
@@ -56,7 +54,7 @@ internal static class OverviewNarrative
             OverviewRunStatus.Synced when !row.SyncHadErrors => (1, 0, 0),
             OverviewRunStatus.Synced or OverviewRunStatus.Error => (0, 1, 0),
             OverviewRunStatus.Cancelled when row.SyncHadErrors => (0, 1, 0),
-            _ => (0, 0, 1)
+            _ => (0, 0, 1),
         };
     }
 
@@ -85,7 +83,7 @@ internal static class OverviewNarrative
                 OverwriteLeftBytes = total.OverwriteLeftBytes + plan.OverwriteLeftBytes,
                 OverwriteRightBytes = total.OverwriteRightBytes + plan.OverwriteRightBytes,
                 DeleteFileBytes = total.DeleteFileBytes + plan.DeleteFileBytes,
-                DeleteDirBytes = total.DeleteDirBytes + plan.DeleteDirBytes
+                DeleteDirBytes = total.DeleteDirBytes + plan.DeleteDirBytes,
             });
     }
 
@@ -130,12 +128,13 @@ internal static class OverviewNarrative
         [
             new ConfirmTextLine(row.Name, ConfirmTextTone.Strong),
             new ConfirmTextLine($"{row.Left} → {row.Right}", ConfirmTextTone.Muted),
-            new ConfirmGapLine()
+            new ConfirmGapLine(),
         ];
 
         var fallback = permanentNetwork
             ? Strings.Overview_Narrative_RowFallbackPerm
             : Strings.Overview_Narrative_RowFallbackBin;
+
         AddPlanLines(lines, planned, fallback, permanentNetwork);
 
         return lines;
@@ -155,9 +154,22 @@ internal static class OverviewNarrative
         var fallback = permanentNetwork
             ? Strings.Overview_Narrative_BatchFallbackPerm
             : Strings.Overview_Narrative_BatchFallbackBin;
+
         AddPlanLines(lines, planned, fallback, permanentNetwork);
 
         return lines;
+    }
+
+    internal static (string Message, StatusSeverity Severity) DescribeOutcome(string caption, int ok, int failed)
+    {
+        var severity = failed switch
+        {
+            > 0 => StatusSeverity.Error,
+            _ when ok == 0 => StatusSeverity.Warning,
+            _ => StatusSeverity.Success,
+        };
+
+        return (caption, severity);
     }
 
     private static string? DescribeIncomplete(IReadOnlyList<string> affected)
@@ -170,18 +182,6 @@ internal static class OverviewNarrative
         var tail = affected.Count > 1 ? Strings.Format_Overview_Batch_AndMore(Strings.Format_Schedule_Batch_ProfilePlural(affected.Count - 1)) : string.Empty;
 
         return Strings.Format_Overview_Narrative_Incomplete(affected[0], tail);
-    }
-
-    internal static (string Message, StatusSeverity Severity) DescribeOutcome(string caption, int ok, int failed)
-    {
-        var severity = failed switch
-        {
-            > 0 => StatusSeverity.Error,
-            _ when ok == 0 => StatusSeverity.Warning,
-            _ => StatusSeverity.Success
-        };
-
-        return (caption, severity);
     }
 
     private static void AddPlanLines(List<ConfirmLine> lines, PlannedActions? planned, string fallback, bool permanentNetwork)

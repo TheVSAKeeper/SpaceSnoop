@@ -5,6 +5,8 @@ internal sealed class ScanTreeOrder
     private readonly ScanNodeViewModel[] _roots;
     private readonly List<Branch> _branches = [];
 
+    internal bool IsEmpty => _branches.Count == 0;
+
     internal ScanTreeOrder(IEnumerable<ScanNodeViewModel> roots)
     {
         _roots = roots.ToArray();
@@ -13,8 +15,6 @@ internal sealed class ScanTreeOrder
             root.CaptureOrder(this);
         }
     }
-
-    internal bool IsEmpty => _branches.Count == 0;
 
     internal void Include(ScanNodeViewModel parent, ScanSortState sort)
     {
@@ -53,6 +53,11 @@ internal sealed class ScanTreeOrder
         private readonly int _files;
         private ScanNodeViewModel[]? _sorted;
 
+        internal bool IsCurrent => _parent.Space is DirectorySpace directory
+            && directory.TotalSize == _size
+            && directory.TotalFileCount == _files
+            && _parent.Children.SequenceEqual(_original);
+
         internal Branch(ScanNodeViewModel parent, ScanSortState sort)
         {
             _parent = parent;
@@ -62,11 +67,6 @@ internal sealed class ScanTreeOrder
             _size = directory.TotalSize;
             _files = directory.TotalFileCount;
         }
-
-        internal bool IsCurrent => _parent.Space is DirectorySpace directory
-            && directory.TotalSize == _size
-            && directory.TotalFileCount == _files
-            && _parent.Children.SequenceEqual(_original);
 
         internal void Sort()
         {

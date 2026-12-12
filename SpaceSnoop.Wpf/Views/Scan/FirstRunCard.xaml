@@ -54,11 +54,10 @@
                            Style="{StaticResource TextBlock.Heading}"
                            FontSize="{DynamicResource Font.Size.L}"
                            TextWrapping="Wrap" />
-                <TextBlock
-                    Text="{x:Static l:Strings.Scan_FirstRun_Subtitle}"
-                    Style="{StaticResource Form.Hint}"
-                    TextWrapping="Wrap"
-                    Margin="0,2,0,0" />
+                <TextBlock Text="{x:Static l:Strings.Scan_FirstRun_Subtitle}"
+                           Style="{StaticResource Form.Hint}"
+                           TextWrapping="Wrap"
+                           Margin="0,2,0,0" />
             </StackPanel>
 
             <Grid Margin="0,12,0,0">
@@ -69,7 +68,7 @@
                 <Border Grid.Column="0"
                         Style="{StaticResource FirstRun.IconTile}">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.Zap}"
-                                              Style="{StaticResource FirstRun.Icon}" />
+                                      Style="{StaticResource FirstRun.Icon}" />
                 </Border>
                 <StackPanel Grid.Column="1">
                     <TextBlock Text="{x:Static l:Strings.Scan_FirstRun_FastScanTitle}"
@@ -94,21 +93,20 @@
                                 AutomationProperties.Name="{x:Static l:Strings.Scan_FirstRun_FastScanAdminTip}">
                             <DockPanel>
                                 <icons:VectorIcon DockPanel.Dock="Left"
-                                                          Glyph="{x:Static icons:IconKind.ShieldCheck}"
-                                                          Width="14"
-                                                          Height="14"
-                                                          VerticalAlignment="Center"
-                                                          Margin="0,0,8,0" />
+                                                  Glyph="{x:Static icons:IconKind.ShieldCheck}"
+                                                  Width="14"
+                                                  Height="14"
+                                                  VerticalAlignment="Center"
+                                                  Margin="0,0,8,0" />
                                 <TextBlock Text="{x:Static l:Strings.Scan_FirstRun_FastScanAdminText}"
                                            TextWrapping="Wrap"
                                            VerticalAlignment="Center" />
                             </DockPanel>
                         </Button>
-                        <TextBlock
-                            Text="{x:Static l:Strings.Scan_FirstRun_FastScanNoAdminNote}"
-                            Style="{StaticResource Form.Hint}"
-                            TextWrapping="Wrap"
-                            Margin="0,4,0,0" />
+                        <TextBlock Text="{x:Static l:Strings.Scan_FirstRun_FastScanNoAdminNote}"
+                                   Style="{StaticResource Form.Hint}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,4,0,0" />
                     </StackPanel>
                 </StackPanel>
             </Grid>
@@ -121,17 +119,16 @@
                 <Border Grid.Column="0"
                         Style="{StaticResource FirstRun.IconTile}">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.Trash2}"
-                                              Style="{StaticResource FirstRun.Icon}" />
+                                      Style="{StaticResource FirstRun.Icon}" />
                 </Border>
                 <StackPanel Grid.Column="1">
                     <TextBlock Text="{x:Static l:Strings.Scan_FirstRun_DeleteTitle}"
                                Style="{StaticResource Form.Label}"
                                TextWrapping="Wrap" />
-                    <TextBlock
-                        Text="{x:Static l:Strings.Scan_FirstRun_DeleteHint}"
-                        Style="{StaticResource Form.Hint}"
-                        TextWrapping="Wrap"
-                        Margin="0,2,0,0" />
+                    <TextBlock Text="{x:Static l:Strings.Scan_FirstRun_DeleteHint}"
+                               Style="{StaticResource Form.Hint}"
+                               TextWrapping="Wrap"
+                               Margin="0,2,0,0" />
                     <ListBox Style="{StaticResource ListBox.Segmented}"
                              ItemsSource="{Binding DeleteModeOptions}"
                              SelectedItem="{Binding SelectedDeleteModeOption, Mode=TwoWay}"
@@ -149,7 +146,7 @@
                 <Border Grid.Column="0"
                         Style="{StaticResource FirstRun.IconTile}">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.Palette}"
-                                              Style="{StaticResource FirstRun.Icon}" />
+                                      Style="{StaticResource FirstRun.Icon}" />
                 </Border>
                 <StackPanel Grid.Column="1">
                     <TextBlock Text="{x:Static l:Strings.Scan_FirstRun_ThemeTitle}"
@@ -169,7 +166,7 @@
                 <Border Grid.Column="0"
                         Style="{StaticResource FirstRun.IconTile}">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.CloudDownload}"
-                                              Style="{StaticResource FirstRun.Icon}" />
+                                      Style="{StaticResource FirstRun.Icon}" />
                 </Border>
                 <StackPanel Grid.Column="1">
                     <CheckBox IsChecked="{Binding CheckUpdates, Mode=TwoWay}"
@@ -177,10 +174,9 @@
                         <TextBlock Text="{x:Static l:Strings.Scan_FirstRun_UpdatesCheck}"
                                    TextWrapping="Wrap" />
                     </CheckBox>
-                    <TextBlock
-                        Text="{x:Static l:Strings.Scan_FirstRun_UpdatesHint}"
-                        Style="{StaticResource Form.CheckHint}"
-                        TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Static l:Strings.Scan_FirstRun_UpdatesHint}"
+                               Style="{StaticResource Form.CheckHint}"
+                               TextWrapping="Wrap" />
                 </StackPanel>
             </Grid>
 

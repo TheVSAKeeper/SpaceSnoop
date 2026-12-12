@@ -92,11 +92,11 @@ public sealed class ArchiveService
     private const int ErrorInvalidParameter = 87;
     private const string DefaultDataStream = "::$DATA";
     private const string DataStreamSuffix = ":$DATA";
-    private static string CaseCollision => Strings.Archive_CaseCollision;
 
     private static readonly IntPtr InvalidHandle = new(-1);
 
     private readonly Func<string, bool> _supportsRecycleBin;
+    private static string CaseCollision => Strings.Archive_CaseCollision;
 
     public ArchiveService()
         : this(RecycleBin.SupportsRecycleBin)
@@ -301,31 +301,6 @@ public sealed class ArchiveService
         return coverage;
     }
 
-    private VerifyResult VerifyCoverage(
-        string root,
-        ArchiveIndex index,
-        IProgress<OperationProgress>? progress,
-        Action<int, long>? onTotals,
-        CancellationToken token,
-        out ArchiveContent content)
-    {
-        content = Collect(root, token);
-
-        if (CheckCoverage(root, content, index) is { Ok: false } coverage)
-        {
-            return coverage;
-        }
-
-        onTotals?.Invoke(content.Files.Count, content.Bytes);
-
-        if (CheckContent(root, content, index, progress, token) is { Ok: false } rewritten)
-        {
-            return rewritten;
-        }
-
-        return CheckCoverage(root, Collect(root, token), index);
-    }
-
     public VerifyResult VerifyZip(
         string zipPath,
         ZipStats expected,
@@ -338,33 +313,6 @@ public sealed class ArchiveService
         using var zip = ZipFile.OpenRead(zipPath);
 
         return VerifyZip(zip, expected, checkContent, progress, token);
-    }
-
-    private static VerifyResult VerifyZip(
-        ZipArchive zip,
-        ZipStats expected,
-        bool checkContent,
-        IProgress<OperationProgress>? progress,
-        CancellationToken token)
-    {
-        if (zip.Entries.Count != expected.Count)
-        {
-            return new(false, Strings.Format_Archive_EntryCountMismatch(zip.Entries.Count, expected.Count));
-        }
-
-        long bytes = 0;
-
-        foreach (var entry in zip.Entries)
-        {
-            bytes += entry.Length;
-        }
-
-        if (bytes != expected.Bytes)
-        {
-            return new(false, Strings.Format_Archive_SizeMismatch(SizeFormatter.Format(bytes), SizeFormatter.Format(expected.Bytes)));
-        }
-
-        return checkContent ? VerifyContent(zip, progress, token) : new(true, string.Empty);
     }
 
     public void DeleteDirectoryToRecycleBin(string path, bool showUi)
@@ -381,92 +329,6 @@ public sealed class ArchiveService
         }
 
         RecycleBin.DeleteSilent(path);
-    }
-
-    private static void DeleteCoveredSource(string root, ArchiveContent content, ArchiveIndex index, CancellationToken token)
-    {
-        var directories = new HashSet<string>(StringComparer.Ordinal) { root };
-        var rootPrefix = Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar;
-        foreach (var path in content.EmptyDirectories.Concat(content.Files.Select(Path.GetDirectoryName).OfType<string>()))
-        {
-            for (var directory = path;
-                 directory is not null && directory.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase) && directories.Add(directory);
-                 directory = Path.GetDirectoryName(directory))
-            {
-                token.ThrowIfCancellationRequested();
-            }
-        }
-
-        var order = directories.OrderBy(static path => path.Length).ToArray();
-        foreach (var directory in order)
-        {
-            token.ThrowIfCancellationRequested();
-            EnsureRegularDirectory(directory);
-        }
-
-        var prefix = Prefix(root);
-        var buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
-        try
-        {
-            foreach (var file in content.Files)
-            {
-                token.ThrowIfCancellationRequested();
-                DeleteCoveredFile(file, index.Stamp(Relative(prefix, file)), buffer, token);
-            }
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(buffer);
-        }
-
-        foreach (var directory in order.Reverse())
-        {
-            token.ThrowIfCancellationRequested();
-            EnsureRegularDirectory(directory);
-            Directory.Delete(directory);
-        }
-    }
-
-    private static void DeleteCoveredFile(string path, ZipEntryStamp stamp, byte[] buffer, CancellationToken token)
-    {
-        using var handle = CacheFileAccess.OpenFileForReadAndDelete(path);
-        var attributes = File.GetAttributes(handle);
-        var streams = new List<string>();
-        if ((attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0
-            || !CollectAlternateStreams(path, false, streams)
-            || streams.Count > 0)
-        {
-            throw new IOException(Strings.Format_Archive_FileTypeOrStreamsChanged(path));
-        }
-
-        using var source = new FileStream(handle, FileAccess.Read);
-        var crc = new Crc32();
-        int bytes;
-        while ((bytes = source.Read(buffer)) > 0)
-        {
-            token.ThrowIfCancellationRequested();
-            crc.Append(buffer.AsSpan(0, bytes));
-        }
-
-        if (source.Length != stamp.Length || crc.GetCurrentHashAsUInt32() != stamp.Crc32)
-        {
-            throw new IOException(Strings.Format_Archive_FileContentChanged(path));
-        }
-
-        token.ThrowIfCancellationRequested();
-        CacheFileAccess.Delete(handle, path);
-    }
-
-    private static void EnsureRegularDirectory(string directory)
-    {
-        var attributes = File.GetAttributes(directory);
-        var streams = new List<string>();
-        if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != FileAttributes.Directory
-            || !CollectAlternateStreams(directory, true, streams)
-            || streams.Count > 0)
-        {
-            throw new IOException(Strings.Format_Archive_DirectoryChanged(directory));
-        }
     }
 
     public void SafeDelete(string path)
@@ -565,7 +427,16 @@ public sealed class ArchiveService
 
                 var rel = Relative(prefix, file);
 
-                if (ContentMismatch(index.Stamp(rel), file, buffer, completed, rel, ref totalRead, ref reportedBytes, progress, token) is { } mismatch)
+                if (ContentMismatch(
+                    index.Stamp(rel),
+                    file,
+                    buffer,
+                    completed,
+                    rel,
+                    ref totalRead,
+                    ref reportedBytes,
+                    progress,
+                    token) is { } mismatch)
                 {
                     return new(false, mismatch);
                 }
@@ -583,6 +454,148 @@ public sealed class ArchiveService
         }
 
         return new(true, string.Empty);
+    }
+
+    private VerifyResult VerifyCoverage(
+        string root,
+        ArchiveIndex index,
+        IProgress<OperationProgress>? progress,
+        Action<int, long>? onTotals,
+        CancellationToken token,
+        out ArchiveContent content)
+    {
+        content = Collect(root, token);
+
+        if (CheckCoverage(root, content, index) is { Ok: false } coverage)
+        {
+            return coverage;
+        }
+
+        onTotals?.Invoke(content.Files.Count, content.Bytes);
+
+        if (CheckContent(root, content, index, progress, token) is { Ok: false } rewritten)
+        {
+            return rewritten;
+        }
+
+        return CheckCoverage(root, Collect(root, token), index);
+    }
+
+    private static VerifyResult VerifyZip(
+        ZipArchive zip,
+        ZipStats expected,
+        bool checkContent,
+        IProgress<OperationProgress>? progress,
+        CancellationToken token)
+    {
+        if (zip.Entries.Count != expected.Count)
+        {
+            return new(false, Strings.Format_Archive_EntryCountMismatch(zip.Entries.Count, expected.Count));
+        }
+
+        long bytes = 0;
+
+        foreach (var entry in zip.Entries)
+        {
+            bytes += entry.Length;
+        }
+
+        if (bytes != expected.Bytes)
+        {
+            return new(false, Strings.Format_Archive_SizeMismatch(SizeFormatter.Format(bytes), SizeFormatter.Format(expected.Bytes)));
+        }
+
+        return checkContent ? VerifyContent(zip, progress, token) : new(true, string.Empty);
+    }
+
+    private static void DeleteCoveredSource(string root, ArchiveContent content, ArchiveIndex index, CancellationToken token)
+    {
+        var directories = new HashSet<string>(StringComparer.Ordinal)
+        {
+            root,
+        };
+
+        var rootPrefix = Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar;
+        foreach (var path in content.EmptyDirectories.Concat(content.Files.Select(Path.GetDirectoryName).OfType<string>()))
+        {
+            for (var directory = path;
+                directory is not null && directory.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase) && directories.Add(directory);
+                directory = Path.GetDirectoryName(directory))
+            {
+                token.ThrowIfCancellationRequested();
+            }
+        }
+
+        var order = directories.OrderBy(static path => path.Length).ToArray();
+        foreach (var directory in order)
+        {
+            token.ThrowIfCancellationRequested();
+            EnsureRegularDirectory(directory);
+        }
+
+        var prefix = Prefix(root);
+        var buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
+        try
+        {
+            foreach (var file in content.Files)
+            {
+                token.ThrowIfCancellationRequested();
+                DeleteCoveredFile(file, index.Stamp(Relative(prefix, file)), buffer, token);
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+
+        foreach (var directory in order.Reverse())
+        {
+            token.ThrowIfCancellationRequested();
+            EnsureRegularDirectory(directory);
+            Directory.Delete(directory);
+        }
+    }
+
+    private static void DeleteCoveredFile(string path, ZipEntryStamp stamp, byte[] buffer, CancellationToken token)
+    {
+        using var handle = CacheFileAccess.OpenFileForReadAndDelete(path);
+        var attributes = File.GetAttributes(handle);
+        var streams = new List<string>();
+        if ((attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0
+            || !CollectAlternateStreams(path, false, streams)
+            || streams.Count > 0)
+        {
+            throw new IOException(Strings.Format_Archive_FileTypeOrStreamsChanged(path));
+        }
+
+        using var source = new FileStream(handle, FileAccess.Read);
+        var crc = new Crc32();
+        int bytes;
+        while ((bytes = source.Read(buffer)) > 0)
+        {
+            token.ThrowIfCancellationRequested();
+            crc.Append(buffer.AsSpan(0, bytes));
+        }
+
+        if (source.Length != stamp.Length || crc.GetCurrentHashAsUInt32() != stamp.Crc32)
+        {
+            throw new IOException(Strings.Format_Archive_FileContentChanged(path));
+        }
+
+        token.ThrowIfCancellationRequested();
+        CacheFileAccess.Delete(handle, path);
+    }
+
+    private static void EnsureRegularDirectory(string directory)
+    {
+        var attributes = File.GetAttributes(directory);
+        var streams = new List<string>();
+        if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != FileAttributes.Directory
+            || !CollectAlternateStreams(directory, true, streams)
+            || streams.Count > 0)
+        {
+            throw new IOException(Strings.Format_Archive_DirectoryChanged(directory));
+        }
     }
 
     private static void ReadDirectory(

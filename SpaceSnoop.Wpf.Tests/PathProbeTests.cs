@@ -11,38 +11,6 @@ namespace SpaceSnoop.Wpf.Tests;
 [NonParallelizable]
 public class PathProbeTests
 {
-    [TestCase("", PathProbeStatus.Empty)]
-    [TestCase("   ", PathProbeStatus.Empty)]
-    [TestCase(@"\\", PathProbeStatus.IncompleteUnc)]
-    [TestCase(@"\\server", PathProbeStatus.IncompleteUnc)]
-    [TestCase(@"\\server\", PathProbeStatus.IncompleteUnc)]
-    [TestCase("//server/", PathProbeStatus.IncompleteUnc)]
-    public async Task Пустой_и_неполный_UNC_возвращаются_мгновенно_без_вызова_файловой_системы(string path, PathProbeStatus expected)
-    {
-        var calls = 0;
-        var previous = PathProbe.DirectoryExists;
-        PathProbe.DirectoryExists = _ =>
-        {
-            Interlocked.Increment(ref calls);
-            return true;
-        };
-
-        try
-        {
-            var result = await PathProbe.CheckAsync(path);
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(result.Status, Is.EqualTo(expected));
-                Assert.That(Volatile.Read(ref calls), Is.Zero);
-            }
-        }
-        finally
-        {
-            PathProbe.DirectoryExists = previous;
-        }
-    }
-
     [Test]
     public async Task Зависший_корень_ограничивает_очередь_одним_активным_вызовом_и_завершается_по_таймауту()
     {
@@ -80,7 +48,7 @@ public class PathProbeTests
         try
         {
             var tasks = Enumerable.Range(0, 20)
-                .Select(i => PathProbe.CheckAsync($@"\\hung-nas\share\dir{i}", HungProbe, timeoutMs: 80))
+                .Select(i => PathProbe.CheckAsync($@"\\hung-nas\share\dir{i}", HungProbe, 80))
                 .ToArray();
 
             var results = await Task.WhenAll(tasks).WaitAsync(TimeSpan.FromSeconds(5));
@@ -91,36 +59,6 @@ public class PathProbeTests
                 Assert.That(Volatile.Read(ref calls), Is.EqualTo(1));
                 Assert.That(results.All(static r => r.Status == PathProbeStatus.TimedOut), Is.True);
             }
-        }
-        finally
-        {
-            release.Set();
-        }
-    }
-
-    [Test]
-    public async Task Отмена_токеном_мгновенно_возвращает_Cancelled()
-    {
-        using var entered = new ManualResetEventSlim();
-        using var release = new ManualResetEventSlim();
-        using var cts = new CancellationTokenSource();
-
-        bool HungProbe(string _)
-        {
-            entered.Set();
-            release.Wait(TimeSpan.FromSeconds(10));
-            return true;
-        }
-
-        try
-        {
-            var task = PathProbe.CheckAsync(@"\\slow-nas\share\folder", HungProbe, timeoutMs: 5000, cts.Token);
-            Assert.That(entered.Wait(TimeSpan.FromSeconds(5)), Is.True);
-
-            await cts.CancelAsync();
-            var result = await task.WaitAsync(TimeSpan.FromSeconds(2));
-
-            Assert.That(result.Status, Is.EqualTo(PathProbeStatus.Cancelled));
         }
         finally
         {
@@ -156,15 +94,15 @@ public class PathProbeTests
 
         try
         {
-            var task1 = PathProbe.CheckAsync($@"\\{root}\share\step1", SequencedProbe, timeoutMs: 5000);
+            var task1 = PathProbe.CheckAsync($@"\\{root}\share\step1", SequencedProbe, 5000);
             Assert.That(firstEntered.Wait(TimeSpan.FromSeconds(5)), Is.True);
 
-            var task2 = PathProbe.CheckAsync($@"\\{root}\share\step2", SequencedProbe, timeoutMs: 5000, cts2.Token);
-            var task3 = PathProbe.CheckAsync($@"\\{root}\share\step3-missing", SequencedProbe, timeoutMs: 5000);
+            var task2 = PathProbe.CheckAsync($@"\\{root}\share\step2", SequencedProbe, 5000, cts2.Token);
+            var task3 = PathProbe.CheckAsync($@"\\{root}\share\step3-missing", SequencedProbe, 5000);
             await cts2.CancelAsync();
 
             var cancelledResult = await task2.WaitAsync(TimeSpan.FromSeconds(2));
-            var task4 = PathProbe.CheckAsync($@"\\{root}\share\step4", SequencedProbe, timeoutMs: 5000);
+            var task4 = PathProbe.CheckAsync($@"\\{root}\share\step4", SequencedProbe, 5000);
 
             firstRelease.Set();
 
@@ -183,9 +121,7 @@ public class PathProbeTests
                     Is.EqualTo(
                         new[]
                         {
-                            $@"\\{root}\share\step1",
-                            $@"\\{root}\share\step3-missing",
-                            $@"\\{root}\share\step4",
+                            $@"\\{root}\share\step1", $@"\\{root}\share\step3-missing", $@"\\{root}\share\step4",
                         }));
             }
         }
@@ -228,10 +164,11 @@ public class PathProbeTests
 
             var validationTask = SyncProfileValidation.RefuseSchedulingAsync(
                 () => ($@"\\{root}\share\val-left", $@"\\{root}\share\val-right", false),
-                timeoutMs: 80,
+                80,
                 CancellationToken.None);
-            var overviewTask = OverviewPipeline.ClassifyAsync(profile, timeoutMs: 80, CancellationToken.None);
-            var scanTask = ScanTargetProbe.CheckAsync($@"\\{root}\share\scan", timeoutMs: 80, CancellationToken.None);
+
+            var overviewTask = OverviewPipeline.ClassifyAsync(profile, 80, CancellationToken.None);
+            var scanTask = ScanTargetProbe.CheckAsync($@"\\{root}\share\scan", 80, CancellationToken.None);
 
             Assert.That(entered.Wait(TimeSpan.FromSeconds(5)), Is.True);
 
@@ -255,6 +192,68 @@ public class PathProbeTests
             release.Set();
             PathProbe.DirectoryExists = previousProbe;
             ScanTargetProbe.DirectoryExists = previousScanProbe;
+        }
+    }
+
+    [Test]
+    public async Task Отмена_токеном_мгновенно_возвращает_Cancelled()
+    {
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        using var cts = new CancellationTokenSource();
+
+        bool HungProbe(string _)
+        {
+            entered.Set();
+            release.Wait(TimeSpan.FromSeconds(10));
+            return true;
+        }
+
+        try
+        {
+            var task = PathProbe.CheckAsync(@"\\slow-nas\share\folder", HungProbe, 5000, cts.Token);
+            Assert.That(entered.Wait(TimeSpan.FromSeconds(5)), Is.True);
+
+            await cts.CancelAsync();
+            var result = await task.WaitAsync(TimeSpan.FromSeconds(2));
+
+            Assert.That(result.Status, Is.EqualTo(PathProbeStatus.Cancelled));
+        }
+        finally
+        {
+            release.Set();
+        }
+    }
+
+    [TestCase("", PathProbeStatus.Empty)]
+    [TestCase("   ", PathProbeStatus.Empty)]
+    [TestCase(@"\\", PathProbeStatus.IncompleteUnc)]
+    [TestCase(@"\\server", PathProbeStatus.IncompleteUnc)]
+    [TestCase(@"\\server\", PathProbeStatus.IncompleteUnc)]
+    [TestCase("//server/", PathProbeStatus.IncompleteUnc)]
+    public async Task Пустой_и_неполный_UNC_возвращаются_мгновенно_без_вызова_файловой_системы(string path, PathProbeStatus expected)
+    {
+        var calls = 0;
+        var previous = PathProbe.DirectoryExists;
+        PathProbe.DirectoryExists = _ =>
+        {
+            Interlocked.Increment(ref calls);
+            return true;
+        };
+
+        try
+        {
+            var result = await PathProbe.CheckAsync(path);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(result.Status, Is.EqualTo(expected));
+                Assert.That(Volatile.Read(ref calls), Is.Zero);
+            }
+        }
+        finally
+        {
+            PathProbe.DirectoryExists = previous;
         }
     }
 }

@@ -13,40 +13,6 @@ namespace SpaceSnoop.Wpf.Tests;
 public class SyncLedgerFreeSpaceTests
 {
     [Test]
-    public async Task Свободное_место_приёмника_приходит_в_подсказку_после_чтения_в_фоне()
-    {
-        var page = CreatePage();
-        var root = Path.GetPathRoot(Path.GetTempPath())!;
-        var left = Path.Combine(root, "SpaceSnoopMissing", "Left");
-        var right = Path.Combine(root, "SpaceSnoopMissing", "Right");
-        var comparison = new DirectoryComparison(string.Empty, string.Empty);
-        comparison.Files.Add(
-            new("a.bin", "a.bin")
-            {
-                Status = ComparisonStatus.LeftOnly,
-                LeftSize = 1024,
-            });
-
-        var hinted = new TaskCompletionSource();
-        page.Ledger.PropertyChanged += OnLedgerChanged;
-        page.Setup.LeftPath = left;
-        page.Setup.RightPath = right;
-        page.Operations.AdoptComparison(new(left, right, comparison));
-
-        await hinted.Task.WaitAsync(TimeSpan.FromSeconds(10));
-
-        Assert.That(page.Ledger.PlanVolumeHint, Does.Contain("Свободно").And.Not.Contain("неизвестно"));
-
-        void OnLedgerChanged(object? sender, PropertyChangedEventArgs e)
-        {
-            if (e.PropertyName == nameof(SyncLedgerViewModel.PlanVolumeHint) && !page.Ledger.PlanVolumeHint.Contains("неизвестно"))
-            {
-                hinted.TrySetResult();
-            }
-        }
-    }
-
-    [Test]
     public async Task Подсказки_плана_не_вызывают_SupportsRecycleBin_на_потоке_UI_и_обновляются_из_фона()
     {
         var page = CreatePage();
@@ -136,7 +102,11 @@ public class SyncLedgerFreeSpaceTests
         for (var index = 0; index < 250; index++)
         {
             var name = $"old-{index}.bin";
-            comparison.Files.Add(new(name, name) { Status = ComparisonStatus.RightOnly });
+            comparison.Files.Add(
+                new(name, name)
+                {
+                    Status = ComparisonStatus.RightOnly,
+                });
         }
 
         var fileProbes = 0;
@@ -164,13 +134,50 @@ public class SyncLedgerFreeSpaceTests
             release.Set();
             await pending;
 
-            Assert.That(fileProbes, Is.EqualTo(1));
-            Assert.That(page.Ledger.HasResult, Is.False);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(fileProbes, Is.EqualTo(1));
+                Assert.That(page.Ledger.HasResult, Is.False);
+            }
         }
         finally
         {
             release.Set();
             SyncPlanNarrative.SupportsRecycleBin = previousProbe;
+        }
+    }
+
+    [Test]
+    public async Task Свободное_место_приёмника_приходит_в_подсказку_после_чтения_в_фоне()
+    {
+        var page = CreatePage();
+        var root = Path.GetPathRoot(Path.GetTempPath())!;
+        var left = Path.Combine(root, "SpaceSnoopMissing", "Left");
+        var right = Path.Combine(root, "SpaceSnoopMissing", "Right");
+        var comparison = new DirectoryComparison(string.Empty, string.Empty);
+        comparison.Files.Add(
+            new("a.bin", "a.bin")
+            {
+                Status = ComparisonStatus.LeftOnly,
+                LeftSize = 1024,
+            });
+
+        var hinted = new TaskCompletionSource();
+        page.Ledger.PropertyChanged += OnLedgerChanged;
+        page.Setup.LeftPath = left;
+        page.Setup.RightPath = right;
+        page.Operations.AdoptComparison(new(left, right, comparison));
+
+        await hinted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.That(page.Ledger.PlanVolumeHint, Does.Contain("Свободно").And.Not.Contain("неизвестно"));
+
+        void OnLedgerChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(SyncLedgerViewModel.PlanVolumeHint) && !page.Ledger.PlanVolumeHint.Contains("неизвестно"))
+            {
+                hinted.TrySetResult();
+            }
         }
     }
 

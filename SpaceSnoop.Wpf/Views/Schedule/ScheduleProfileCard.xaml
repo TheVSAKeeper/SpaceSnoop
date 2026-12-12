@@ -88,11 +88,11 @@
                                       ToolTip="{x:Static l:Strings.Schedule_Card_SelectTip}"
                                       AutomationProperties.Name="{x:Static l:Strings.Schedule_Card_SelectName}" />
                             <icons:VectorIcon Kind="{Binding StatusIconKind}"
-                                                      Width="16"
-                                                      Height="16"
-                                                      VerticalAlignment="Center"
-                                                      Margin="0,0,10,0"
-                                                      Foreground="{DynamicResource Fg.Muted}" />
+                                              Width="16"
+                                              Height="16"
+                                              VerticalAlignment="Center"
+                                              Margin="0,0,10,0"
+                                              Foreground="{DynamicResource Fg.Muted}" />
                             <TextBlock Text="{Binding DisplayName}"
                                        VerticalAlignment="Center"
                                        FontWeight="{DynamicResource Font.Weight.SemiBold}"
@@ -141,11 +141,11 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <icons:VectorIcon Grid.Column="0"
-                                                      Glyph="{x:Static icons:IconKind.TriangleAlert}"
-                                                      Width="15"
-                                                      Height="15"
-                                                      VerticalAlignment="Top"
-                                                      Margin="0,1,9,0">
+                                              Glyph="{x:Static icons:IconKind.TriangleAlert}"
+                                              Width="15"
+                                              Height="15"
+                                              VerticalAlignment="Top"
+                                              Margin="0,1,9,0">
                                 <icons:VectorIcon.Style>
                                     <Style TargetType="icons:VectorIcon">
                                         <Setter Property="Foreground"
@@ -179,12 +179,12 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <icons:VectorIcon Grid.Column="0"
-                                                      Glyph="{x:Static icons:IconKind.TriangleAlert}"
-                                                      Width="15"
-                                                      Height="15"
-                                                      VerticalAlignment="Top"
-                                                      Margin="0,1,9,0"
-                                                      Foreground="{DynamicResource State.WarningText}" />
+                                              Glyph="{x:Static icons:IconKind.TriangleAlert}"
+                                              Width="15"
+                                              Height="15"
+                                              VerticalAlignment="Top"
+                                              Margin="0,1,9,0"
+                                              Foreground="{DynamicResource State.WarningText}" />
                             <TextBlock Grid.Column="1"
                                        Text="{x:Static l:Strings.Schedule_Card_StaleNotice}"
                                        TextWrapping="Wrap"
@@ -232,10 +232,10 @@
                                 Margin="0,0,8,0">
                             <StackPanel Orientation="Horizontal">
                                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.Play}"
-                                                          Width="13"
-                                                          Height="13"
-                                                          VerticalAlignment="Center"
-                                                          Margin="0,0,6,0" />
+                                                  Width="13"
+                                                  Height="13"
+                                                  VerticalAlignment="Center"
+                                                  Margin="0,0,6,0" />
                                 <TextBlock Text="{x:Static l:Strings.Schedule_Card_RunNow}" />
                             </StackPanel>
                         </Button>
@@ -246,10 +246,10 @@
                                 Margin="0,0,8,0">
                             <StackPanel Orientation="Horizontal">
                                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.Pencil}"
-                                                          Width="13"
-                                                          Height="13"
-                                                          VerticalAlignment="Center"
-                                                          Margin="0,0,6,0" />
+                                                  Width="13"
+                                                  Height="13"
+                                                  VerticalAlignment="Center"
+                                                  Margin="0,0,6,0" />
                                 <TextBlock Text="{x:Static l:Strings.Schedule_Card_Edit}" />
                             </StackPanel>
                         </Button>
@@ -262,10 +262,10 @@
                                     Visibility="{Binding ConfirmingDelete, Converter={StaticResource InverseBoolToVisibility}}">
                                 <StackPanel Orientation="Horizontal">
                                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.Trash2}"
-                                                              Width="13"
-                                                              Height="13"
-                                                              VerticalAlignment="Center"
-                                                              Margin="0,0,6,0" />
+                                                      Width="13"
+                                                      Height="13"
+                                                      VerticalAlignment="Center"
+                                                      Margin="0,0,6,0" />
                                     <TextBlock Text="{x:Static l:Strings.Schedule_Card_Delete}" />
                                 </StackPanel>
                             </Button>
@@ -276,22 +276,22 @@
                                         AutomationProperties.Name="{x:Static l:Strings.Schedule_Card_ConfirmDeleteName}"
                                         ToolTip="{x:Static l:Strings.Schedule_Card_DeleteTip}">
                                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.Check}"
-                                                              Width="15"
-                                                              Height="15"
-                                                              HorizontalAlignment="Center"
-                                                              VerticalAlignment="Center"
-                                                              Foreground="{DynamicResource State.SuccessText}" />
+                                                      Width="15"
+                                                      Height="15"
+                                                      HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center"
+                                                      Foreground="{DynamicResource State.SuccessText}" />
                                 </Button>
                                 <Button Style="{StaticResource Button.Icon}"
                                         Command="{Binding CancelDeleteCommand}"
                                         AutomationProperties.Name="{x:Static l:Strings.Schedule_Card_CancelDeleteName}"
                                         ToolTip="{x:Static l:Strings.Schedule_Card_Cancel}">
                                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.X}"
-                                                              Width="15"
-                                                              Height="15"
-                                                              HorizontalAlignment="Center"
-                                                              VerticalAlignment="Center"
-                                                              Foreground="{DynamicResource State.ErrorText}" />
+                                                      Width="15"
+                                                      Height="15"
+                                                      HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center"
+                                                      Foreground="{DynamicResource State.ErrorText}" />
                                 </Button>
                             </StackPanel>
                         </Grid>
@@ -327,8 +327,8 @@
                                 Padding="10,6"
                                 Margin="8,0,0,0">
                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.FolderOpen}"
-                                                      Width="14"
-                                                      Height="14" />
+                                              Width="14"
+                                              Height="14" />
                         </Button>
                     </Grid>
 
@@ -350,8 +350,8 @@
                                 Padding="10,6"
                                 Margin="8,0,0,0">
                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.FolderOpen}"
-                                                      Width="14"
-                                                      Height="14" />
+                                              Width="14"
+                                              Height="14" />
                         </Button>
                     </Grid>
 
@@ -390,12 +390,12 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <icons:VectorIcon Grid.Column="0"
-                                                      Glyph="{x:Static icons:IconKind.TriangleAlert}"
-                                                      Width="15"
-                                                      Height="15"
-                                                      VerticalAlignment="Top"
-                                                      Margin="0,1,9,0"
-                                                      Foreground="{DynamicResource State.ErrorText}" />
+                                              Glyph="{x:Static icons:IconKind.TriangleAlert}"
+                                              Width="15"
+                                              Height="15"
+                                              VerticalAlignment="Top"
+                                              Margin="0,1,9,0"
+                                              Foreground="{DynamicResource State.ErrorText}" />
                             <TextBlock Grid.Column="1"
                                        Text="{Binding MirrorWarningText}"
                                        TextWrapping="Wrap"
@@ -452,10 +452,10 @@
                                 Padding="16,6">
                             <StackPanel Orientation="Horizontal">
                                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.Check}"
-                                                          Width="14"
-                                                          Height="14"
-                                                          VerticalAlignment="Center"
-                                                          Margin="0,0,6,0" />
+                                                  Width="14"
+                                                  Height="14"
+                                                  VerticalAlignment="Center"
+                                                  Margin="0,0,6,0" />
                                 <TextBlock Text="{x:Static l:Strings.Schedule_Card_Save}" />
                             </StackPanel>
                         </Button>

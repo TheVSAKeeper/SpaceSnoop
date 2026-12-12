@@ -110,7 +110,10 @@ public sealed partial class UpdateSettingsSectionViewModel
     }
 
     [RelayCommand]
-    private Task CancelDownloadAsync(CancellationToken cancellationToken) => CancelInstallAsync(cancellationToken);
+    private Task CancelDownloadAsync(CancellationToken cancellationToken)
+    {
+        return CancelInstallAsync(cancellationToken);
+    }
 
     [RelayCommand(CanExecute = nameof(CanInstall))]
     private async Task InstallUpdateAsync()
@@ -120,7 +123,8 @@ public sealed partial class UpdateSettingsSectionViewModel
         var isPrepared = pending is not null;
 
         if (!await ConfirmInstallAsync(candidate, pending, isPrepared).ConfigureAwait(true)
-            || candidate != Coordinator.Candidate || pending != Coordinator.PreparedUpdate)
+            || candidate != Coordinator.Candidate
+            || pending != Coordinator.PreparedUpdate)
         {
             return;
         }
@@ -247,7 +251,10 @@ public sealed partial class UpdateSettingsSectionViewModel
         }
     }
 
-    private bool CanInstall() => !IsBusy && Coordinator.IsUpdatable && (Candidate is not null || Pending is not null);
+    private bool CanInstall()
+    {
+        return !IsBusy && Coordinator.IsUpdatable && (Candidate is not null || Pending is not null);
+    }
 
     private bool IsDisposed()
     {

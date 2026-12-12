@@ -27,9 +27,9 @@
         </StackPanel.ToolTip>
 
         <icons:VectorIcon Width="11"
-                                  Height="11"
-                                  VerticalAlignment="Center"
-                                  Margin="0,0,6,0">
+                          Height="11"
+                          VerticalAlignment="Center"
+                          Margin="0,0,6,0">
             <icons:VectorIcon.Style>
                 <Style TargetType="icons:VectorIcon">
                     <Setter Property="Kind"

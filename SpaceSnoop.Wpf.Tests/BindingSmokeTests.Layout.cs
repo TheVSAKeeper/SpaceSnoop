@@ -3,12 +3,10 @@ using KeepShell.Services.Platform;
 using KeepShell.Testing;
 using KeepShell.Views.Controls;
 using Microsoft.Extensions.DependencyInjection;
-using SpaceSnoop.Core;
 using SpaceSnoop.Wpf.Bootstrap;
 using SpaceSnoop.Wpf.Bootstrap.Gallery;
 using SpaceSnoop.Wpf.Bootstrap.Storage;
 using SpaceSnoop.Wpf.ViewModels;
-using SpaceSnoop.Wpf.ViewModels.Cleanup;
 using SpaceSnoop.Wpf.ViewModels.Overview;
 using SpaceSnoop.Wpf.ViewModels.Scan;
 using SpaceSnoop.Wpf.ViewModels.Schedule;
@@ -58,8 +56,11 @@ public partial class BindingSmokeTests
 
             Assert.That(_shell.TryNavigate(SectionKey.Scan), Is.True);
             Settle();
-            Assert.That(Descendants<ScanView>(_window).Single(), Is.SameAs(view));
-            Assert.That(map.ShowTooltipForAutomation(point)?.Content, Is.SameAs(tile));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(Descendants<ScanView>(_window).Single(), Is.SameAs(view));
+                Assert.That(map.ShowTooltipForAutomation(point)?.Content, Is.SameAs(tile));
+            }
         }
         finally
         {
@@ -78,13 +79,22 @@ public partial class BindingSmokeTests
         {
             DataContext = _services.GetRequiredService<SyncViewModel>(),
         };
-        using var host = VisualTestHost.Show(new Window { Content = row }, width, 240);
+
+        using var host = VisualTestHost.Show(
+            new()
+            {
+                Content = row,
+            },
+            width,
+            240);
+
         var fields = Descendants<TextBox>(row).Where(static box => box.IsVisible).ToArray();
         Assert.That(fields, Has.Length.EqualTo(2));
         var left = fields.Single(static box => Equals(box.ToolTip, "Каталог слева"));
         var right = fields.Single(static box => Equals(box.ToolTip, "Каталог справа"));
-        var direction = Descendants<Button>(row).Single(static button =>
-            AutomationProperties.GetName(button)?.StartsWith("Направление:", StringComparison.Ordinal) == true);
+        var direction = Descendants<Button>(row)
+            .Single(static button =>
+                AutomationProperties.GetName(button)?.StartsWith("Направление:", StringComparison.Ordinal) == true);
 
         var leftBounds = left.TransformToAncestor(row).TransformBounds(new(left.RenderSize));
         var rightBounds = right.TransformToAncestor(row).TransformBounds(new(right.RenderSize));
@@ -207,10 +217,12 @@ public partial class BindingSmokeTests
                     wideBounds.Select(static rect => Math.Round(rect.Top)).Distinct().Count(),
                     Is.EqualTo(1),
                     "На ширине 1280 px кнопки шапки «Профили» не должны переноситься на вторую строку.");
+
                 Assert.That(
                     headingBounds.Right,
                     Is.LessThanOrEqualTo(wideBounds[0].Left + 1),
                     "На ширине 1280 px заголовок и кнопки шапки «Профили» должны стоять в одной строке.");
+
                 Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
             }
         }
@@ -246,7 +258,7 @@ public partial class BindingSmokeTests
             Assert.That(_shell.TryNavigate(SectionKey.Scan), Is.True, "Страница «Сканирование» не открылась.");
             Settle();
             var scanView = Descendant<ScanView>(_window) ?? throw new InvalidOperationException("Страница скана не найдена.");
-            AssertSegmentedWithin(scanView, expectedCount: 1, "Сканирование");
+            AssertSegmentedWithin(scanView, 1, "Сканирование");
 
             Assert.That(_shell.TryNavigate(SectionKey.Sync), Is.True, "Страница «Синхронизация» не открылась.");
             sync.Setup.SelectedModeIndex = 2;
@@ -261,7 +273,7 @@ public partial class BindingSmokeTests
                 var moreContent = (FrameworkElement)(morePopup.Child ?? throw new InvalidOperationException("Содержимое панели «Ещё» не построено."));
                 moreContent.UpdateLayout();
                 Settle();
-                AssertSegmentedWithin(moreContent, expectedCount: 3, "Синхронизация – Ещё");
+                AssertSegmentedWithin(moreContent, 3, "Синхронизация – Ещё");
             }
             finally
             {
@@ -284,7 +296,7 @@ public partial class BindingSmokeTests
                 var rowPopupContent = (FrameworkElement)(rowPopup.Child ?? throw new InvalidOperationException("Содержимое всплывающей панели строки профиля не построено."));
                 rowPopupContent.UpdateLayout();
                 Settle();
-                AssertSegmentedWithin(rowPopupContent, expectedCount: 2, "Обзор – строка профиля");
+                AssertSegmentedWithin(rowPopupContent, 2, "Обзор – строка профиля");
             }
             finally
             {
@@ -296,11 +308,11 @@ public partial class BindingSmokeTests
             VisualTestHost.Run(() => GalleryStates.ApplyPageAsync(SectionKey.Cleanup, GalleryStates.Idle, _services, _fixture));
             Settle();
             var cleanupView = Descendant<CleanupView>(_window) ?? throw new InvalidOperationException("Страница очистки не найдена.");
-            AssertSegmentedWithin(cleanupView, expectedCount: 1, "Очистка – вкладки");
+            AssertSegmentedWithin(cleanupView, 1, "Очистка – вкладки");
 
             VisualTestHost.Run(() => GalleryStates.ApplyPageAsync(SectionKey.Cleanup, GalleryStates.Development, _services, _fixture));
             Settle();
-            AssertSegmentedWithin(cleanupView, expectedCount: 2, "Очистка – разработка");
+            AssertSegmentedWithin(cleanupView, 2, "Очистка – разработка");
             GalleryStates.ResetPage(SectionKey.Cleanup, GalleryStates.Development, _services);
             Settle();
 
@@ -315,7 +327,7 @@ public partial class BindingSmokeTests
             try
             {
                 var scheduleView = Descendant<ScheduleView>(_window) ?? throw new InvalidOperationException("Страница расписания не найдена.");
-                AssertSegmentedWithin(scheduleView, expectedCount: 6, "Расписание – пакетная панель и карточка профиля");
+                AssertSegmentedWithin(scheduleView, 6, "Расписание – пакетная панель и карточка профиля");
             }
             finally
             {
@@ -340,7 +352,7 @@ public partial class BindingSmokeTests
                 var batchView = Descendant<BatchCreateProfilesDialogView>(_window) ?? throw new InvalidOperationException("Диалог создания пачки профилей не показан.");
                 var dialogBounds = batchView.TransformToAncestor(_window).TransformBounds(new(batchView.RenderSize));
                 Assert.That(dialogBounds.Right, Is.LessThanOrEqualTo(_window.ActualWidth + 1), "Диалог пачки профилей выходит за правый край окна.");
-                AssertSegmentedWithin(batchView, expectedCount: 2, "Диалог создания пачки профилей");
+                AssertSegmentedWithin(batchView, 2, "Диалог создания пачки профилей");
             }
             finally
             {
@@ -468,8 +480,14 @@ public partial class BindingSmokeTests
             var label = string.IsNullOrEmpty(name) ? scope : $"{scope} ({name})";
             var bounds = listBox.TransformToAncestor(container).TransformBounds(new(listBox.RenderSize));
 
-            Assert.That(bounds.Left, Is.GreaterThanOrEqualTo(-0.5), $"Переключатель «{label}» уходит за левый край.");
-            Assert.That(bounds.Right, Is.LessThanOrEqualTo(container.ActualWidth + 1), $"Переключатель «{label}» выходит за правый край ({bounds.Right:F1} > {container.ActualWidth:F1}).");
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(bounds.Left, Is.GreaterThanOrEqualTo(-0.5), $"Переключатель «{label}» уходит за левый край.");
+                Assert.That(
+                    bounds.Right,
+                    Is.LessThanOrEqualTo(container.ActualWidth + 1),
+                    $"Переключатель «{label}» выходит за правый край ({bounds.Right:F1} > {container.ActualWidth:F1}).");
+            }
 
             var items = Descendants<ListBoxItem>(listBox).Where(static item => item.IsVisible).ToArray();
             Assert.That(items, Is.Not.Empty, $"У переключателя «{label}» не отрисованы сегменты.");
@@ -477,8 +495,14 @@ public partial class BindingSmokeTests
             foreach (var item in items)
             {
                 var itemBounds = item.TransformToAncestor(container).TransformBounds(new(item.RenderSize));
-                Assert.That(itemBounds.Left, Is.GreaterThanOrEqualTo(-0.5), $"Сегмент переключателя «{label}» уходит за левый край.");
-                Assert.That(itemBounds.Right, Is.LessThanOrEqualTo(container.ActualWidth + 1), $"Сегмент переключателя «{label}» выходит за правый край ({itemBounds.Right:F1} > {container.ActualWidth:F1}).");
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(itemBounds.Left, Is.GreaterThanOrEqualTo(-0.5), $"Сегмент переключателя «{label}» уходит за левый край.");
+                    Assert.That(
+                        itemBounds.Right,
+                        Is.LessThanOrEqualTo(container.ActualWidth + 1),
+                        $"Сегмент переключателя «{label}» выходит за правый край ({itemBounds.Right:F1} > {container.ActualWidth:F1}).");
+                }
             }
         }
     }

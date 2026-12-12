@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SpaceSnoop.Wpf.Bootstrap;
 using SpaceSnoop.Wpf.Bootstrap.Storage;
 using SpaceSnoop.Wpf.ViewModels.Scan;
+using System.ComponentModel;
 
 namespace SpaceSnoop.Wpf.Tests;
 
@@ -24,8 +25,11 @@ public class ScanTipsTests
 
         restarted.OnScanCompleted();
 
-        Assert.That(restarted.Title, Is.Not.Empty.And.Not.EqualTo(firstSession.Title));
-        Assert.That(restarted.Counter, Does.StartWith("Совет 2 из "));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(restarted.Title, Is.Not.Empty.And.Not.EqualTo(firstSession.Title));
+            Assert.That(restarted.Counter, Does.StartWith("Совет 2 из "));
+        }
     }
 
     [Test]
@@ -38,9 +42,12 @@ public class ScanTipsTests
         var shown = tips.Title;
         tips.OnScanCompleted();
 
-        Assert.That(shown, Is.Not.Empty);
-        Assert.That(tips.Title, Is.EqualTo(shown));
-        Assert.That(tips.Counter, Does.StartWith("Совет 1 из "));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(shown, Is.Not.Empty);
+            Assert.That(tips.Title, Is.EqualTo(shown));
+            Assert.That(tips.Counter, Does.StartWith("Совет 1 из "));
+        }
     }
 
     [Test]
@@ -83,8 +90,11 @@ public class ScanTipsTests
         for (var index = 0; index < titles.Length; index++)
         {
             tips.OnScanCompleted();
-            Assert.That(tips.Title, Is.EqualTo(titles[index]));
-            Assert.That(tips.Counter, Is.EqualTo($"Совет {index + 1} из 3"));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(tips.Title, Is.EqualTo(titles[index]));
+                Assert.That(tips.Counter, Is.EqualTo($"Совет {index + 1} из 3"));
+            }
 
             tips.DismissCommand.Execute(null);
             Assert.That(tips.IsVisible, Is.False);
@@ -177,7 +187,7 @@ public class ScanTipsPageTests
             _scan.PropertyChanged -= StopWhenScanning;
         }
 
-        void StopWhenScanning(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        void StopWhenScanning(object? sender, PropertyChangedEventArgs e)
         {
             if (e.PropertyName == nameof(ScanViewModel.IsScanning) && _scan.IsScanning)
             {
@@ -195,6 +205,27 @@ public class ScanTipsPageTests
         {
             Assert.That(_scan.HasResult, Is.True);
             Assert.That(_scan.Tips.Counter, Does.StartWith("Совет 1 из "));
+        }
+    }
+
+    [Test]
+    public void Пока_открыта_карточка_первого_запуска_команды_выбора_и_запуска_неактивны_до_закрытия()
+    {
+        _scan.FirstRun.ShowForAutomation(false);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_scan.StartCommand.CanExecute(null), Is.False);
+            Assert.That(_scan.BrowseCommand.CanExecute(null), Is.False);
+        }
+
+        _scan.FirstRun.DismissCommand.Execute(null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_scan.FirstRun.IsVisible, Is.False);
+            Assert.That(_scan.StartCommand.CanExecute(null), Is.True);
+            Assert.That(_scan.BrowseCommand.CanExecute(null), Is.True);
         }
     }
 
@@ -222,27 +253,6 @@ public class ScanTipsPageTests
             Assert.That(_scan.FirstRun.IsVisible, Is.True);
             Assert.That(_scan.ShowTargetPicker, Is.False);
             Assert.That(_scan.Tips.Counter, Does.StartWith("Совет 1 из "));
-        }
-    }
-
-    [Test]
-    public void Пока_открыта_карточка_первого_запуска_команды_выбора_и_запуска_неактивны_до_закрытия()
-    {
-        _scan.FirstRun.ShowForAutomation(false);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(_scan.StartCommand.CanExecute(null), Is.False);
-            Assert.That(_scan.BrowseCommand.CanExecute(null), Is.False);
-        }
-
-        _scan.FirstRun.DismissCommand.Execute(null);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(_scan.FirstRun.IsVisible, Is.False);
-            Assert.That(_scan.StartCommand.CanExecute(null), Is.True);
-            Assert.That(_scan.BrowseCommand.CanExecute(null), Is.True);
         }
     }
 }

@@ -84,6 +84,22 @@ public class SyncPlanFreshnessStateTests
         }
     }
 
+    [TestCase(true, "отменён", TestName = "AfterSync_CancelledWithoutReport_NamesCancellation")]
+    [TestCase(false, "прерван ошибкой", TestName = "AfterSync_FailedWithoutReport_NamesFailure")]
+    public void AfterSync_NoReport_IsInterrupted(bool cancelled, string expected)
+    {
+        var state = default(SyncPlanFreshnessState).AfterComparison().AfterSync(null, cancelled);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(state.Freshness, Is.EqualTo(SyncPlanFreshness.Interrupted));
+            Assert.That(state.IsExecutable, Is.False);
+            Assert.That(SyncPlanFreshnessText.Refusal(state), Does.Contain(expected));
+            Assert.That(SyncPlanFreshnessText.Refusal(state), Does.Not.Contain("ошибок:"));
+            Assert.That(SyncPlanFreshnessText.Refusal(state), Does.Contain("выполните сравнение заново"));
+        }
+    }
+
     [Test]
     public void AfterSync_ReportMarkedCancelledWithFlagFalse_IsPartiallyApplied()
     {
@@ -98,22 +114,6 @@ public class SyncPlanFreshnessStateTests
             Assert.That(state.Cancelled, Is.True);
             Assert.That(state.IsExecutable, Is.False);
             Assert.That(SyncPlanFreshnessText.Refusal(state), Does.Contain("отменён"));
-        }
-    }
-
-    [TestCase(true, "отменён", TestName = "AfterSync_CancelledWithoutReport_NamesCancellation")]
-    [TestCase(false, "прерван ошибкой", TestName = "AfterSync_FailedWithoutReport_NamesFailure")]
-    public void AfterSync_NoReport_IsInterrupted(bool cancelled, string expected)
-    {
-        var state = default(SyncPlanFreshnessState).AfterComparison().AfterSync(null, cancelled);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(state.Freshness, Is.EqualTo(SyncPlanFreshness.Interrupted));
-            Assert.That(state.IsExecutable, Is.False);
-            Assert.That(SyncPlanFreshnessText.Refusal(state), Does.Contain(expected));
-            Assert.That(SyncPlanFreshnessText.Refusal(state), Does.Not.Contain("ошибок:"));
-            Assert.That(SyncPlanFreshnessText.Refusal(state), Does.Contain("выполните сравнение заново"));
         }
     }
 

@@ -40,12 +40,13 @@ public sealed partial class ScanViewModel
         {
             _logger.ScanSortFailed(exception);
             await _uiDispatcher.InvokeAsync(() =>
-            {
-                if (version == _sortVersion)
                 {
-                    _notifier.Notify(Strings.Scan_Sort_Failed, StatusSeverity.Error);
-                }
-            }).ConfigureAwait(false);
+                    if (version == _sortVersion)
+                    {
+                        _notifier.Notify(Strings.Scan_Sort_Failed, StatusSeverity.Error);
+                    }
+                })
+                .ConfigureAwait(false);
         }
     }
 

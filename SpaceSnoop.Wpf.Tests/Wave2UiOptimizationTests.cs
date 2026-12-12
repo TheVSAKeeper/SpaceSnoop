@@ -1,5 +1,4 @@
-﻿using KeepShell.Bootstrap;
-using KeepShell.Testing;
+﻿using KeepShell.Testing;
 using MahApps.Metro.IconPacks;
 using SpaceSnoop.Core.Domain;
 using SpaceSnoop.Wpf.Bootstrap;
@@ -9,8 +8,8 @@ using SpaceSnoop.Wpf.Views;
 using SpaceSnoop.Wpf.Views.Behaviors;
 using SpaceSnoop.Wpf.Views.Scan;
 using System.Globalization;
-using System.IO;
 using System.Runtime.CompilerServices;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -25,57 +24,86 @@ namespace SpaceSnoop.Wpf.Tests;
 public class Wave2UiOptimizationTests
 {
     [Test]
-    public void PriorityRowPanel_обновляет_план_при_смене_ширины_и_работает_сверх_64_элементов()
+    public void HeatBrushConverter_кэширует_замороженные_кисти_и_сбрасывается_при_смене_палитры()
     {
-        var name = new Border { MinWidth = 96 };
-        var files = new Border { Width = 90 };
-        var share = new Border { Width = 75 };
-        var bar = new Border { MinWidth = 96, MaxWidth = 172, Child = new Border { Width = 60 } };
+        _ = TestApplication.Ensure(AppResources.Sources);
+        var converter = new HeatBrushConverter();
 
-        var panel = new PriorityRowPanel
+        try
         {
-            Children = { name, files, share, bar },
-        };
+            HeatColor.Palette.Update(null);
 
-        panel.Measure(new(300, 20));
-        panel.Arrange(new(0, 0, 300, 20));
-        Assert.That(LayoutInformation.GetLayoutSlot(files).Width, Is.Zero);
-        Assert.That(LayoutInformation.GetLayoutSlot(share).Width, Is.Zero);
+            var first = (SolidColorBrush)converter.Convert(
+                [0.5, AppDefaults.IntensityDefault, HeatColor.Palette.Revision],
+                typeof(Brush),
+                null,
+                CultureInfo.InvariantCulture);
 
-        panel.Measure(new(433, 20));
-        panel.Arrange(new(0, 0, 433, 20));
+            var second = (SolidColorBrush)converter.Convert(
+                [0.5, AppDefaults.IntensityDefault, HeatColor.Palette.Revision],
+                typeof(Brush),
+                null,
+                CultureInfo.InvariantCulture);
+
+            var dimmed = HeatBrushConverter.GetBrush(0.5, AppDefaults.IntensityDefault, true);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(first.IsFrozen, Is.True);
+                Assert.That(second, Is.SameAs(first));
+                Assert.That(dimmed.IsFrozen, Is.True);
+                Assert.That(dimmed.Opacity, Is.EqualTo(0.5));
+                Assert.That(dimmed, Is.Not.SameAs(first));
+            }
+
+            HeatColor.Palette.Update(
+            [
+                new(0.0, Color.FromRgb(0x10, 0x20, 0x30)),
+                new(1.0, Color.FromRgb(0xF0, 0x40, 0x50)),
+            ]);
+
+            var updated = (SolidColorBrush)converter.Convert(
+                [1.0, AppDefaults.IntensityDefault, HeatColor.Palette.Revision],
+                typeof(Brush),
+                null,
+                CultureInfo.InvariantCulture);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(updated.IsFrozen, Is.True);
+                Assert.That(updated.Color, Is.EqualTo(Color.FromRgb(0xF0, 0x40, 0x50)));
+                Assert.That(updated, Is.Not.SameAs(first));
+            }
+        }
+        finally
+        {
+            HeatColor.SyncFromActiveTheme();
+        }
+    }
+
+    [TestCase(PackIconLucideKind.File)]
+    [TestCase(PackIconLucideKind.Folder)]
+    [TestCase(PackIconLucideKind.EyeOff)]
+    [TestCase(PackIconLucideKind.Files)]
+    [TestCase(PackIconLucideKind.HardDrive)]
+    public void IconGeometry_кэширует_замороженную_геометрию_для_каждой_иконки_строки(PackIconLucideKind kind)
+    {
+        var first = IconGeometry.Get(kind);
+        var second = IconGeometry.Get(kind);
+
+        var path = new PathShape();
+        IconGeometry.SetKind(path, kind);
+        var fromMarkup = new IconGeometryExtension(kind).ProvideValue(null!);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(LayoutInformation.GetLayoutSlot(files).Width, Is.EqualTo(90));
-            Assert.That(LayoutInformation.GetLayoutSlot(share).Width, Is.EqualTo(75));
-            Assert.That(LayoutInformation.GetLayoutSlot(bar).Width, Is.EqualTo(172));
+            Assert.That(first, Is.Not.SameAs(Geometry.Empty));
+            Assert.That(first.IsFrozen, Is.True);
+            Assert.That(second, Is.SameAs(first));
+            Assert.That(path.Data, Is.SameAs(first));
+            Assert.That(fromMarkup, Is.SameAs(first));
+            Assert.That(first.Bounds.Top, Is.LessThan(0));
         }
-
-        var widePanel = new PriorityRowPanel();
-        widePanel.Children.Add(new Border { MinWidth = 40 });
-
-        for (var i = 0; i < 66; i++)
-        {
-            widePanel.Children.Add(new Border { Width = 10 });
-        }
-
-        widePanel.Children.Add(new Border { MinWidth = 40, MaxWidth = 40 });
-
-        widePanel.Measure(new(120, 20));
-        widePanel.Arrange(new(0, 0, 120, 20));
-
-        var keptCount = 0;
-
-        for (var i = 1; i <= 66; i++)
-        {
-            if (LayoutInformation.GetLayoutSlot((FrameworkElement)widePanel.Children[i]).Width > 0)
-            {
-                keptCount++;
-            }
-        }
-
-        Assert.That(keptCount, Is.EqualTo(4));
     }
 
     [Test]
@@ -92,13 +120,26 @@ public class Wave2UiOptimizationTests
         Assert.That(reference.IsAlive, Is.False);
     }
 
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static WeakReference CreateDetachedPath()
+    [Test]
+    public void PathTrimmer_при_сокращении_не_разрывает_суррогатную_пару_UTF16()
     {
-        var block = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
-        PathTrimmer.SetFullPath(block, @"D:\Data\Projects\file.txt");
+        var path = @"D:\Data\Projects\" + string.Concat(Enumerable.Repeat("\U0001D49E", 32));
+        var encoding = new UTF8Encoding(false, true);
 
-        return new(block);
+        for (var width = 15; width <= 120; width += 5)
+        {
+            var block = new TextBlock
+            {
+                Width = width,
+            };
+
+            block.Measure(new(width, 30));
+            block.Arrange(new(0, 0, width, 30));
+            PathTrimmer.SetFullPath(block, path);
+
+            Assert.That(block.Text, Does.Contain("…"));
+            Assert.DoesNotThrow(() => encoding.GetByteCount(block.Text), $"Ширина {width}");
+        }
     }
 
     [Test]
@@ -146,42 +187,6 @@ public class Wave2UiOptimizationTests
     }
 
     [Test]
-    public void PathTrimmer_при_сокращении_не_разрывает_суррогатную_пару_UTF16()
-    {
-        var path = @"D:\Data\Projects\" + string.Concat(Enumerable.Repeat("\U0001D49E", 32));
-        var encoding = new System.Text.UTF8Encoding(false, true);
-
-        for (var width = 15; width <= 120; width += 5)
-        {
-            var block = new TextBlock { Width = width };
-            block.Measure(new(width, 30));
-            block.Arrange(new(0, 0, width, 30));
-            PathTrimmer.SetFullPath(block, path);
-
-            Assert.That(block.Text, Does.Contain("…"));
-            Assert.DoesNotThrow(() => encoding.GetByteCount(block.Text), $"Ширина {width}");
-        }
-    }
-
-    [TestCase(@"D:\", @"D:\…\")]
-    [TestCase("projects/", @"projects\…\")]
-    public void PathTrimmer_сохраняет_начало_и_конец_пути_из_тысяч_каталогов(string root, string prefix)
-    {
-        var block = new TextBlock { Width = 260 };
-        block.Measure(new(260, 30));
-        block.Arrange(new(0, 0, 260, 30));
-        var path = root + string.Concat(Enumerable.Repeat(@"источники/проект\", 1500)) + "архив.zip";
-        PathTrimmer.SetFullPath(block, path);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(block.Text, Does.StartWith(prefix));
-            Assert.That(block.Text, Does.EndWith(@"проект\архив.zip"));
-            Assert.That(PathTrimmer.GetFullPath(block), Is.EqualTo(path));
-        }
-    }
-
-    [Test]
     public void PathTrimmer_сокращает_длинный_путь_посередине_и_расширяет_при_увеличении_ширины()
     {
         const string fullPath = @"C:\Users\Administrator\Documents\Projects\SpaceSnoop\SpaceSnoop.Wpf\Views\Scan\ScanTreeRowTemplate.xaml";
@@ -212,87 +217,122 @@ public class Wave2UiOptimizationTests
         Assert.That(block.Text, Is.EqualTo(fullPath));
     }
 
-    [TestCase(PackIconLucideKind.File)]
-    [TestCase(PackIconLucideKind.Folder)]
-    [TestCase(PackIconLucideKind.EyeOff)]
-    [TestCase(PackIconLucideKind.Files)]
-    [TestCase(PackIconLucideKind.HardDrive)]
-    public void IconGeometry_кэширует_замороженную_геометрию_для_каждой_иконки_строки(PackIconLucideKind kind)
+    [TestCase(@"D:\", @"D:\…\")]
+    [TestCase("projects/", @"projects\…\")]
+    public void PathTrimmer_сохраняет_начало_и_конец_пути_из_тысяч_каталогов(string root, string prefix)
     {
-        var first = IconGeometry.Get(kind);
-        var second = IconGeometry.Get(kind);
+        var block = new TextBlock
+        {
+            Width = 260,
+        };
 
-        var path = new PathShape();
-        IconGeometry.SetKind(path, kind);
-        var fromMarkup = new IconGeometryExtension(kind).ProvideValue(null!);
+        block.Measure(new(260, 30));
+        block.Arrange(new(0, 0, 260, 30));
+        var path = root + string.Concat(Enumerable.Repeat(@"источники/проект\", 1500)) + "архив.zip";
+        PathTrimmer.SetFullPath(block, path);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(first, Is.Not.SameAs(Geometry.Empty));
-            Assert.That(first.IsFrozen, Is.True);
-            Assert.That(second, Is.SameAs(first));
-            Assert.That(path.Data, Is.SameAs(first));
-            Assert.That(fromMarkup, Is.SameAs(first));
-            Assert.That(first.Bounds.Top, Is.LessThan(0));
+            Assert.That(block.Text, Does.StartWith(prefix));
+            Assert.That(block.Text, Does.EndWith(@"проект\архив.zip"));
+            Assert.That(PathTrimmer.GetFullPath(block), Is.EqualTo(path));
         }
     }
 
     [Test]
-    public void HeatBrushConverter_кэширует_замороженные_кисти_и_сбрасывается_при_смене_палитры()
+    public void PriorityRowPanel_обновляет_план_при_смене_ширины_и_работает_сверх_64_элементов()
     {
-        _ = TestApplication.Ensure(AppResources.Sources);
-        var converter = new HeatBrushConverter();
-
-        try
+        var name = new Border
         {
-            HeatColor.Palette.Update(null);
+            MinWidth = 96,
+        };
 
-            var first = (SolidColorBrush)converter.Convert(
-                [0.5, AppDefaults.IntensityDefault, HeatColor.Palette.Revision],
-                typeof(Brush),
-                null,
-                CultureInfo.InvariantCulture);
+        var files = new Border
+        {
+            Width = 90,
+        };
 
-            var second = (SolidColorBrush)converter.Convert(
-                [0.5, AppDefaults.IntensityDefault, HeatColor.Palette.Revision],
-                typeof(Brush),
-                null,
-                CultureInfo.InvariantCulture);
+        var share = new Border
+        {
+            Width = 75,
+        };
 
-            var dimmed = HeatBrushConverter.GetBrush(0.5, AppDefaults.IntensityDefault, dimmed: true);
-
-            using (Assert.EnterMultipleScope())
+        var bar = new Border
+        {
+            MinWidth = 96,
+            MaxWidth = 172,
+            Child = new Border
             {
-                Assert.That(first.IsFrozen, Is.True);
-                Assert.That(second, Is.SameAs(first));
-                Assert.That(dimmed.IsFrozen, Is.True);
-                Assert.That(dimmed.Opacity, Is.EqualTo(0.5));
-                Assert.That(dimmed, Is.Not.SameAs(first));
-            }
+                Width = 60,
+            },
+        };
 
-            HeatColor.Palette.Update(
-            [
-                new(0.0, Color.FromRgb(0x10, 0x20, 0x30)),
-                new(1.0, Color.FromRgb(0xF0, 0x40, 0x50)),
-            ]);
-
-            var updated = (SolidColorBrush)converter.Convert(
-                [1.0, AppDefaults.IntensityDefault, HeatColor.Palette.Revision],
-                typeof(Brush),
-                null,
-                CultureInfo.InvariantCulture);
-
-            using (Assert.EnterMultipleScope())
+        var panel = new PriorityRowPanel
+        {
+            Children =
             {
-                Assert.That(updated.IsFrozen, Is.True);
-                Assert.That(updated.Color, Is.EqualTo(Color.FromRgb(0xF0, 0x40, 0x50)));
-                Assert.That(updated, Is.Not.SameAs(first));
+                name,
+                files,
+                share,
+                bar,
+            },
+        };
+
+        panel.Measure(new(300, 20));
+        panel.Arrange(new(0, 0, 300, 20));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(LayoutInformation.GetLayoutSlot(files).Width, Is.Zero);
+            Assert.That(LayoutInformation.GetLayoutSlot(share).Width, Is.Zero);
+        }
+
+        panel.Measure(new(433, 20));
+        panel.Arrange(new(0, 0, 433, 20));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(LayoutInformation.GetLayoutSlot(files).Width, Is.EqualTo(90));
+            Assert.That(LayoutInformation.GetLayoutSlot(share).Width, Is.EqualTo(75));
+            Assert.That(LayoutInformation.GetLayoutSlot(bar).Width, Is.EqualTo(172));
+        }
+
+        var widePanel = new PriorityRowPanel();
+        widePanel.Children.Add(
+            new Border
+            {
+                MinWidth = 40,
+            });
+
+        for (var i = 0; i < 66; i++)
+        {
+            widePanel.Children.Add(
+                new Border
+                {
+                    Width = 10,
+                });
+        }
+
+        widePanel.Children.Add(
+            new Border
+            {
+                MinWidth = 40,
+                MaxWidth = 40,
+            });
+
+        widePanel.Measure(new(120, 20));
+        widePanel.Arrange(new(0, 0, 120, 20));
+
+        var keptCount = 0;
+
+        for (var i = 1; i <= 66; i++)
+        {
+            if (LayoutInformation.GetLayoutSlot((FrameworkElement)widePanel.Children[i]).Width > 0)
+            {
+                keptCount++;
             }
         }
-        finally
-        {
-            HeatColor.SyncFromActiveTheme();
-        }
+
+        Assert.That(keptCount, Is.EqualTo(4));
     }
 
     [Test]
@@ -332,6 +372,7 @@ public class Wave2UiOptimizationTests
                 Width = 400,
                 Height = 240,
             };
+
             view.Resources["Fg.Primary"] = mutableBrush;
 
             using var host = VisualTestHost.Show(
@@ -368,5 +409,18 @@ public class Wave2UiOptimizationTests
                 Directory.Delete(tempDir, true);
             }
         }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference CreateDetachedPath()
+    {
+        var block = new TextBlock
+        {
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+
+        PathTrimmer.SetFullPath(block, @"D:\Data\Projects\file.txt");
+
+        return new(block);
     }
 }

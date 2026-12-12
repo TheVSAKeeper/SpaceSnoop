@@ -52,27 +52,26 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <icons:VectorIcon Grid.Column="0"
-                                                      Glyph="{x:Static icons:IconKind.HardDrive}"
-                                                      Style="{StaticResource About.FeatureIcon}"
-                                                      Margin="0,0,10,0" />
+                                              Glyph="{x:Static icons:IconKind.HardDrive}"
+                                              Style="{StaticResource About.FeatureIcon}"
+                                              Margin="0,0,10,0" />
                             <TextBlock Grid.Column="1"
                                        Text="{x:Static l:Strings.About_Features_ScanTitle}"
                                        Style="{StaticResource About.SectionTitle}"
                                        TextWrapping="Wrap"
                                        VerticalAlignment="Center" />
                             <icons:VectorIcon Grid.Column="2"
-                                                      Glyph="{x:Static icons:IconKind.ChevronRight}"
-                                                      Width="16"
-                                                      Height="16"
-                                                      Margin="8,0,0,0"
-                                                      VerticalAlignment="Center"
-                                                      Foreground="{DynamicResource Fg.Muted}" />
+                                              Glyph="{x:Static icons:IconKind.ChevronRight}"
+                                              Width="16"
+                                              Height="16"
+                                              Margin="8,0,0,0"
+                                              VerticalAlignment="Center"
+                                              Foreground="{DynamicResource Fg.Muted}" />
                         </Grid>
-                        <TextBlock
-                            Text="{x:Static l:Strings.About_Features_ScanDesc}"
-                            Style="{StaticResource TextBlock.Subtle}"
-                            TextWrapping="Wrap"
-                            Margin="0,6,0,0" />
+                        <TextBlock Text="{x:Static l:Strings.About_Features_ScanDesc}"
+                                   Style="{StaticResource TextBlock.Subtle}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0" />
                     </StackPanel>
                 </Button>
 
@@ -90,27 +89,26 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <icons:VectorIcon Grid.Column="0"
-                                                      Glyph="{x:Static icons:IconKind.ArrowRightLeft}"
-                                                      Style="{StaticResource About.FeatureIcon}"
-                                                      Margin="0,0,10,0" />
+                                              Glyph="{x:Static icons:IconKind.ArrowRightLeft}"
+                                              Style="{StaticResource About.FeatureIcon}"
+                                              Margin="0,0,10,0" />
                             <TextBlock Grid.Column="1"
                                        Text="{x:Static l:Strings.About_Features_SyncTitle}"
                                        Style="{StaticResource About.SectionTitle}"
                                        TextWrapping="Wrap"
                                        VerticalAlignment="Center" />
                             <icons:VectorIcon Grid.Column="2"
-                                                      Glyph="{x:Static icons:IconKind.ChevronRight}"
-                                                      Width="16"
-                                                      Height="16"
-                                                      Margin="8,0,0,0"
-                                                      VerticalAlignment="Center"
-                                                      Foreground="{DynamicResource Fg.Muted}" />
+                                              Glyph="{x:Static icons:IconKind.ChevronRight}"
+                                              Width="16"
+                                              Height="16"
+                                              Margin="8,0,0,0"
+                                              VerticalAlignment="Center"
+                                              Foreground="{DynamicResource Fg.Muted}" />
                         </Grid>
-                        <TextBlock
-                            Text="{x:Static l:Strings.About_Features_SyncDesc}"
-                            Style="{StaticResource TextBlock.Subtle}"
-                            TextWrapping="Wrap"
-                            Margin="0,6,0,0" />
+                        <TextBlock Text="{x:Static l:Strings.About_Features_SyncDesc}"
+                                   Style="{StaticResource TextBlock.Subtle}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0" />
                     </StackPanel>
                 </Button>
 
@@ -128,27 +126,26 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <icons:VectorIcon Grid.Column="0"
-                                                      Glyph="{x:Static icons:IconKind.CalendarClock}"
-                                                      Style="{StaticResource About.FeatureIcon}"
-                                                      Margin="0,0,10,0" />
+                                              Glyph="{x:Static icons:IconKind.CalendarClock}"
+                                              Style="{StaticResource About.FeatureIcon}"
+                                              Margin="0,0,10,0" />
                             <TextBlock Grid.Column="1"
                                        Text="{x:Static l:Strings.About_Features_OverviewTitle}"
                                        Style="{StaticResource About.SectionTitle}"
                                        TextWrapping="Wrap"
                                        VerticalAlignment="Center" />
                             <icons:VectorIcon Grid.Column="2"
-                                                      Glyph="{x:Static icons:IconKind.ChevronRight}"
-                                                      Width="16"
-                                                      Height="16"
-                                                      Margin="8,0,0,0"
-                                                      VerticalAlignment="Center"
-                                                      Foreground="{DynamicResource Fg.Muted}" />
+                                              Glyph="{x:Static icons:IconKind.ChevronRight}"
+                                              Width="16"
+                                              Height="16"
+                                              Margin="8,0,0,0"
+                                              VerticalAlignment="Center"
+                                              Foreground="{DynamicResource Fg.Muted}" />
                         </Grid>
-                        <TextBlock
-                            Text="{x:Static l:Strings.About_Features_OverviewDesc}"
-                            Style="{StaticResource TextBlock.Subtle}"
-                            TextWrapping="Wrap"
-                            Margin="0,6,0,0" />
+                        <TextBlock Text="{x:Static l:Strings.About_Features_OverviewDesc}"
+                                   Style="{StaticResource TextBlock.Subtle}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0" />
                     </StackPanel>
                 </Button>
 
@@ -166,27 +163,26 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <icons:VectorIcon Grid.Column="0"
-                                                      Glyph="{x:Static icons:IconKind.Trash2}"
-                                                      Style="{StaticResource About.FeatureIcon}"
-                                                      Margin="0,0,10,0" />
+                                              Glyph="{x:Static icons:IconKind.Trash2}"
+                                              Style="{StaticResource About.FeatureIcon}"
+                                              Margin="0,0,10,0" />
                             <TextBlock Grid.Column="1"
                                        Text="{x:Static l:Strings.About_Features_CleanupTitle}"
                                        Style="{StaticResource About.SectionTitle}"
                                        TextWrapping="Wrap"
                                        VerticalAlignment="Center" />
                             <icons:VectorIcon Grid.Column="2"
-                                                      Glyph="{x:Static icons:IconKind.ChevronRight}"
-                                                      Width="16"
-                                                      Height="16"
-                                                      Margin="8,0,0,0"
-                                                      VerticalAlignment="Center"
-                                                      Foreground="{DynamicResource Fg.Muted}" />
+                                              Glyph="{x:Static icons:IconKind.ChevronRight}"
+                                              Width="16"
+                                              Height="16"
+                                              Margin="8,0,0,0"
+                                              VerticalAlignment="Center"
+                                              Foreground="{DynamicResource Fg.Muted}" />
                         </Grid>
-                        <TextBlock
-                            Text="{x:Static l:Strings.About_Features_CleanupDesc}"
-                            Style="{StaticResource TextBlock.Subtle}"
-                            TextWrapping="Wrap"
-                            Margin="0,6,0,0" />
+                        <TextBlock Text="{x:Static l:Strings.About_Features_CleanupDesc}"
+                                   Style="{StaticResource TextBlock.Subtle}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0" />
                     </StackPanel>
                 </Button>
 
@@ -204,27 +200,26 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <icons:VectorIcon Grid.Column="0"
-                                                      Glyph="{x:Static icons:IconKind.FileArchive}"
-                                                      Style="{StaticResource About.FeatureIcon}"
-                                                      Margin="0,0,10,0" />
+                                              Glyph="{x:Static icons:IconKind.FileArchive}"
+                                              Style="{StaticResource About.FeatureIcon}"
+                                              Margin="0,0,10,0" />
                             <TextBlock Grid.Column="1"
                                        Text="{x:Static l:Strings.About_Features_ArchiveTitle}"
                                        Style="{StaticResource About.SectionTitle}"
                                        TextWrapping="Wrap"
                                        VerticalAlignment="Center" />
                             <icons:VectorIcon Grid.Column="2"
-                                                      Glyph="{x:Static icons:IconKind.ChevronRight}"
-                                                      Width="16"
-                                                      Height="16"
-                                                      Margin="8,0,0,0"
-                                                      VerticalAlignment="Center"
-                                                      Foreground="{DynamicResource Fg.Muted}" />
+                                              Glyph="{x:Static icons:IconKind.ChevronRight}"
+                                              Width="16"
+                                              Height="16"
+                                              Margin="8,0,0,0"
+                                              VerticalAlignment="Center"
+                                              Foreground="{DynamicResource Fg.Muted}" />
                         </Grid>
-                        <TextBlock
-                            Text="{x:Static l:Strings.About_Features_ArchiveDesc}"
-                            Style="{StaticResource TextBlock.Subtle}"
-                            TextWrapping="Wrap"
-                            Margin="0,6,0,0" />
+                        <TextBlock Text="{x:Static l:Strings.About_Features_ArchiveDesc}"
+                                   Style="{StaticResource TextBlock.Subtle}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0" />
                     </StackPanel>
                 </Button>
 
@@ -242,27 +237,26 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <icons:VectorIcon Grid.Column="0"
-                                                      Glyph="{x:Static icons:IconKind.MessageCircle}"
-                                                      Style="{StaticResource About.FeatureIcon}"
-                                                      Margin="0,0,10,0" />
+                                              Glyph="{x:Static icons:IconKind.MessageCircle}"
+                                              Style="{StaticResource About.FeatureIcon}"
+                                              Margin="0,0,10,0" />
                             <TextBlock Grid.Column="1"
                                        Text="{x:Static l:Strings.About_Features_ChatTitle}"
                                        Style="{StaticResource About.SectionTitle}"
                                        TextWrapping="Wrap"
                                        VerticalAlignment="Center" />
                             <icons:VectorIcon Grid.Column="2"
-                                                      Glyph="{x:Static icons:IconKind.ChevronRight}"
-                                                      Width="16"
-                                                      Height="16"
-                                                      Margin="8,0,0,0"
-                                                      VerticalAlignment="Center"
-                                                      Foreground="{DynamicResource Fg.Muted}" />
+                                              Glyph="{x:Static icons:IconKind.ChevronRight}"
+                                              Width="16"
+                                              Height="16"
+                                              Margin="8,0,0,0"
+                                              VerticalAlignment="Center"
+                                              Foreground="{DynamicResource Fg.Muted}" />
                         </Grid>
-                        <TextBlock
-                            Text="{x:Static l:Strings.About_Features_ChatDesc}"
-                            Style="{StaticResource TextBlock.Subtle}"
-                            TextWrapping="Wrap"
-                            Margin="0,6,0,0" />
+                        <TextBlock Text="{x:Static l:Strings.About_Features_ChatDesc}"
+                                   Style="{StaticResource TextBlock.Subtle}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0" />
                     </StackPanel>
                 </Button>
 
@@ -280,27 +274,26 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <icons:VectorIcon Grid.Column="0"
-                                                      Glyph="{x:Static icons:IconKind.Gauge}"
-                                                      Style="{StaticResource About.FeatureIcon}"
-                                                      Margin="0,0,10,0" />
+                                              Glyph="{x:Static icons:IconKind.Gauge}"
+                                              Style="{StaticResource About.FeatureIcon}"
+                                              Margin="0,0,10,0" />
                             <TextBlock Grid.Column="1"
                                        Text="{x:Static l:Strings.About_Features_DiagTitle}"
                                        Style="{StaticResource About.SectionTitle}"
                                        TextWrapping="Wrap"
                                        VerticalAlignment="Center" />
                             <icons:VectorIcon Grid.Column="2"
-                                                      Glyph="{x:Static icons:IconKind.ChevronRight}"
-                                                      Width="16"
-                                                      Height="16"
-                                                      Margin="8,0,0,0"
-                                                      VerticalAlignment="Center"
-                                                      Foreground="{DynamicResource Fg.Muted}" />
+                                              Glyph="{x:Static icons:IconKind.ChevronRight}"
+                                              Width="16"
+                                              Height="16"
+                                              Margin="8,0,0,0"
+                                              VerticalAlignment="Center"
+                                              Foreground="{DynamicResource Fg.Muted}" />
                         </Grid>
-                        <TextBlock
-                            Text="{x:Static l:Strings.About_Features_DiagDesc}"
-                            Style="{StaticResource TextBlock.Subtle}"
-                            TextWrapping="Wrap"
-                            Margin="0,6,0,0" />
+                        <TextBlock Text="{x:Static l:Strings.About_Features_DiagDesc}"
+                                   Style="{StaticResource TextBlock.Subtle}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0" />
                     </StackPanel>
                 </Button>
 
@@ -318,27 +311,26 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <icons:VectorIcon Grid.Column="0"
-                                                      Glyph="{x:Static icons:IconKind.ScrollText}"
-                                                      Style="{StaticResource About.FeatureIcon}"
-                                                      Margin="0,0,10,0" />
+                                              Glyph="{x:Static icons:IconKind.ScrollText}"
+                                              Style="{StaticResource About.FeatureIcon}"
+                                              Margin="0,0,10,0" />
                             <TextBlock Grid.Column="1"
                                        Text="{x:Static l:Strings.About_Features_LogsTitle}"
                                        Style="{StaticResource About.SectionTitle}"
                                        TextWrapping="Wrap"
                                        VerticalAlignment="Center" />
                             <icons:VectorIcon Grid.Column="2"
-                                                      Glyph="{x:Static icons:IconKind.ChevronRight}"
-                                                      Width="16"
-                                                      Height="16"
-                                                      Margin="8,0,0,0"
-                                                      VerticalAlignment="Center"
-                                                      Foreground="{DynamicResource Fg.Muted}" />
+                                              Glyph="{x:Static icons:IconKind.ChevronRight}"
+                                              Width="16"
+                                              Height="16"
+                                              Margin="8,0,0,0"
+                                              VerticalAlignment="Center"
+                                              Foreground="{DynamicResource Fg.Muted}" />
                         </Grid>
-                        <TextBlock
-                            Text="{x:Static l:Strings.About_Features_LogsDesc}"
-                            Style="{StaticResource TextBlock.Subtle}"
-                            TextWrapping="Wrap"
-                            Margin="0,6,0,0" />
+                        <TextBlock Text="{x:Static l:Strings.About_Features_LogsDesc}"
+                                   Style="{StaticResource TextBlock.Subtle}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0" />
                     </StackPanel>
                 </Button>
             </Grid>

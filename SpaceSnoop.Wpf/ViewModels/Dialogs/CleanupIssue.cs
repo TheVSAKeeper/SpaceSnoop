@@ -16,12 +16,15 @@ public sealed partial class CleanupIssue(string name, string reason, string deta
 
     public static CleanupIssue From(string details)
     {
-        var end = details.Length == 0 ? -1 : details[0] switch
-        {
-            '«' => details.IndexOf("»: ", StringComparison.Ordinal),
-            '"' => details.IndexOf("\": ", 1, StringComparison.Ordinal),
-            _ => -1,
-        };
+        var end = details.Length == 0
+            ? -1
+            : details[0] switch
+            {
+                '«' => details.IndexOf("»: ", StringComparison.Ordinal),
+                '"' => details.IndexOf("\": ", 1, StringComparison.Ordinal),
+                _ => -1,
+            };
+
         if (end < 2)
         {
             return new(Strings.Dialog_CleanupIssue_FallbackName, Strings.Dialog_CleanupIssue_FallbackReason, details);
@@ -29,8 +32,9 @@ public sealed partial class CleanupIssue(string name, string reason, string deta
 
         var subject = details[1..end];
         var message = details[(end + 3)..];
-        if (Enum.GetValues<CleanupAvailability>().Any(availability =>
-            availability != CleanupAvailability.Available && message == CleanupText.Availability(availability)))
+        if (Enum.GetValues<CleanupAvailability>()
+            .Any(availability =>
+                availability != CleanupAvailability.Available && message == CleanupText.Availability(availability)))
         {
             return new(subject, char.ToUpperInvariant(message[0]) + message[1..], details);
         }
@@ -40,7 +44,8 @@ public sealed partial class CleanupIssue(string name, string reason, string deta
         {
             _ when details == CoreStrings.Format_Cleanup_Service_FileChanged(subject) => Strings.Dialog_CleanupIssue_Changed,
             _ when details == CoreStrings.Format_Cleanup_Service_DirectoryUnreadable(subject) => Strings.Dialog_CleanupIssue_Unreadable,
-            _ when details.StartsWith(CoreStrings.Format_Cleanup_Service_DirectoryNotRemoved(subject, string.Empty), StringComparison.Ordinal) => Strings.Dialog_CleanupIssue_DirNotRemoved,
+            _ when details.StartsWith(CoreStrings.Format_Cleanup_Service_DirectoryNotRemoved(subject, string.Empty), StringComparison.Ordinal) => Strings
+                .Dialog_CleanupIssue_DirNotRemoved,
             _ => Strings.Dialog_CleanupIssue_FailedDelete,
         };
 

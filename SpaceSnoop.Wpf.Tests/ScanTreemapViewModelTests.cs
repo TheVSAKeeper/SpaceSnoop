@@ -42,6 +42,190 @@ public class ScanTreemapViewModelTests
     }
 
     [Test]
+    public void Диктор_перестаёт_видеть_плитки_после_сброса_карты()
+    {
+        _ = TestApplication.Ensure(AppResources.Sources);
+        var (treemap, root) = Arrange();
+        treemap.SetRoot(root);
+        var view = new TreemapView
+        {
+            ItemsSource = treemap.TreemapTiles,
+        };
+
+        using var host = VisualTestHost.Show(
+            new()
+            {
+                Content = view,
+            },
+            420,
+            260);
+
+        host.Settle();
+
+        var peer = UIElementAutomationPeer.CreatePeerForElement(view);
+        Assert.That(peer.GetChildren(), Is.Not.Empty);
+        treemap.Reset();
+        host.Settle();
+
+        Assert.That(peer.GetChildren(), Is.Empty);
+    }
+
+    [Test]
+    public void Закрытие_меню_карты_не_отменяет_выбранную_команду()
+    {
+        _ = TestApplication.Ensure(AppResources.Sources);
+        var (treemap, root) = Arrange();
+        treemap.SetRoot(root);
+        var item = new MenuItem
+        {
+            Header = "Открыть",
+        };
+
+        item.SetBinding(
+            MenuItem.CommandProperty,
+            new Binding("PlacementTarget.DataContext.OpenInExplorerCommand")
+            {
+                RelativeSource = new(RelativeSourceMode.FindAncestor, typeof(ContextMenu), 1),
+            });
+
+        var menu = new ContextMenu
+        {
+            Items =
+            {
+                item,
+            },
+        };
+
+        var view = new TreemapView
+        {
+            ItemsSource = treemap.TreemapTiles,
+            NodeContextMenu = menu,
+        };
+
+        using var host = VisualTestHost.Show(
+            new()
+            {
+                Content = view,
+            },
+            420,
+            260);
+
+        host.Settle();
+
+        var tile = treemap.TreemapTiles.First(static node => node.IsDirectory);
+        view.OpenNodeMenu(tile);
+        host.Settle();
+        var peer = UIElementAutomationPeer.CreatePeerForElement(item);
+        ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
+        host.Settle();
+
+        Assert.That(
+            _shell.Opened,
+            Is.EqualTo(
+                new[]
+                {
+                    tile.Space!.AbsolutePath,
+                }));
+    }
+
+    [TestCase(false, false)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public void Карта_освобождает_прошлый_результат_без_повторной_отрисовки(bool showTooltip, bool replaceSource)
+    {
+        _ = TestApplication.Ensure(AppResources.Sources);
+        var view = new TreemapView
+        {
+            NodeTooltipTemplate = new(),
+        };
+
+        using var host = VisualTestHost.Show(
+            new()
+            {
+                Content = view,
+            },
+            420,
+            260);
+
+        var root = ShowAndClearMap(view, host, showTooltip, replaceSource);
+        host.Settle();
+
+#pragma warning disable S1215
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        using (Assert.EnterMultipleScope())
+        {
+#pragma warning restore S1215
+
+            Assert.That(root.IsAlive, Is.False);
+            Assert.That(view.ShowTooltipForAutomation(new(40, 40)), Is.Null);
+        }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Карта_освобождает_цель_меню_при_закрытии_или_смене_данных(bool closeMenu)
+    {
+        _ = TestApplication.Ensure(AppResources.Sources);
+        var (treemap, root) = Arrange();
+        treemap.SetRoot(root);
+        var menu = new ContextMenu
+        {
+            Items =
+            {
+                new MenuItem
+                {
+                    Header = "Меню",
+                },
+            },
+        };
+
+        var view = new TreemapView
+        {
+            ItemsSource = treemap.TreemapTiles,
+            NodeContextMenu = menu,
+        };
+
+        using var host = VisualTestHost.Show(
+            new()
+            {
+                Content = view,
+            },
+            420,
+            260);
+
+        host.Settle();
+
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        menu.Closed += (_, _) => closed.TrySetResult();
+
+        var tile = treemap.TreemapTiles[0];
+        view.OpenNodeMenu(tile);
+        host.Settle();
+        var target = (FrameworkElement)menu.PlacementTarget;
+        Assert.That(target.DataContext, Is.SameAs(tile));
+
+        if (closeMenu)
+        {
+            menu.IsOpen = false;
+            VisualTestHost.Run(() => closed.Task);
+        }
+        else
+        {
+            treemap.Reset();
+        }
+
+        host.Settle();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(menu.IsOpen, Is.False);
+            Assert.That(menu.PlacementTarget, Is.Null);
+            Assert.That(target.DataContext, Is.Null);
+        }
+    }
+
+    [Test]
     public void Корень_карты_даёт_одну_крошку_и_плитки_по_убыванию_веса()
     {
         var (treemap, root) = Arrange();
@@ -220,142 +404,33 @@ public class ScanTreemapViewModelTests
         }
     }
 
-    [TestCase(false, false)]
-    [TestCase(true, false)]
-    [TestCase(true, true)]
-    public void Карта_освобождает_прошлый_результат_без_повторной_отрисовки(bool showTooltip, bool replaceSource)
-    {
-        _ = TestApplication.Ensure(AppResources.Sources);
-        var view = new TreemapView { NodeTooltipTemplate = new DataTemplate() };
-        using var host = VisualTestHost.Show(new() { Content = view }, 420, 260);
-
-        var root = ShowAndClearMap(view, host, showTooltip, replaceSource);
-        host.Settle();
-
-#pragma warning disable S1215
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
-#pragma warning restore S1215
-
-        Assert.That(root.IsAlive, Is.False);
-        Assert.That(view.ShowTooltipForAutomation(new(40, 40)), Is.Null);
-    }
-
     [Test]
-    public void Закрытие_меню_карты_не_отменяет_выбранную_команду()
+    public void Щелчок_по_строке_крупнейшего_в_инспекторе_раскрывает_родителя_и_выбирает_ребёнка()
     {
-        _ = TestApplication.Ensure(AppResources.Sources);
-        var (treemap, root) = Arrange();
-        treemap.SetRoot(root);
-        var item = new MenuItem { Header = "Открыть" };
-        item.SetBinding(
-            MenuItem.CommandProperty,
-            new Binding("PlacementTarget.DataContext.OpenInExplorerCommand")
-            {
-                RelativeSource = new(RelativeSourceMode.FindAncestor, typeof(ContextMenu), 1),
-            });
-        var menu = new ContextMenu { Items = { item } };
-        var view = new TreemapView { ItemsSource = treemap.TreemapTiles, NodeContextMenu = menu };
-        using var host = VisualTestHost.Show(new() { Content = view }, 420, 260);
-        host.Settle();
+        var (_, root) = Arrange();
+        root.IsExpanded = false;
 
-        var tile = treemap.TreemapTiles.First(static node => node.IsDirectory);
-        view.OpenNodeMenu(tile);
-        host.Settle();
-        var peer = UIElementAutomationPeer.CreatePeerForElement(item);
-        ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
-        host.Settle();
+        var inspector = new ScanInspectorViewModel(new MemorySettings(), new FakeClipboard());
+        var selected = new List<ScanNodeViewModel>();
+        inspector.ChildSelected += selected.Add;
 
-        Assert.That(_shell.Opened, Is.EqualTo(new[] { tile.Space!.AbsolutePath }));
-    }
+        inspector.Show(root);
+        var top = inspector.TopChildren.First(static child => child.Name == "big");
+        inspector.SelectChildCommand.Execute(top);
 
-    [TestCase(true)]
-    [TestCase(false)]
-    public void Карта_освобождает_цель_меню_при_закрытии_или_смене_данных(bool closeMenu)
-    {
-        _ = TestApplication.Ensure(AppResources.Sources);
-        var (treemap, root) = Arrange();
-        treemap.SetRoot(root);
-        var menu = new ContextMenu { Items = { new MenuItem { Header = "Меню" } } };
-        var view = new TreemapView { ItemsSource = treemap.TreemapTiles, NodeContextMenu = menu };
-        using var host = VisualTestHost.Show(new() { Content = view }, 420, 260);
-        host.Settle();
+        var big = root.Children.First(static child => child.Name == "big");
 
-        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        menu.Closed += (_, _) => closed.TrySetResult();
-
-        var tile = treemap.TreemapTiles[0];
-        view.OpenNodeMenu(tile);
-        host.Settle();
-        var target = (FrameworkElement)menu.PlacementTarget;
-        Assert.That(target.DataContext, Is.SameAs(tile));
-
-        if (closeMenu)
-        {
-            menu.IsOpen = false;
-            VisualTestHost.Run(() => closed.Task);
-        }
-        else
-        {
-            treemap.Reset();
-        }
-
-        host.Settle();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(menu.IsOpen, Is.False);
-            Assert.That(menu.PlacementTarget, Is.Null);
-            Assert.That(target.DataContext, Is.Null);
+            Assert.That(root.IsExpanded, Is.True);
+            Assert.That(
+                selected,
+                Is.EqualTo(
+                    new[]
+                    {
+                        big,
+                    }));
         }
-    }
-
-    [Test]
-    public void Диктор_перестаёт_видеть_плитки_после_сброса_карты()
-    {
-        _ = TestApplication.Ensure(AppResources.Sources);
-        var (treemap, root) = Arrange();
-        treemap.SetRoot(root);
-        var view = new TreemapView { ItemsSource = treemap.TreemapTiles };
-        using var host = VisualTestHost.Show(new() { Content = view }, 420, 260);
-        host.Settle();
-
-        var peer = UIElementAutomationPeer.CreatePeerForElement(view);
-        Assert.That(peer.GetChildren(), Is.Not.Empty);
-        treemap.Reset();
-        host.Settle();
-
-        Assert.That(peer.GetChildren(), Is.Empty);
-    }
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private WeakReference ShowAndClearMap(TreemapView view, VisualTestHost host, bool showTooltip, bool replaceSource)
-    {
-        var (treemap, root) = Arrange();
-        treemap.SetRoot(root);
-        view.ItemsSource = treemap.TreemapTiles;
-        host.Settle();
-
-        if (showTooltip)
-        {
-            Assert.That(view.ShowTooltipForAutomation(new(40, 40)), Is.Not.Null);
-            host.Settle();
-            view.HideTooltipForAutomation();
-        }
-
-        view.Visibility = Visibility.Collapsed;
-        host.Settle();
-
-        if (replaceSource)
-        {
-            view.ItemsSource = null;
-        }
-        else
-        {
-            treemap.Reset();
-        }
-
-        return new(root);
     }
 
     [Test]
@@ -386,33 +461,34 @@ public class ScanTreemapViewModelTests
         }
     }
 
-    [Test]
-    public void Щелчок_по_строке_крупнейшего_в_инспекторе_раскрывает_родителя_и_выбирает_ребёнка()
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private WeakReference ShowAndClearMap(TreemapView view, VisualTestHost host, bool showTooltip, bool replaceSource)
     {
-        var (_, root) = Arrange();
-        root.IsExpanded = false;
+        var (treemap, root) = Arrange();
+        treemap.SetRoot(root);
+        view.ItemsSource = treemap.TreemapTiles;
+        host.Settle();
 
-        var inspector = new ScanInspectorViewModel(new MemorySettings(), new FakeClipboard());
-        var selected = new List<ScanNodeViewModel>();
-        inspector.ChildSelected += selected.Add;
-
-        inspector.Show(root);
-        var top = inspector.TopChildren.First(static child => child.Name == "big");
-        inspector.SelectChildCommand.Execute(top);
-
-        var big = root.Children.First(static child => child.Name == "big");
-
-        using (Assert.EnterMultipleScope())
+        if (showTooltip)
         {
-            Assert.That(root.IsExpanded, Is.True);
-            Assert.That(
-                selected,
-                Is.EqualTo(
-                    new[]
-                    {
-                        big,
-                    }));
+            Assert.That(view.ShowTooltipForAutomation(new(40, 40)), Is.Not.Null);
+            host.Settle();
+            view.HideTooltipForAutomation();
         }
+
+        view.Visibility = Visibility.Collapsed;
+        host.Settle();
+
+        if (replaceSource)
+        {
+            view.ItemsSource = null;
+        }
+        else
+        {
+            treemap.Reset();
+        }
+
+        return new(root);
     }
 
     private (ScanTreemapViewModel Treemap, ScanNodeViewModel Root) Arrange(bool withRoot = true)

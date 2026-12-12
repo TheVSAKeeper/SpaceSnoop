@@ -286,10 +286,9 @@ public class ComparisonResultTests
             Assert.That(
                 result.IncompleteDirectories(),
                 Is.EqualTo(
-                    new[]
-                    {
-                        "blind",
-                    }));
+                [
+                    "blind",
+                ]));
         }
     }
 
@@ -317,10 +316,9 @@ public class ComparisonResultTests
             Assert.That(
                 result.IncompleteDirectories(),
                 Is.EqualTo(
-                    new[]
-                    {
-                        "root",
-                    }));
+                [
+                    "root",
+                ]));
         }
     }
 
@@ -460,66 +458,6 @@ public class ComparisonResultTests
             Assert.That(root.Files[0].Action, Is.EqualTo(SyncAction.Skip));
             Assert.That(root.Files[1].Action, Is.EqualTo(SyncAction.CopyToLeft));
             Assert.That(root.Files[2].Action, Is.EqualTo(SyncAction.CopyToLeft));
-        }
-    }
-
-    [TestCase(true)]
-    [TestCase(false)]
-    public void Удаление_каталога_учитывает_размер_и_нерешённые_действия_внутри(bool pending)
-    {
-        var root = new DirectoryComparison("root", "");
-        root.Files.Add(
-            new("keep.txt", "keep.txt")
-            {
-                Status = ComparisonStatus.LeftOnly,
-            });
-
-        var extra = new DirectoryComparison("extra", "extra")
-        {
-            Status = ComparisonStatus.RightOnly,
-        };
-
-        extra.Files.Add(
-            new("nested.txt", "extra\\nested.txt")
-            {
-                Status = ComparisonStatus.RightOnly,
-                RightSize = 900,
-            });
-
-        var deeper = new DirectoryComparison("deeper", "extra\\deeper")
-        {
-            Status = ComparisonStatus.RightOnly,
-        };
-
-        deeper.Files.Add(
-            new("deep.txt", "extra\\deeper\\deep.txt")
-            {
-                Status = ComparisonStatus.RightOnly,
-                RightSize = 100,
-            });
-
-        extra.SubDirectories.Add(deeper);
-        root.SubDirectories.Add(extra);
-
-        var result = new ComparisonResult("C:\\Left", "C:\\Right", root);
-        result.ApplyMode(SyncMode.LeftToRight, true);
-        if (pending)
-        {
-            deeper.Files[0].Action = SyncAction.None;
-        }
-
-        var planned = result.CountPlannedActions(out var hasPending);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(hasPending, Is.EqualTo(pending));
-            Assert.That(hasPending, Is.EqualTo(result.HasPendingResolution()));
-            Assert.That(planned.NewCopies, Is.EqualTo(1));
-            Assert.That(planned.Deletes, Is.Zero);
-            Assert.That(planned.DirDeletes, Is.EqualTo(1));
-            Assert.That(planned.Total, Is.EqualTo(2));
-            Assert.That(planned.DeleteFileBytes, Is.Zero);
-            Assert.That(planned.DeleteDirBytes, Is.EqualTo(1000));
         }
     }
 
@@ -791,10 +729,9 @@ public class ComparisonResultTests
         Assert.That(
             result.SkippedLinks(),
             Is.EqualTo(
-                new[]
-                {
-                    "junction", Path.Combine("modules", "link.txt"),
-                }));
+            [
+                "junction", Path.Combine("modules", "link.txt"),
+            ]));
     }
 
     [Test]
@@ -844,6 +781,66 @@ public class ComparisonResultTests
             Assert.That(stats[ComparisonStatus.RightOnly], Is.EqualTo(1));
             Assert.That(stats[ComparisonStatus.Modified], Is.EqualTo(1));
             Assert.That(stats[ComparisonStatus.Conflict], Is.Zero);
+        }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Удаление_каталога_учитывает_размер_и_нерешённые_действия_внутри(bool pending)
+    {
+        var root = new DirectoryComparison("root", "");
+        root.Files.Add(
+            new("keep.txt", "keep.txt")
+            {
+                Status = ComparisonStatus.LeftOnly,
+            });
+
+        var extra = new DirectoryComparison("extra", "extra")
+        {
+            Status = ComparisonStatus.RightOnly,
+        };
+
+        extra.Files.Add(
+            new("nested.txt", "extra\\nested.txt")
+            {
+                Status = ComparisonStatus.RightOnly,
+                RightSize = 900,
+            });
+
+        var deeper = new DirectoryComparison("deeper", "extra\\deeper")
+        {
+            Status = ComparisonStatus.RightOnly,
+        };
+
+        deeper.Files.Add(
+            new("deep.txt", "extra\\deeper\\deep.txt")
+            {
+                Status = ComparisonStatus.RightOnly,
+                RightSize = 100,
+            });
+
+        extra.SubDirectories.Add(deeper);
+        root.SubDirectories.Add(extra);
+
+        var result = new ComparisonResult("C:\\Left", "C:\\Right", root);
+        result.ApplyMode(SyncMode.LeftToRight, true);
+        if (pending)
+        {
+            deeper.Files[0].Action = SyncAction.None;
+        }
+
+        var planned = result.CountPlannedActions(out var hasPending);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(hasPending, Is.EqualTo(pending));
+            Assert.That(hasPending, Is.EqualTo(result.HasPendingResolution()));
+            Assert.That(planned.NewCopies, Is.EqualTo(1));
+            Assert.That(planned.Deletes, Is.Zero);
+            Assert.That(planned.DirDeletes, Is.EqualTo(1));
+            Assert.That(planned.Total, Is.EqualTo(2));
+            Assert.That(planned.DeleteFileBytes, Is.Zero);
+            Assert.That(planned.DeleteDirBytes, Is.EqualTo(1000));
         }
     }
 }

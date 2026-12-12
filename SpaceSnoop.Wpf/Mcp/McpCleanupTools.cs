@@ -1,4 +1,5 @@
 ﻿using ModelContextProtocol;
+using System.Globalization;
 
 namespace SpaceSnoop.Wpf.Mcp;
 
@@ -48,7 +49,7 @@ internal sealed class McpCleanupTools(
 
         if (wanted.Count == 0)
         {
-            throw new McpException(string.Format(System.Globalization.CultureInfo.InvariantCulture, "No cleanup targets were specified. Available: {0}.", Ids(catalog)));
+            throw new McpException(string.Format(CultureInfo.InvariantCulture, "No cleanup targets were specified. Available: {0}.", Ids(catalog)));
         }
 
         var selected = Select(catalog, wanted, true);
@@ -201,7 +202,7 @@ internal sealed class McpCleanupTools(
         if (wanted.Count == 0)
         {
             return requested
-                ? throw new McpException(string.Format(System.Globalization.CultureInfo.InvariantCulture, "No cleanup targets were specified. Available: {0}.", Ids(catalog)))
+                ? throw new McpException(string.Format(CultureInfo.InvariantCulture, "No cleanup targets were specified. Available: {0}.", Ids(catalog)))
                 : [.. catalog];
         }
 
@@ -210,7 +211,7 @@ internal sealed class McpCleanupTools(
         foreach (var id in wanted)
         {
             var target = catalog.FirstOrDefault(item => string.Equals(item.Id, id, StringComparison.OrdinalIgnoreCase))
-                ?? throw new McpException(string.Format(System.Globalization.CultureInfo.InvariantCulture, "Cleanup target \"{0}\" is unknown. Available: {1}.", id, Ids(catalog)));
+                ?? throw new McpException(string.Format(CultureInfo.InvariantCulture, "Cleanup target \"{0}\" is unknown. Available: {1}.", id, Ids(catalog)));
 
             selected.Add(target);
         }

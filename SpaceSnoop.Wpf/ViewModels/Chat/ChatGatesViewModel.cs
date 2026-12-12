@@ -24,7 +24,13 @@ public sealed partial class ChatGatesViewModel : ObservableObject
     private bool _isDetectingCli;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CliMissingTitle), nameof(CliMissingText), nameof(HasAlternativeCli), nameof(AlternativeCliText), nameof(SwitchToAlternativeText), nameof(ShowInstallHints))]
+    [NotifyPropertyChangedFor(
+        nameof(CliMissingTitle),
+        nameof(CliMissingText),
+        nameof(HasAlternativeCli),
+        nameof(AlternativeCliText),
+        nameof(SwitchToAlternativeText),
+        nameof(ShowInstallHints))]
     private AgentBackendChoice? _backendChoice;
 
     [ObservableProperty]

@@ -19,18 +19,33 @@ public partial class BindingSmokeTests
     {
         var vm = new DockerViewModel(
             DockerViewModelTests.IsolatedService(new DockerViewModelTests.PausedRunner()),
-            new NoopDialogs(), new FakeUiDispatcher(), NullLogger<DockerViewModel>.Instance)
+            new NoopDialogs(),
+            new FakeUiDispatcher(),
+            NullLogger<DockerViewModel>.Instance)
         {
             IsAvailable = true,
         };
+
         var images = Enumerable.Range(1, 200)
             .Select(i => new DockerObject(DockerObjectKind.Image, $"image-{i}", $"app:{i}", "1 MB", i, false, "linux/amd64"))
             .ToArray();
+
         var group = new DockerGroupViewModel(DockerObjectKind.Image, images);
         vm.Groups.Add(group);
-        var view = new DockerGroupsView { DataContext = vm };
+        var view = new DockerGroupsView
+        {
+            DataContext = vm,
+        };
+
         using var sink = BindingErrorSink.Attach();
-        using var host = VisualTestHost.Show(new Window { Content = view }, 900, 800);
+        using var host = VisualTestHost.Show(
+            new()
+            {
+                Content = view,
+            },
+            900,
+            800);
+
         group.ToggleCommand.Execute(null);
         host.Settle();
         var scroll = Descendant<ScrollViewer>(view)!;
@@ -47,80 +62,53 @@ public partial class BindingSmokeTests
         lastAction.Command.Execute(null);
         host.Settle();
         var confirm = Descendants<Button>(scroll).Single(button => button.IsVisible && ReferenceEquals(button.Command, vm.RemoveObjectCommand));
-        Assert.That(confirm.CommandParameter, Is.SameAs(last));
-        Assert.That(group.Remove(group.Preview[1]), Is.True);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(confirm.CommandParameter, Is.SameAs(last));
+            Assert.That(group.Remove(group.Preview[1]), Is.True);
+        }
+
         host.Settle();
         Assert.That(group.Preview[^1], Is.SameAs(first));
         var targets = Descendants<Button>(view)
             .Where(button => button.IsVisible && ReferenceEquals(button.Command, vm.RemoveObjectCommand))
             .Select(button => button.CommandParameter);
-        Assert.That(targets, Is.EquivalentTo(new[] { first, last }));
-        Assert.That(sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, sink.Errors));
-    }
 
-    [TestCase(AppThemes.LightKey)]
-    [TestCase(AppThemes.DarkKey)]
-    public void Холодный_опрос_Docker_и_его_отмена_не_показывают_ошибку_доступности(string theme)
-    {
-        ThemeManager.Apply(theme);
-        var runner = new DockerViewModelTests.PausedRunner();
-        var vm = new DockerViewModel(
-            DockerViewModelTests.IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), NullLogger<DockerViewModel>.Instance);
-        var view = new DockerView { DataContext = vm, Margin = new(20) };
-        var window = new Window { Content = view };
-        window.SetResourceReference(Window.BackgroundProperty, "Bg.Base");
-        using var sink = BindingErrorSink.Attach();
-        using var host = VisualTestHost.Show(window, 900, 600);
-        var unavailable = ((StackPanel)((ScrollViewer)view.Content).Content)
-            .Children.OfType<DockerUnavailableView>().Single();
-        try
+        using (Assert.EnterMultipleScope())
         {
-            VisualTestHost.Run(async () =>
-            {
-                var run = vm.EnsureLoadedAsync();
-                try
-                {
-                    await runner.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
-                    host.Settle();
-                    Assert.That(vm.IsBusy, Is.True);
-                    Assert.That(vm.CanRun, Is.False);
-                    Assert.That(unavailable.IsVisible, Is.False);
-                    SaveDockerFrame(window, $"cold-poll-{theme}");
-                }
-                finally
-                {
-                    vm.CancelCommand?.Execute(null);
-                    await run;
-                }
-                host.Settle();
-                Assert.That(vm.IsBusy, Is.False);
-                Assert.That(vm.CanRun, Is.False);
-                Assert.That(unavailable.IsVisible, Is.False);
-                Assert.That(vm.StatusText, Does.Contain("остановлен"));
-                SaveDockerFrame(window, $"cold-canceled-{theme}");
-                runner.Completion.TrySetResult(new(-1, string.Empty, "Docker offline"));
-                await vm.EnsureLoadedAsync();
-                host.Settle();
-                Assert.That(unavailable.IsVisible, Is.True);
-                Assert.That(vm.CanRun, Is.False);
-                SaveDockerFrame(window, $"failed-poll-{theme}");
-            });
+            Assert.That(
+                targets,
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        first, last,
+                    }));
+
             Assert.That(sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, sink.Errors));
-        }
-        finally
-        {
-            ThemeManager.Apply(AppThemes.LightKey);
         }
     }
 
     [Test]
     public void Итоговая_строка_Docker_видна_при_пустом_StatusText_и_скрыта_без_категорий()
     {
-        var runner = new DockerViewModelTests.PausedRunner { Pause = false };
+        var runner = new DockerViewModelTests.PausedRunner
+        {
+            Pause = false,
+        };
+
         var service = new DockerService(runner, administratorCheck: static () => true);
         var vm = new DockerViewModel(service, new NoopDialogs(), new FakeUiDispatcher(), NullLogger<DockerViewModel>.Instance);
-        var view = new DockerView { DataContext = vm, Margin = new(20) };
-        var window = new Window { Content = view };
+        var view = new DockerView
+        {
+            DataContext = vm,
+            Margin = new(20),
+        };
+
+        var window = new Window
+        {
+            Content = view,
+        };
+
         window.SetResourceReference(Window.BackgroundProperty, "Bg.Base");
         using var sink = BindingErrorSink.Attach();
         using var host = VisualTestHost.Show(window, 900, 600);
@@ -157,6 +145,85 @@ public partial class BindingSmokeTests
             Assert.That(vm.TotalsText, Is.Null);
             Assert.That(totalsBlock.Visibility, Is.EqualTo(Visibility.Collapsed));
             Assert.That(sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, sink.Errors));
+        }
+    }
+
+    [TestCase(AppThemes.LightKey)]
+    [TestCase(AppThemes.DarkKey)]
+    public void Холодный_опрос_Docker_и_его_отмена_не_показывают_ошибку_доступности(string theme)
+    {
+        ThemeManager.Apply(theme);
+        var runner = new DockerViewModelTests.PausedRunner();
+        var vm = new DockerViewModel(DockerViewModelTests.IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), NullLogger<DockerViewModel>.Instance);
+        var view = new DockerView
+        {
+            DataContext = vm,
+            Margin = new(20),
+        };
+
+        var window = new Window
+        {
+            Content = view,
+        };
+
+        window.SetResourceReference(Window.BackgroundProperty, "Bg.Base");
+        using var sink = BindingErrorSink.Attach();
+        using var host = VisualTestHost.Show(window, 900, 600);
+        var unavailable = ((StackPanel)((ScrollViewer)view.Content).Content)
+            .Children.OfType<DockerUnavailableView>()
+            .Single();
+
+        try
+        {
+            VisualTestHost.Run(async () =>
+            {
+                var run = vm.EnsureLoadedAsync();
+                try
+                {
+                    await runner.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                    host.Settle();
+                    using (Assert.EnterMultipleScope())
+                    {
+                        Assert.That(vm.IsBusy, Is.True);
+                        Assert.That(vm.CanRun, Is.False);
+                        Assert.That(unavailable.IsVisible, Is.False);
+                    }
+
+                    SaveDockerFrame(window, $"cold-poll-{theme}");
+                }
+                finally
+                {
+                    vm.CancelCommand?.Execute(null);
+                    await run;
+                }
+
+                host.Settle();
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(vm.IsBusy, Is.False);
+                    Assert.That(vm.CanRun, Is.False);
+                    Assert.That(unavailable.IsVisible, Is.False);
+                    Assert.That(vm.StatusText, Does.Contain("остановлен"));
+                }
+
+                SaveDockerFrame(window, $"cold-canceled-{theme}");
+                runner.Completion.TrySetResult(new(-1, string.Empty, "Docker offline"));
+                await vm.EnsureLoadedAsync();
+                host.Settle();
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(unavailable.IsVisible, Is.True);
+                    Assert.That(vm.CanRun, Is.False);
+                }
+
+                SaveDockerFrame(window, $"failed-poll-{theme}");
+            });
+
+            Assert.That(sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, sink.Errors));
+        }
+        finally
+        {
+            ThemeManager.Apply(AppThemes.LightKey);
         }
     }
 

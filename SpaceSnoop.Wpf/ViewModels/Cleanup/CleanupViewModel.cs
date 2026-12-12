@@ -7,8 +7,6 @@ namespace SpaceSnoop.Wpf.ViewModels.Cleanup;
 
 public sealed partial class CleanupViewModel : ObservableObject, IPageHeader, IPageRefresh, IPageStatus, ICleanupAutomation
 {
-    internal static string MeasuringStatus => Strings.Cleanup_Windows_Measuring;
-
     private readonly CleanupProgressDialogFactory _dialogFactory;
     private readonly IDialogService _dialogs;
     private readonly ModalHostViewModel _modals;
@@ -89,6 +87,7 @@ public sealed partial class CleanupViewModel : ObservableObject, IPageHeader, IP
     public bool HasSelectedBytes => SelectedBytes > 0;
 
     public ICommand? CancelCommand => IsBusy && _measureCts is not null ? CancelMeasureCommand : null;
+    internal static string MeasuringStatus => Strings.Cleanup_Windows_Measuring;
 
     ICommand IPageRefresh.RefreshCommand => RefreshCommand;
 

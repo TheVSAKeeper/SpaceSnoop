@@ -107,6 +107,21 @@ internal sealed class GalleryHost : IGalleryHost
         services.GetRequiredService<AboutViewModel>().ApplyChangelogForAutomation(GalleryFixtures.Changelog());
     }
 
+    internal static async Task<bool> WaitForModalAsync(ModalHostViewModel modals, bool active)
+    {
+        for (var attempt = 0; attempt < AppDefaults.GalleryModalAttempts; attempt++)
+        {
+            if (modals.HasActive == active)
+            {
+                return true;
+            }
+
+            await Task.Delay(AppDefaults.GalleryModalPollMs).ConfigureAwait(true);
+        }
+
+        return modals.HasActive == active;
+    }
+
     private async Task<GalleryShot> CapturePageAsync(string page, GalleryContext context)
     {
         Navigate(page, $"Page '{page}' is missing from navigation.");
@@ -209,21 +224,6 @@ internal sealed class GalleryHost : IGalleryHost
         var state = GalleryStates.IsIdle(_options.State) ? string.Empty : $"-{_options.State}";
 
         return $"{prefix}{ViewCapture.Slug(name)}{state}";
-    }
-
-    internal static async Task<bool> WaitForModalAsync(ModalHostViewModel modals, bool active)
-    {
-        for (var attempt = 0; attempt < AppDefaults.GalleryModalAttempts; attempt++)
-        {
-            if (modals.HasActive == active)
-            {
-                return true;
-            }
-
-            await Task.Delay(AppDefaults.GalleryModalPollMs).ConfigureAwait(true);
-        }
-
-        return modals.HasActive == active;
     }
 }
 

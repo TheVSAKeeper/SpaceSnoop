@@ -87,14 +87,16 @@ public sealed class AgentTranscript : IAgentTranscript
 
     void KeepShell.Agents.IAgentTranscript.Write(KeepShell.Agents.AgentTranscriptKind kind, string text)
     {
-        Write(kind switch
-        {
-            KeepShell.Agents.AgentTranscriptKind.Launch => AgentTranscriptKind.Launch,
-            KeepShell.Agents.AgentTranscriptKind.Stdout => AgentTranscriptKind.Stdout,
-            KeepShell.Agents.AgentTranscriptKind.Stderr => AgentTranscriptKind.Stderr,
-            KeepShell.Agents.AgentTranscriptKind.Exit => AgentTranscriptKind.Exit,
-            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
-        }, text);
+        Write(
+            kind switch
+            {
+                KeepShell.Agents.AgentTranscriptKind.Launch => AgentTranscriptKind.Launch,
+                KeepShell.Agents.AgentTranscriptKind.Stdout => AgentTranscriptKind.Stdout,
+                KeepShell.Agents.AgentTranscriptKind.Stderr => AgentTranscriptKind.Stderr,
+                KeepShell.Agents.AgentTranscriptKind.Exit => AgentTranscriptKind.Exit,
+                _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+            },
+            text);
     }
 
     private void Close()

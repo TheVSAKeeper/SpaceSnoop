@@ -63,11 +63,6 @@ internal sealed class ScanArchiveViewModel
         return new(dialog.CreatedArchivePath, dialog.OriginalDeleted, dialog.StatusText);
     }
 
-    private async void OnArchiveRequested(ScanNodeViewModel node)
-    {
-        await OpenArchiveDialogAsync(node);
-    }
-
     internal async Task OpenArchiveDialogAsync(ScanNodeViewModel node)
     {
         if (_archiveRequested || node.Space is not DirectorySpace dir || !IsAttachedToLiveRoot(node, dir))
@@ -100,6 +95,11 @@ internal sealed class ScanArchiveViewModel
         {
             _archiveRequested = false;
         }
+    }
+
+    private async void OnArchiveRequested(ScanNodeViewModel node)
+    {
+        await OpenArchiveDialogAsync(node);
     }
 
     private bool IsAttachedToLiveRoot(ScanNodeViewModel node, DirectorySpace dir)

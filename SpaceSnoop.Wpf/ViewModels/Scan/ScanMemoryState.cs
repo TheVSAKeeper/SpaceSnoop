@@ -21,12 +21,12 @@ internal sealed class DeferredMemoryReturn
     private readonly CancellationTokenSource _cts = new();
     private bool _disposed;
 
+    public CancellationToken Token { get; }
+
     public DeferredMemoryReturn()
     {
         Token = _cts.Token;
     }
-
-    public CancellationToken Token { get; }
 
     public void Cancel()
     {

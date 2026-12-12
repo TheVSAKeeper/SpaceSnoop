@@ -48,10 +48,9 @@ public class SyncPlanExportTests
             Assert.That(
                 model.Largest.Select(x => x.Path),
                 Is.EqualTo(
-                    new[]
-                    {
-                        "new.txt", "old.txt",
-                    }));
+                [
+                    "new.txt", "old.txt",
+                ]));
         }
     }
 
@@ -106,10 +105,9 @@ public class SyncPlanExportTests
             Assert.That(
                 model.Largest.Select(x => x.Path),
                 Is.EqualTo(
-                    new[]
-                    {
-                        "f4.bin", "f3.bin",
-                    }));
+                [
+                    "f4.bin", "f3.bin",
+                ]));
 
             Assert.That(model.OmittedEntries, Is.EqualTo(3));
             Assert.That(model.Actions.NewCopies, Is.EqualTo(5));

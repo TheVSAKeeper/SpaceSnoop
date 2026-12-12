@@ -11,6 +11,14 @@ namespace SpaceSnoop.Wpf.Tests;
 public class ScanDuplicatesTests
 {
     [Test]
+    public void Длинный_путь_внутри_корня_не_обрезается()
+    {
+        var nested = @"C:\Data\" + new string('и', 200);
+
+        Assert.That(DuplicateText.Directory(nested + @"\файл.bin", @"C:\Data"), Is.EqualTo(new string('и', 200)));
+    }
+
+    [Test]
     public void Итог_называет_группы_отдельно_от_возвращаемого_места()
     {
         var report = new DuplicateReport([Group()], 4096, 8, 0, 0, []);
@@ -20,14 +28,6 @@ public class ScanDuplicatesTests
             Assert.That(ScanDuplicatesViewModel.DescribeReport(report), Is.EqualTo("Групп: 1 · проверено файлов: 8"));
             Assert.That(ScanDuplicatesViewModel.DescribeReclaim(report), Does.StartWith("вернёт "));
         }
-    }
-
-    [Test]
-    public void Длинный_путь_внутри_корня_не_обрезается()
-    {
-        var nested = @"C:\Data\" + new string('и', 200);
-
-        Assert.That(DuplicateText.Directory(nested + @"\файл.bin", @"C:\Data"), Is.EqualTo(new string('и', 200)));
     }
 
     [TestCase(@"C:\Data\Загрузки\отпуск.jpg", @"C:\Data", "Загрузки")]

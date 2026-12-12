@@ -5,6 +5,34 @@ namespace SpaceSnoop.Tests;
 [TestFixture]
 public class UncPathTests
 {
+    [TestCase(@"\\srv\share\sub\file.txt", true, @"\\srv\share")]
+    [TestCase(@"//srv/share/", true, @"\\srv\share")]
+    [TestCase(@"\\?\UNC\srv\share\sub", true, @"\\srv\share")]
+    [TestCase(@"\\srv\", false, "")]
+    [TestCase(@"\\srv", false, "")]
+    [TestCase(@"C:\dir\sub", false, "")]
+    public void Выделение_корня_шары_возвращает_единый_формат(string path, bool expectedOk, string expectedRoot)
+    {
+        var ok = UncPath.TryParseShareRoot(path, out var shareRoot);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ok, Is.EqualTo(expectedOk));
+            Assert.That(shareRoot, Is.EqualTo(expectedRoot));
+        }
+    }
+
+    [TestCase(@"//srv/share/sub", @"\\srv\share\sub")]
+    [TestCase(@"\\?\UNC\srv\share\sub", @"\\srv\share\sub")]
+    [TestCase(@"//srv//share//sub", @"\\srv\share\sub")]
+    [TestCase(@"//srv/", @"\\srv\")]
+    [TestCase(@"//", @"\\")]
+    [TestCase(@"\\?\UNC", @"\\")]
+    public void Нормализация_приводит_UNC_к_обратным_слэшам(string input, string expected)
+    {
+        Assert.That(UncPath.NormalizeUnc(input), Is.EqualTo(expected));
+    }
+
     [TestCase(@"\\", true, true, false, null, null)]
     [TestCase(@"//", true, true, false, null, null)]
     [TestCase(@"\\srv", true, true, false, "srv", null)]
@@ -42,33 +70,5 @@ public class UncPathTests
             Assert.That(UncPath.GetHost(path), Is.EqualTo(expectedHost));
             Assert.That(UncPath.GetShare(path), Is.EqualTo(expectedShare));
         }
-    }
-
-    [TestCase(@"\\srv\share\sub\file.txt", true, @"\\srv\share")]
-    [TestCase(@"//srv/share/", true, @"\\srv\share")]
-    [TestCase(@"\\?\UNC\srv\share\sub", true, @"\\srv\share")]
-    [TestCase(@"\\srv\", false, "")]
-    [TestCase(@"\\srv", false, "")]
-    [TestCase(@"C:\dir\sub", false, "")]
-    public void Выделение_корня_шары_возвращает_единый_формат(string path, bool expectedOk, string expectedRoot)
-    {
-        var ok = UncPath.TryParseShareRoot(path, out var shareRoot);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(ok, Is.EqualTo(expectedOk));
-            Assert.That(shareRoot, Is.EqualTo(expectedRoot));
-        }
-    }
-
-    [TestCase(@"//srv/share/sub", @"\\srv\share\sub")]
-    [TestCase(@"\\?\UNC\srv\share\sub", @"\\srv\share\sub")]
-    [TestCase(@"//srv//share//sub", @"\\srv\share\sub")]
-    [TestCase(@"//srv/", @"\\srv\")]
-    [TestCase(@"//", @"\\")]
-    [TestCase(@"\\?\UNC", @"\\")]
-    public void Нормализация_приводит_UNC_к_обратным_слэшам(string input, string expected)
-    {
-        Assert.That(UncPath.NormalizeUnc(input), Is.EqualTo(expected));
     }
 }

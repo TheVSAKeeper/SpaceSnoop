@@ -1,11 +1,11 @@
 ﻿using KeepShell.Bootstrap;
+using KeepShell.Localization;
 using KeepShell.Testing;
 using KeepShell.Updates;
 using KeepShell.Updates.Wpf;
 using KeepShell.ViewModels;
 using MahApps.Metro.IconPacks;
 using Microsoft.Extensions.Logging.Abstractions;
-using SpaceSnoop.Wpf.Agent;
 using SpaceSnoop.Wpf.Bootstrap;
 using SpaceSnoop.Wpf.Bootstrap.Storage;
 using SpaceSnoop.Wpf.ViewModels;
@@ -38,20 +38,23 @@ public class SettingsResetTests
             {
                 var shell = bench.Shell;
 
-                Assert.That(
-                    store.GetStringValue(SettingsKeys.Theme),
-                    Is.EqualTo(AppThemes.SystemKey),
-                    "Тема осталась прежней: без окна ThemeManager.Apply ничего не делает, и единственный след сброса – ключ в хранилище.");
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(
+                        store.GetStringValue(SettingsKeys.Theme),
+                        Is.EqualTo(AppThemes.SystemKey),
+                        "Тема осталась прежней: без окна ThemeManager.Apply ничего не делает, и единственный след сброса – ключ в хранилище.");
 
-                Assert.That(shell.ShowPageHeader, Is.EqualTo(AppDefaults.ShowPageHeaderDefault));
-                Assert.That(shell.EnableToastNotifications, Is.EqualTo(AppDefaults.ToastNotificationsDefault));
-                Assert.That(shell.FontScale, Is.EqualTo(FontScaleManager.DefaultScale));
-                Assert.That(shell.ShowPerformanceHud, Is.EqualTo(AppDefaults.PerformanceHudDefault));
+                    Assert.That(shell.ShowPageHeader, Is.EqualTo(AppDefaults.ShowPageHeaderDefault));
+                    Assert.That(shell.EnableToastNotifications, Is.EqualTo(AppDefaults.ToastNotificationsDefault));
+                    Assert.That(shell.FontScale, Is.EqualTo(FontScaleManager.DefaultScale));
+                    Assert.That(shell.ShowPerformanceHud, Is.EqualTo(AppDefaults.PerformanceHudDefault));
 
-                Assert.That(store.GetBool(SettingsKeys.ShowPageHeader), Is.EqualTo(AppDefaults.ShowPageHeaderDefault));
-                Assert.That(store.GetBool(SettingsKeys.EnableToastNotifications), Is.EqualTo(AppDefaults.ToastNotificationsDefault));
-                Assert.That(store.GetDouble(SettingsKeys.FontScale), Is.EqualTo(FontScaleManager.DefaultScale));
-                Assert.That(store.GetBool(SettingsKeys.PerformanceHud), Is.EqualTo(AppDefaults.PerformanceHudDefault));
+                    Assert.That(store.GetBool(SettingsKeys.ShowPageHeader), Is.EqualTo(AppDefaults.ShowPageHeaderDefault));
+                    Assert.That(store.GetBool(SettingsKeys.EnableToastNotifications), Is.EqualTo(AppDefaults.ToastNotificationsDefault));
+                    Assert.That(store.GetDouble(SettingsKeys.FontScale), Is.EqualTo(FontScaleManager.DefaultScale));
+                    Assert.That(store.GetBool(SettingsKeys.PerformanceHud), Is.EqualTo(AppDefaults.PerformanceHudDefault));
+                }
             }),
 
         new(
@@ -95,29 +98,32 @@ public class SettingsResetTests
             {
                 var scan = bench.Scan;
 
-                Assert.That(scan.UseMultithreading, Is.EqualTo(AppDefaults.ScanMultithreadingDefault));
-                Assert.That(scan.MaxParallelism, Is.EqualTo(scan.DefaultParallelism));
-                Assert.That(scan.MediaAware, Is.EqualTo(AppDefaults.ScanMediaAwareDefault));
-                Assert.That(scan.Intensity, Is.EqualTo(AppDefaults.IntensityDefault));
-                Assert.That(scan.RevealFiles, Is.EqualTo(AppDefaults.ScanRevealFilesDefault));
-                Assert.That(scan.MftEnabled, Is.EqualTo(AppDefaults.ScanMftEnabledDefault));
-                Assert.That(scan.MftRootOnly, Is.EqualTo(AppDefaults.ScanMftRootOnlyDefault));
-                Assert.That(scan.MftRawDisk, Is.EqualTo(AppDefaults.ScanMftRawDiskDefault));
-                Assert.That(scan.ReleaseBeforeRescan, Is.EqualTo(AppDefaults.ScanReleaseBeforeRescanDefault));
-                Assert.That(scan.ConfirmRescan, Is.EqualTo(AppDefaults.ScanConfirmRescanDefault));
-                Assert.That(scan.ReturnMemoryAfterScan, Is.EqualTo(AppDefaults.ScanReturnMemoryAfterScanDefault));
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(scan.UseMultithreading, Is.EqualTo(AppDefaults.ScanMultithreadingDefault));
+                    Assert.That(scan.MaxParallelism, Is.EqualTo(scan.DefaultParallelism));
+                    Assert.That(scan.MediaAware, Is.EqualTo(AppDefaults.ScanMediaAwareDefault));
+                    Assert.That(scan.Intensity, Is.EqualTo(AppDefaults.IntensityDefault));
+                    Assert.That(scan.RevealFiles, Is.EqualTo(AppDefaults.ScanRevealFilesDefault));
+                    Assert.That(scan.MftEnabled, Is.EqualTo(AppDefaults.ScanMftEnabledDefault));
+                    Assert.That(scan.MftRootOnly, Is.EqualTo(AppDefaults.ScanMftRootOnlyDefault));
+                    Assert.That(scan.MftRawDisk, Is.EqualTo(AppDefaults.ScanMftRawDiskDefault));
+                    Assert.That(scan.ReleaseBeforeRescan, Is.EqualTo(AppDefaults.ScanReleaseBeforeRescanDefault));
+                    Assert.That(scan.ConfirmRescan, Is.EqualTo(AppDefaults.ScanConfirmRescanDefault));
+                    Assert.That(scan.ReturnMemoryAfterScan, Is.EqualTo(AppDefaults.ScanReturnMemoryAfterScanDefault));
 
-                Assert.That(store.GetBool(SettingsKeys.ScanMultithreading), Is.EqualTo(AppDefaults.ScanMultithreadingDefault));
-                Assert.That(store.GetInt(SettingsKeys.ScanParallelism, 1), Is.EqualTo(scan.DefaultParallelism));
-                Assert.That(store.GetBool(SettingsKeys.ScanMediaAware), Is.EqualTo(AppDefaults.ScanMediaAwareDefault));
-                Assert.That(store.GetDouble(SettingsKeys.ScanIntensity), Is.EqualTo(AppDefaults.IntensityDefault));
-                Assert.That(store.GetBool(SettingsKeys.ScanRevealFiles), Is.EqualTo(AppDefaults.ScanRevealFilesDefault));
-                Assert.That(store.GetBool(SettingsKeys.ScanMftEnabled), Is.EqualTo(AppDefaults.ScanMftEnabledDefault));
-                Assert.That(store.GetBool(SettingsKeys.ScanMftRootOnly), Is.EqualTo(AppDefaults.ScanMftRootOnlyDefault));
-                Assert.That(store.GetBool(SettingsKeys.ScanMftRawDisk), Is.EqualTo(AppDefaults.ScanMftRawDiskDefault));
-                Assert.That(store.GetBool(SettingsKeys.ScanReleaseBeforeRescan), Is.EqualTo(AppDefaults.ScanReleaseBeforeRescanDefault));
-                Assert.That(store.GetBool(SettingsKeys.ScanConfirmRescan), Is.EqualTo(AppDefaults.ScanConfirmRescanDefault));
-                Assert.That(store.GetBool(SettingsKeys.ScanReturnMemoryAfterScan), Is.EqualTo(AppDefaults.ScanReturnMemoryAfterScanDefault));
+                    Assert.That(store.GetBool(SettingsKeys.ScanMultithreading), Is.EqualTo(AppDefaults.ScanMultithreadingDefault));
+                    Assert.That(store.GetInt(SettingsKeys.ScanParallelism, 1), Is.EqualTo(scan.DefaultParallelism));
+                    Assert.That(store.GetBool(SettingsKeys.ScanMediaAware), Is.EqualTo(AppDefaults.ScanMediaAwareDefault));
+                    Assert.That(store.GetDouble(SettingsKeys.ScanIntensity), Is.EqualTo(AppDefaults.IntensityDefault));
+                    Assert.That(store.GetBool(SettingsKeys.ScanRevealFiles), Is.EqualTo(AppDefaults.ScanRevealFilesDefault));
+                    Assert.That(store.GetBool(SettingsKeys.ScanMftEnabled), Is.EqualTo(AppDefaults.ScanMftEnabledDefault));
+                    Assert.That(store.GetBool(SettingsKeys.ScanMftRootOnly), Is.EqualTo(AppDefaults.ScanMftRootOnlyDefault));
+                    Assert.That(store.GetBool(SettingsKeys.ScanMftRawDisk), Is.EqualTo(AppDefaults.ScanMftRawDiskDefault));
+                    Assert.That(store.GetBool(SettingsKeys.ScanReleaseBeforeRescan), Is.EqualTo(AppDefaults.ScanReleaseBeforeRescanDefault));
+                    Assert.That(store.GetBool(SettingsKeys.ScanConfirmRescan), Is.EqualTo(AppDefaults.ScanConfirmRescanDefault));
+                    Assert.That(store.GetBool(SettingsKeys.ScanReturnMemoryAfterScan), Is.EqualTo(AppDefaults.ScanReturnMemoryAfterScanDefault));
+                }
             }),
 
         new(
@@ -289,6 +295,57 @@ public class SettingsResetTests
             Assert.That(field.IsDefault, Is.True, $"Хранилище пустое, а «{field.Label}» считается изменённой: предикат сравнивает не с тем умолчанием.");
             Assert.That(field.ResetCommand.CanExecute(null), Is.False, $"Строка «{field.Label}» предлагает вернуть значение, которое и так заводское.");
         }
+    }
+
+    [Test]
+    public void Поиск_находит_раздел_по_любому_слову_из_видимых_подписей_его_строк()
+    {
+        var sections = SettingsViewModel.CreateSections();
+        var plans = Build(new MemorySettings()).Plans;
+        var cards = Directory.GetFiles(SettingsDirectory(), "Settings*Card.xaml");
+        var resetParameter = XName.Get("Form.ResetCommandParameter", "https://schemas.keepshell.dev/wpf");
+        var missing = new List<string>();
+
+        Assert.That(cards, Has.Length.EqualTo(sections.Items.Count));
+
+        foreach (var file in cards)
+        {
+            var document = XDocument.Load(file);
+            var sectionKey = document.Descendants()
+                .Select(element => element.Attribute(resetParameter)?.Value)
+                .First(static value => !string.IsNullOrEmpty(value))!;
+
+            var xamlLabels = document.Descendants()
+                .Select(static element => element.Name.LocalName switch
+                {
+                    "TextBlock" when element.Attribute("Style")?.Value is "{StaticResource Form.Label}" or "{StaticResource Form.SectionTitle}"
+                        => element.Attribute("Text")?.Value,
+                    "CheckBox" => element.Attribute("Content")?.Value,
+                    _ => null,
+                })
+                .Where(static text => !string.IsNullOrWhiteSpace(text) && !text.StartsWith('{'))
+                .Select(static text => text!);
+
+            var plan = plans[sectionKey];
+            var labels = xamlLabels.Concat(plan.Restored).Concat(plan.Untouched).Distinct(StringComparer.Ordinal);
+
+            foreach (var label in labels)
+            {
+                var words = label.Split([' ', ',', '–', '(', ')'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+                foreach (var word in words)
+                {
+                    sections.Filter(word);
+
+                    if (!sections[sectionKey].IsVisible)
+                    {
+                        missing.Add($"{sectionKey}: подпись «{label}» не находится по слову «{word}»");
+                    }
+                }
+            }
+        }
+
+        Assert.That(missing, Is.Empty, () => string.Join(Environment.NewLine, missing));
     }
 
     [Test]
@@ -477,57 +534,6 @@ public class SettingsResetTests
         }
     }
 
-    [Test]
-    public void Поиск_находит_раздел_по_любому_слову_из_видимых_подписей_его_строк()
-    {
-        var sections = SettingsViewModel.CreateSections();
-        var plans = Build(new MemorySettings()).Plans;
-        var cards = Directory.GetFiles(SettingsDirectory(), "Settings*Card.xaml");
-        var resetParameter = XName.Get("Form.ResetCommandParameter", "https://schemas.keepshell.dev/wpf");
-        var missing = new List<string>();
-
-        Assert.That(cards, Has.Length.EqualTo(sections.Items.Count));
-
-        foreach (var file in cards)
-        {
-            var document = XDocument.Load(file);
-            var sectionKey = document.Descendants()
-                .Select(element => element.Attribute(resetParameter)?.Value)
-                .First(static value => !string.IsNullOrEmpty(value))!;
-
-            var xamlLabels = document.Descendants()
-                .Select(static element => element.Name.LocalName switch
-                {
-                    "TextBlock" when element.Attribute("Style")?.Value is "{StaticResource Form.Label}" or "{StaticResource Form.SectionTitle}"
-                        => element.Attribute("Text")?.Value,
-                    "CheckBox" => element.Attribute("Content")?.Value,
-                    _ => null,
-                })
-                .Where(static text => !string.IsNullOrWhiteSpace(text) && !text.StartsWith('{'))
-                .Select(static text => text!);
-
-            var plan = plans[sectionKey];
-            var labels = xamlLabels.Concat(plan.Restored).Concat(plan.Untouched).Distinct(StringComparer.Ordinal);
-
-            foreach (var label in labels)
-            {
-                var words = label.Split([' ', ',', '–', '(', ')'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-                foreach (var word in words)
-                {
-                    sections.Filter(word);
-
-                    if (!sections[sectionKey].IsVisible)
-                    {
-                        missing.Add($"{sectionKey}: подпись «{label}» не находится по слову «{word}»");
-                    }
-                }
-            }
-        }
-
-        Assert.That(missing, Is.Empty, () => string.Join(Environment.NewLine, missing));
-    }
-
     private static string SettingsDirectory([CallerFilePath] string caller = "")
     {
         return Path.GetFullPath(Path.Combine(Path.GetDirectoryName(caller)!, "..", "SpaceSnoop.Wpf", "Views", "Settings"));
@@ -535,7 +541,7 @@ public class SettingsResetTests
 
     private static void SeedEverything(ISettingsStore store)
     {
-        store.SetEnum(SettingsKeys.UiLanguage, KeepShell.Localization.AppLanguage.English);
+        store.SetEnum(SettingsKeys.UiLanguage, AppLanguage.English);
         store.SetBool(SettingsKeys.ShowPageHeader, false);
         store.SetBool(SettingsKeys.EnableToastNotifications, false);
         store.SetDouble(SettingsKeys.FontScale, 1.4);
@@ -589,7 +595,7 @@ public class SettingsResetTests
         PackScheme.Ensure();
 
         AppThemes.Register();
-        var theme = new KeepShell.ViewModels.ThemeSelectionViewModel(store);
+        var theme = new ThemeSelectionViewModel(store);
         var shell = new ShellPreferences(store);
         var scan = new ScanPreferences(store);
         var operations = new OperationPreferences(store);
@@ -598,17 +604,19 @@ public class SettingsResetTests
         var updateSettings = new SettingsStoreUpdateSettings(store, updateOptions, updateKeys);
         var updateEnv = new UpdateEnvironment(
             UpdateKind.SingleFile,
-            selfContained: false,
-            new Version(2, 8, 93),
+            false,
+            new(2, 8, 93),
             10,
             @"C:\app\SpaceSnoop.exe",
             "x64");
+
         var releaseSource = new StubReleaseSource();
         var coordinator = new UpdateCoordinator(
-            new UpdateChecker(releaseSource, updateEnv, updateOptions.Check),
-            new SingleFileSwapInstaller(new UpdateDownloader(releaseSource), updateEnv),
+            new(releaseSource, updateEnv, updateOptions.Check),
+            new SingleFileSwapInstaller(new(releaseSource), updateEnv),
             updateSettings,
             updateEnv);
+
         var updater = new UpdateSettingsSectionViewModel(
             updateSettings,
             coordinator,
@@ -621,6 +629,7 @@ public class SettingsResetTests
             new FakeShellLauncher(),
             new FakeApplicationLifetime(),
             NullLogger<UpdateSettingsSectionViewModel>.Instance);
+
         var mcp = new McpPreferences(store);
         var agent = new AgentPreferences(store);
         var reset = new List<SettingsResetField>();
@@ -662,17 +671,6 @@ public class SettingsResetTests
         }
     }
 
-    private sealed class StubReleaseSource : IReleaseSource
-    {
-        public Task<ReleaseInfo?> GetLatestReleaseAsync(CancellationToken cancellationToken) => Task.FromResult<ReleaseInfo?>(null);
-
-        public Task<IReadOnlyList<ReleaseInfo>> GetReleasesAsync(int limit, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<ReleaseInfo>>([]);
-
-        public Task<string?> DownloadTextAsync(string url, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
-
-        public Task DownloadFileAsync(string url, string destinationPath, IProgress<int>? progress, CancellationToken cancellationToken) => Task.CompletedTask;
-    }
-
     public sealed record ResetCase(
         string Name,
         Action<ISettingsStore> Seed,
@@ -681,6 +679,29 @@ public class SettingsResetTests
         public override string ToString()
         {
             return Name;
+        }
+    }
+
+    private sealed class StubReleaseSource : IReleaseSource
+    {
+        public Task<ReleaseInfo?> GetLatestReleaseAsync(CancellationToken cancellationToken)
+        {
+            return Task.FromResult<ReleaseInfo?>(null);
+        }
+
+        public Task<IReadOnlyList<ReleaseInfo>> GetReleasesAsync(int limit, CancellationToken cancellationToken)
+        {
+            return Task.FromResult<IReadOnlyList<ReleaseInfo>>([]);
+        }
+
+        public Task<string?> DownloadTextAsync(string url, CancellationToken cancellationToken)
+        {
+            return Task.FromResult<string?>(null);
+        }
+
+        public Task DownloadFileAsync(string url, string destinationPath, IProgress<int>? progress, CancellationToken cancellationToken)
+        {
+            return Task.CompletedTask;
         }
     }
 }

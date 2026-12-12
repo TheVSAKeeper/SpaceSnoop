@@ -24,8 +24,8 @@
             <MenuItem.Header>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource MenuGlyph}"
-                                              Glyph="{x:Static icons:IconKind.Layers}"
-                                              Foreground="{DynamicResource Accent.Text}" />
+                                      Glyph="{x:Static icons:IconKind.Layers}"
+                                      Foreground="{DynamicResource Accent.Text}" />
                     <TextBlock
                         Text="{Binding PlacementTarget.DataContext.SelectionSummaryText, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                         FontWeight="SemiBold"
@@ -43,8 +43,8 @@
             <MenuItem.Header>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource MenuGlyph}"
-                                              Glyph="{x:Static icons:IconKind.ExternalLink}"
-                                              Foreground="{DynamicResource State.InfoText}" />
+                                      Glyph="{x:Static icons:IconKind.ExternalLink}"
+                                      Foreground="{DynamicResource State.InfoText}" />
                     <TextBlock Text="{x:Static l:Strings.Scan_Common_OpenExplorer}"
                                VerticalAlignment="Center" />
                 </StackPanel>
@@ -58,8 +58,8 @@
             <MenuItem.Header>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource MenuGlyph}"
-                                              Glyph="{x:Static icons:IconKind.MessageCircle}"
-                                              Foreground="{DynamicResource State.InfoText}" />
+                                      Glyph="{x:Static icons:IconKind.MessageCircle}"
+                                      Foreground="{DynamicResource State.InfoText}" />
                     <TextBlock Text="{x:Static agent:AgentPersona.AskHeader}"
                                VerticalAlignment="Center" />
                 </StackPanel>
@@ -72,7 +72,7 @@
             <MenuItem.Header>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource MenuGlyph}"
-                                              Glyph="{x:Static icons:IconKind.Copy}" />
+                                      Glyph="{x:Static icons:IconKind.Copy}" />
                     <TextBlock
                         Text="{Binding PlacementTarget.DataContext.CopyPathCaption, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                         VerticalAlignment="Center" />
@@ -87,7 +87,7 @@
             <MenuItem.Header>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource MenuGlyph}"
-                                              Glyph="{x:Static icons:IconKind.EyeOff}" />
+                                      Glyph="{x:Static icons:IconKind.EyeOff}" />
                     <TextBlock Text="{x:Static l:Strings.Scan_Common_Ignore}"
                                VerticalAlignment="Center" />
                 </StackPanel>
@@ -100,7 +100,7 @@
             <MenuItem.Header>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource MenuGlyph}"
-                                              Glyph="{x:Static icons:IconKind.Eye}" />
+                                      Glyph="{x:Static icons:IconKind.Eye}" />
                     <TextBlock
                         Text="{Binding PlacementTarget.DataContext.EffectiveUnignoreCaption, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                         VerticalAlignment="Center" />
@@ -117,8 +117,8 @@
             <MenuItem.Header>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource MenuGlyph}"
-                                              Glyph="{x:Static icons:IconKind.Trash2}"
-                                              Foreground="{DynamicResource State.ErrorText}" />
+                                      Glyph="{x:Static icons:IconKind.Trash2}"
+                                      Foreground="{DynamicResource State.ErrorText}" />
                     <TextBlock Text="{x:Static l:Strings.Scan_Common_MarkDelete}"
                                VerticalAlignment="Center" />
                 </StackPanel>
@@ -131,8 +131,8 @@
             <MenuItem.Header>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource MenuGlyph}"
-                                              Glyph="{x:Static icons:IconKind.RotateCcw}"
-                                              Foreground="{DynamicResource State.SuccessText}" />
+                                      Glyph="{x:Static icons:IconKind.RotateCcw}"
+                                      Foreground="{DynamicResource State.SuccessText}" />
                     <TextBlock Text="{x:Static l:Strings.Scan_Common_UnmarkDelete}"
                                VerticalAlignment="Center" />
                 </StackPanel>
@@ -148,8 +148,8 @@
             <MenuItem.Header>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource MenuGlyph}"
-                                              Glyph="{x:Static icons:IconKind.FolderX}"
-                                              Foreground="{DynamicResource State.ErrorText}" />
+                                      Glyph="{x:Static icons:IconKind.FolderX}"
+                                      Foreground="{DynamicResource State.ErrorText}" />
                     <TextBlock Text="{x:Static l:Strings.Scan_Ctx_MarkContentsMenu}"
                                VerticalAlignment="Center" />
                 </StackPanel>
@@ -162,8 +162,8 @@
             <MenuItem.Header>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource MenuGlyph}"
-                                              Glyph="{x:Static icons:IconKind.RotateCcw}"
-                                              Foreground="{DynamicResource State.SuccessText}" />
+                                      Glyph="{x:Static icons:IconKind.RotateCcw}"
+                                      Foreground="{DynamicResource State.SuccessText}" />
                     <TextBlock Text="{x:Static l:Strings.Scan_Common_UnmarkContents}"
                                VerticalAlignment="Center" />
                 </StackPanel>
@@ -179,8 +179,8 @@
             <MenuItem.Header>
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Style="{StaticResource MenuGlyph}"
-                                              Glyph="{x:Static icons:IconKind.Package}"
-                                              Foreground="{DynamicResource State.InfoText}" />
+                                      Glyph="{x:Static icons:IconKind.Package}"
+                                      Foreground="{DynamicResource State.InfoText}" />
                     <TextBlock Text="{x:Static l:Strings.Scan_Ctx_ArchiveMenu}"
                                VerticalAlignment="Center" />
                 </StackPanel>

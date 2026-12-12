@@ -20,8 +20,6 @@ public sealed partial class ScanMarksViewModel : ObservableObject
     private readonly Action _reloadDrives;
     private long _markedBytes;
 
-    internal static Func<string, bool> SupportsRecycleBin { get; set; } = RecycleBin.SupportsRecycleBin;
-
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMarked))]
     [NotifyPropertyChangedFor(nameof(DeleteHint))]
@@ -39,6 +37,8 @@ public sealed partial class ScanMarksViewModel : ObservableObject
     public string DeleteHint => HasMarked
         ? Strings.Format_Scan_Marks_DeleteHint(MarkedCount, Strings.Format_Scan_Inspector_ObjectWord(MarkedCount), MarkedSizeText)
         : Strings.Scan_Marks_DeleteEmptyHint;
+
+    internal static Func<string, bool> SupportsRecycleBin { get; set; } = RecycleBin.SupportsRecycleBin;
 
     internal ScanMarksViewModel(
         IDialogService dialogs,
@@ -278,7 +278,8 @@ public sealed partial class ScanMarksViewModel : ObservableObject
         var rows = await Task.Run(() =>
             marked.Select(item => new DeleteRowViewModel(item, modePermanent, probe)).ToArray());
 
-        if (!CanDeleteMarked() || mode != _operations.DeleteMode
+        if (!CanDeleteMarked()
+            || mode != _operations.DeleteMode
             || !marked.SequenceEqual(ScanTreeEditor.CollectMarked(_roots), ReferenceEqualityComparer.Instance)
             || rows.Any(row => row.SizeBytes != row.Space.TotalSize || !string.Equals(row.Path, row.Space.AbsolutePath, StringComparison.Ordinal)))
         {

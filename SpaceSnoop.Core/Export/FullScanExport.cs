@@ -8,36 +8,6 @@ public static class FullScanExport
 {
     private const int InitialPathBufferCapacity = 1024;
 
-    internal static void SaveFile(
-        string destination,
-        DirectorySpace root,
-        ScanExportOptions options,
-        string? version,
-        ScanExportNotes? notes,
-        IProgress<int>? progress,
-        CancellationToken cancel,
-        Action<Exception, string>? reportCleanupFailure = null)
-    {
-        AtomicStreamFile.Save(
-            destination,
-            x => WriteJson(x, root, root.AbsolutePath, options, version, notes, progress, cancel),
-            cancel,
-            reportCleanupFailure);
-    }
-
-    internal static string CreateFileName(string rootPath)
-    {
-        var trimmed = Path.TrimEndingDirectorySeparator(rootPath);
-        var name = Path.GetFileName(trimmed);
-        if (name.Length == 0)
-        {
-            name = Path.GetPathRoot(rootPath)?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Replace(":", string.Empty) ?? "root";
-        }
-
-        var safe = string.Join("_", name.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
-        return $"scan-{(safe.Length == 0 ? "root" : safe)}-{DateTime.Now:yyyyMMdd-HHmmss}.json";
-    }
-
     public static void WriteJson(
         Stream output,
         DirectorySpace root,
@@ -112,6 +82,36 @@ public static class FullScanExport
         progress?.Report(total);
     }
 
+    internal static void SaveFile(
+        string destination,
+        DirectorySpace root,
+        ScanExportOptions options,
+        string? version,
+        ScanExportNotes? notes,
+        IProgress<int>? progress,
+        CancellationToken cancel,
+        Action<Exception, string>? reportCleanupFailure = null)
+    {
+        AtomicStreamFile.Save(
+            destination,
+            x => WriteJson(x, root, root.AbsolutePath, options, version, notes, progress, cancel),
+            cancel,
+            reportCleanupFailure);
+    }
+
+    internal static string CreateFileName(string rootPath)
+    {
+        var trimmed = Path.TrimEndingDirectorySeparator(rootPath);
+        var name = Path.GetFileName(trimmed);
+        if (name.Length == 0)
+        {
+            name = Path.GetPathRoot(rootPath)?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Replace(":", string.Empty) ?? "root";
+        }
+
+        var safe = string.Join("_", name.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
+        return $"scan-{(safe.Length == 0 ? "root" : safe)}-{DateTime.Now:yyyyMMdd-HHmmss}.json";
+    }
+
     private static void WriteDirectoriesSection(
         Utf8JsonWriter writer,
         DirectorySpace root,
@@ -123,7 +123,18 @@ public static class FullScanExport
         CancellationToken cancel)
     {
         writer.WriteStartArray("directories"u8);
-        WriteSubtreeDirectories(writer, root, 0, 1, ref pathBuffer, ref errors, ref completed, total, progress, cancel);
+        WriteSubtreeDirectories(
+            writer,
+            root,
+            0,
+            1,
+            ref pathBuffer,
+            ref errors,
+            ref completed,
+            total,
+            progress,
+            cancel);
+
         writer.WriteEndArray();
     }
 
@@ -161,21 +172,35 @@ public static class FullScanExport
 
             var child = subs[frame.ChildIndex];
 
-            if (frame.ChildIndex + 1 < subs.Length)
+            if ((frame.ChildIndex + 1) < subs.Length)
             {
-                stack.Push(frame with { ChildIndex = frame.ChildIndex + 1 });
+                stack.Push(
+                    frame with
+                    {
+                        ChildIndex = frame.ChildIndex + 1,
+                    });
             }
 
             if (frame.PathLength > 0 && Path.IsPathRooted(child.Name))
             {
-                var combined = Path.Combine(new string(pathBuffer, 0, frame.PathLength), child.Name);
+                var combined = Path.Combine(new(pathBuffer, 0, frame.PathLength), child.Name);
                 var isolated = ArrayPool<char>.Shared.Rent(Math.Max(InitialPathBufferCapacity, combined.Length + 64));
 
                 try
                 {
                     combined.CopyTo(isolated);
                     WriteDirectoryObject(writer, child, isolated.AsSpan(0, combined.Length), frame.Depth, ref errors, ref completed, total, progress);
-                    WriteSubtreeDirectories(writer, child, combined.Length, frame.Depth + 1, ref isolated, ref errors, ref completed, total, progress, cancel);
+                    WriteSubtreeDirectories(
+                        writer,
+                        child,
+                        combined.Length,
+                        frame.Depth + 1,
+                        ref isolated,
+                        ref errors,
+                        ref completed,
+                        total,
+                        progress,
+                        cancel);
                 }
                 finally
                 {
@@ -275,14 +300,18 @@ public static class FullScanExport
 
             var child = subs[frame.ChildIndex];
 
-            if (frame.ChildIndex + 1 < subs.Length)
+            if ((frame.ChildIndex + 1) < subs.Length)
             {
-                stack.Push(frame with { ChildIndex = frame.ChildIndex + 1 });
+                stack.Push(
+                    frame with
+                    {
+                        ChildIndex = frame.ChildIndex + 1,
+                    });
             }
 
             if (frame.PathLength > 0 && Path.IsPathRooted(child.Name))
             {
-                var combined = Path.Combine(new string(pathBuffer, 0, frame.PathLength), child.Name);
+                var combined = Path.Combine(new(pathBuffer, 0, frame.PathLength), child.Name);
                 var isolated = ArrayPool<char>.Shared.Rent(Math.Max(InitialPathBufferCapacity, combined.Length + 64));
 
                 try
@@ -351,7 +380,7 @@ public static class FullScanExport
 
         if (Path.IsPathRooted(name))
         {
-            var combined = Path.Combine(new string(buffer, 0, prefixLen), name);
+            var combined = Path.Combine(new(buffer, 0, prefixLen), name);
             EnsureCapacity(ref buffer, combined.Length);
             combined.CopyTo(buffer);
             return combined.Length;

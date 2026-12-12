@@ -57,6 +57,106 @@ public class SyncStaleResultTests
         Assert.That(logAfterStaleLoad, Is.Zero);
     }
 
+    [Test]
+    public async Task Переключение_на_другой_профиль_не_переносит_на_него_отчёт_запущенной_синхронизации()
+    {
+        var page = CreatePage();
+        var automation = (ISyncAutomation)page;
+        page.ApplyProfile(
+            new()
+            {
+                Id = "original",
+                Left = _left,
+                Right = _right,
+            });
+
+        await automation.CompareFromAutomationAsync(CancellationToken.None);
+        var otherLeft = Directory.CreateDirectory(Path.Combine(_root, "other-left")).FullName;
+        var otherRight = Directory.CreateDirectory(Path.Combine(_root, "other-right")).FullName;
+        var other = new ComparisonResult(otherLeft, otherRight, new(string.Empty, string.Empty));
+        SyncProfileRun? completed = null;
+        page.ProfileRunCompleted += run => completed = run;
+
+        page.Session.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SyncSessionViewModel.IsBusy) && page.Session.IsBusy)
+            {
+                page.ApplyProfile(
+                    new()
+                    {
+                        Id = "other",
+                        Left = otherLeft,
+                        Right = otherRight,
+                    },
+                    other);
+            }
+        };
+
+        var applied = await automation.SyncFromAutomationAsync(CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(page.Operations.Result, Is.SameAs(other));
+            Assert.That(page.Setup.ActiveProfileId, Is.EqualTo("other"));
+            Assert.That(page.Operations.LastReport, Is.Null);
+            Assert.That(applied?.Report.SuccessCount, Is.EqualTo(1));
+            Assert.That(completed?.ProfileId, Is.EqualTo("original"));
+            Assert.That(completed?.Report, Is.SameAs(applied!.Report));
+        }
+    }
+
+    [Test]
+    public async Task Переключение_направления_перед_публикацией_хешей_сохраняет_новый_статус()
+    {
+        AlignTimestamps();
+        var page = await ComparedPageAsync(SyncMode.LeftToRight);
+        Assert.That(page.Ledger.ModifiedCount, Is.EqualTo(1));
+        page.Session.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SyncSessionViewModel.IsBusy) && !page.Session.IsBusy)
+            {
+                ((ISyncAutomation)page).Mode = SyncMode.Bidirectional;
+            }
+        };
+
+        await page.Operations.HashCommand.ExecuteAsync(null);
+        await page.Rows.PendingRebuild;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(page.Operations.HashesCompared, Is.True);
+            Assert.That(page.Rows.Rows.Single().Status, Is.EqualTo(ComparisonStatus.Conflict));
+            Assert.That(page.Ledger.ConflictCount, Is.EqualTo(1));
+            Assert.That(page.Ledger.ModifiedCount, Is.Zero);
+        }
+    }
+
+    [Test]
+    public async Task Перенос_сравнения_сбрасывает_отчёт_прежней_синхронизации()
+    {
+        var page = await ComparedPageAsync(SyncMode.LeftToRight);
+        await ((ISyncAutomation)page).SyncFromAutomationAsync(CancellationToken.None);
+        Assume.That(page.Operations.LastReport, Is.Not.Null);
+
+        page.Operations.AdoptComparison(new(_left, _right, new(string.Empty, string.Empty)));
+
+        Assert.That(page.Operations.LastReport, Is.Null);
+    }
+
+    [Test]
+    public async Task Прежнее_чтение_git_не_перекрывает_следующее()
+    {
+        var git = await GitWithRepoAsync();
+        var repo = TestContext.CurrentContext.TestDirectory;
+        var missing = Path.Combine(_root, "нет");
+
+        var first = git.ReadAsync(repo, repo, CancellationToken.None);
+        var second = git.ReadAsync(missing, missing, CancellationToken.None);
+        await Task.WhenAll(first, second);
+
+        Assert.That(git.HasGit, Is.False);
+    }
+
     [TestCase(false, ComparisonStatus.Modified)]
     [TestCase(true, ComparisonStatus.Conflict)]
     public async Task Профиль_и_сводка_получают_итоговые_статусы_после_сравнения(bool changeMode, ComparisonStatus expected)
@@ -64,7 +164,14 @@ public class SyncStaleResultTests
         AlignTimestamps();
         var page = CreatePage();
         var automation = (ISyncAutomation)page;
-        page.ApplyProfile(new() { Id = "checked", Left = _left, Right = _right });
+        page.ApplyProfile(
+            new()
+            {
+                Id = "checked",
+                Left = _left,
+                Right = _right,
+            });
+
         SyncProfileRun? completed = null;
         page.ProfileRunCompleted += run => completed = run;
 
@@ -95,66 +202,6 @@ public class SyncStaleResultTests
             Assert.That(page.Ledger.ConflictCount, Is.EqualTo(summary.Files[ComparisonStatus.Conflict]));
             Assert.That(page.Ledger.ModifiedCount, Is.EqualTo(summary.Files[ComparisonStatus.Modified]));
             Assert.That(page.Rows.Rows.Single().Status, Is.EqualTo(expected));
-        }
-    }
-
-    [Test]
-    public async Task Перенос_сравнения_сбрасывает_отчёт_прежней_синхронизации()
-    {
-        var page = await ComparedPageAsync(SyncMode.LeftToRight);
-        await ((ISyncAutomation)page).SyncFromAutomationAsync(CancellationToken.None);
-        Assume.That(page.Operations.LastReport, Is.Not.Null);
-
-        page.Operations.AdoptComparison(new(_left, _right, new(string.Empty, string.Empty)));
-
-        Assert.That(page.Operations.LastReport, Is.Null);
-    }
-
-    [Test]
-    public async Task Прежнее_чтение_git_не_перекрывает_следующее()
-    {
-        var git = await GitWithRepoAsync();
-        var repo = TestContext.CurrentContext.TestDirectory;
-        var missing = Path.Combine(_root, "нет");
-
-        var first = git.ReadAsync(repo, repo, CancellationToken.None);
-        var second = git.ReadAsync(missing, missing, CancellationToken.None);
-        await Task.WhenAll(first, second);
-
-        Assert.That(git.HasGit, Is.False);
-    }
-
-    [Test]
-    public async Task Переключение_на_другой_профиль_не_переносит_на_него_отчёт_запущенной_синхронизации()
-    {
-        var page = CreatePage();
-        var automation = (ISyncAutomation)page;
-        page.ApplyProfile(new() { Id = "original", Left = _left, Right = _right });
-        await automation.CompareFromAutomationAsync(CancellationToken.None);
-        var otherLeft = Directory.CreateDirectory(Path.Combine(_root, "other-left")).FullName;
-        var otherRight = Directory.CreateDirectory(Path.Combine(_root, "other-right")).FullName;
-        var other = new ComparisonResult(otherLeft, otherRight, new(string.Empty, string.Empty));
-        SyncProfileRun? completed = null;
-        page.ProfileRunCompleted += run => completed = run;
-
-        page.Session.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(SyncSessionViewModel.IsBusy) && page.Session.IsBusy)
-            {
-                page.ApplyProfile(new() { Id = "other", Left = otherLeft, Right = otherRight }, other);
-            }
-        };
-
-        var applied = await automation.SyncFromAutomationAsync(CancellationToken.None);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(page.Operations.Result, Is.SameAs(other));
-            Assert.That(page.Setup.ActiveProfileId, Is.EqualTo("other"));
-            Assert.That(page.Operations.LastReport, Is.Null);
-            Assert.That(applied?.Report.SuccessCount, Is.EqualTo(1));
-            Assert.That(completed?.ProfileId, Is.EqualTo("original"));
-            Assert.That(completed?.Report, Is.SameAs(applied!.Report));
         }
     }
 
@@ -213,32 +260,6 @@ public class SyncStaleResultTests
         await automation.CompareFromAutomationAsync(CancellationToken.None);
 
         Assert.That(page.Operations.Result, Is.SameAs(adopted));
-    }
-
-    [Test]
-    public async Task Переключение_направления_перед_публикацией_хешей_сохраняет_новый_статус()
-    {
-        AlignTimestamps();
-        var page = await ComparedPageAsync(SyncMode.LeftToRight);
-        Assert.That(page.Ledger.ModifiedCount, Is.EqualTo(1));
-        page.Session.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(SyncSessionViewModel.IsBusy) && !page.Session.IsBusy)
-            {
-                ((ISyncAutomation)page).Mode = SyncMode.Bidirectional;
-            }
-        };
-
-        await page.Operations.HashCommand.ExecuteAsync(null);
-        await page.Rows.PendingRebuild;
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(page.Operations.HashesCompared, Is.True);
-            Assert.That(page.Rows.Rows.Single().Status, Is.EqualTo(ComparisonStatus.Conflict));
-            Assert.That(page.Ledger.ConflictCount, Is.EqualTo(1));
-            Assert.That(page.Ledger.ModifiedCount, Is.Zero);
-        }
     }
 
     [Test]

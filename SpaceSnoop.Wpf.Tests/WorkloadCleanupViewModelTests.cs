@@ -221,11 +221,14 @@ public sealed class WorkloadCleanupViewModelTests
         var cleaning = workload.CleanCommand.ExecuteAsync(null);
         try
         {
-            Assert.That(parent.IsBusy, Is.True);
-            Assert.That(parent.RefreshCommand.CanExecute(null), Is.False);
-            Assert.That(parent.CleanCommand.CanExecute(null), Is.False);
-            Assert.That(projects.FindCommand.CanExecute(null), Is.False);
-            Assert.That(parent.CancelCommand?.CanExecute(null), Is.True);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(parent.IsBusy, Is.True);
+                Assert.That(parent.RefreshCommand.CanExecute(null), Is.False);
+                Assert.That(parent.CleanCommand.CanExecute(null), Is.False);
+                Assert.That(projects.FindCommand.CanExecute(null), Is.False);
+                Assert.That(parent.CancelCommand?.CanExecute(null), Is.True);
+            }
 
             parent.CancelCommand!.Execute(null);
             dialogs.Confirmation.SetResult(true);

@@ -22,6 +22,11 @@ public sealed class SyncRowList : ObservableObject, IReadOnlyList<SyncNodeViewMo
 
     internal bool IsAwaitingReplacement { get; private set; }
 
+    bool IList.IsFixedSize => true;
+    bool IList.IsReadOnly => true;
+    bool ICollection.IsSynchronized => false;
+    object ICollection.SyncRoot => this;
+
     public SyncNodeViewModel this[int index]
     {
         get
@@ -36,11 +41,6 @@ public sealed class SyncRowList : ObservableObject, IReadOnlyList<SyncNodeViewMo
         }
     }
 
-    bool IList.IsFixedSize => true;
-    bool IList.IsReadOnly => true;
-    bool ICollection.IsSynchronized => false;
-    object ICollection.SyncRoot => this;
-
     object? IList.this[int index]
     {
         get => this[index];
@@ -50,6 +50,14 @@ public sealed class SyncRowList : ObservableObject, IReadOnlyList<SyncNodeViewMo
     internal SyncRowList(ISyncRowHost host)
     {
         _host = host;
+    }
+
+    public IEnumerator<SyncNodeViewModel> GetEnumerator()
+    {
+        for (var index = 0; index < Count; index++)
+        {
+            yield return this[index];
+        }
     }
 
     internal void Replace(SyncRowsRequest? request, List<SyncRowItem> items, bool awaitingReplacement = false)
@@ -102,15 +110,10 @@ public sealed class SyncRowList : ObservableObject, IReadOnlyList<SyncNodeViewMo
         }
     }
 
-    public IEnumerator<SyncNodeViewModel> GetEnumerator()
+    IEnumerator IEnumerable.GetEnumerator()
     {
-        for (var index = 0; index < Count; index++)
-        {
-            yield return this[index];
-        }
+        return GetEnumerator();
     }
-
-    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
     int IList.IndexOf(object? value)
     {
@@ -125,7 +128,10 @@ public sealed class SyncRowList : ObservableObject, IReadOnlyList<SyncNodeViewMo
         return -1;
     }
 
-    bool IList.Contains(object? value) => ((IList)this).IndexOf(value) >= 0;
+    bool IList.Contains(object? value)
+    {
+        return ((IList)this).IndexOf(value) >= 0;
+    }
 
     void ICollection.CopyTo(Array array, int index)
     {
@@ -135,11 +141,30 @@ public sealed class SyncRowList : ObservableObject, IReadOnlyList<SyncNodeViewMo
         }
     }
 
-    int IList.Add(object? value) => throw new NotSupportedException();
-    void IList.Clear() => throw new NotSupportedException();
-    void IList.Insert(int index, object? value) => throw new NotSupportedException();
-    void IList.Remove(object? value) => throw new NotSupportedException();
-    void IList.RemoveAt(int index) => throw new NotSupportedException();
+    int IList.Add(object? value)
+    {
+        throw new NotSupportedException();
+    }
+
+    void IList.Clear()
+    {
+        throw new NotSupportedException();
+    }
+
+    void IList.Insert(int index, object? value)
+    {
+        throw new NotSupportedException();
+    }
+
+    void IList.Remove(object? value)
+    {
+        throw new NotSupportedException();
+    }
+
+    void IList.RemoveAt(int index)
+    {
+        throw new NotSupportedException();
+    }
 
     private SyncNodeViewModel CreateRow(SyncRowItem item, SyncRowsRequest request)
     {
@@ -152,7 +177,10 @@ public sealed class SyncRowList : ObservableObject, IReadOnlyList<SyncNodeViewMo
 
         if (item.Source is FileComparison file)
         {
-            return new(file, item.Indent, _host, request.FlatView) { Outcome = outcome };
+            return new(file, item.Indent, _host, request.FlatView)
+            {
+                Outcome = outcome,
+            };
         }
 
         var directory = (DirectoryComparison)item.Source;

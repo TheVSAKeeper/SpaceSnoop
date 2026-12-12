@@ -223,7 +223,8 @@ public static class PathProbe
         {
             return probe(path);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or PathTooLongException or SecurityException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or PathTooLongException
+            or SecurityException)
         {
             return false;
         }

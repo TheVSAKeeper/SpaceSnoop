@@ -1,4 +1,6 @@
-﻿namespace SpaceSnoop.Wpf.Bootstrap;
+﻿using KeepShell.Updates;
+
+namespace SpaceSnoop.Wpf.Bootstrap;
 
 internal static partial class AppLog
 {
@@ -628,7 +630,10 @@ internal static partial class AppLog
     [LoggerMessage(EventId = 2407, Level = LogLevel.Error, Message = "NuGet cleanup failed")]
     public static partial void DeveloperCleanupFailed(this ILogger logger, Exception exception);
 
-    [LoggerMessage(EventId = 2408, Level = LogLevel.Information, Message = "NuGet cleanup finished: deleted {Deleted} files, {Bytes} B data, skipped {Skipped}, cancelled {Cancelled}")]
+    [LoggerMessage(
+        EventId = 2408,
+        Level = LogLevel.Information,
+        Message = "NuGet cleanup finished: deleted {Deleted} files, {Bytes} B data, skipped {Skipped}, cancelled {Cancelled}")]
     public static partial void DeveloperCleanupFinished(this ILogger logger, int deleted, long bytes, int skipped, bool cancelled);
 
     [LoggerMessage(EventId = 2409, Level = LogLevel.Error, Message = "Project cleanup failed")]
@@ -668,7 +673,7 @@ internal static partial class AppLog
     public static partial void UpdateBackgroundDisabled(this ILogger logger);
 
     [LoggerMessage(EventId = 1455, Level = LogLevel.Debug, Message = "Update check skipped: build {Kind} cannot update now")]
-    public static partial void UpdateBackgroundUnavailable(this ILogger logger, KeepShell.Updates.UpdateKind kind);
+    public static partial void UpdateBackgroundUnavailable(this ILogger logger, UpdateKind kind);
 
     [LoggerMessage(EventId = 1456, Level = LogLevel.Debug, Message = "The background update check was cancelled")]
     public static partial void UpdateBackgroundCancelled(this ILogger logger, Exception exception);

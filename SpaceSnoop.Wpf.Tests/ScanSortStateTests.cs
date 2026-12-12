@@ -144,7 +144,13 @@ public class ScanSortStateTests
             MakeDirWithFiles("samples", 4),
             MakeFile("large.bin", 21),
         ];
-        var sort = new ScanSortState { Field = field, Invert = invert };
+
+        var sort = new ScanSortState
+        {
+            Field = field,
+            Invert = invert,
+        };
+
         var expected = items.Order(sort).ToArray();
         var order = sort.CaptureOrder(items, static item => item);
         sort.Invert = !invert;

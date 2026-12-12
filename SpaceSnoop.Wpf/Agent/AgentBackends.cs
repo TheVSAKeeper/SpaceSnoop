@@ -1,9 +1,9 @@
-﻿namespace SpaceSnoop.Wpf.Agent;
-
+﻿using Microsoft.Extensions.Logging.Abstractions;
 using System.IO;
 using System.Security.AccessControl;
 using System.Security.Principal;
-using Microsoft.Extensions.Logging.Abstractions;
+
+namespace SpaceSnoop.Wpf.Agent;
 
 public sealed class AgentBackends : IDisposable
 {
@@ -43,8 +43,14 @@ public sealed class AgentBackends : IDisposable
         var security = new DirectorySecurity();
         security.SetOwner(owner);
         security.SetAccessRuleProtection(true, false);
-        security.AddAccessRule(new FileSystemAccessRule(owner, FileSystemRights.FullControl,
-            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+        security.AddAccessRule(
+            new(
+                owner,
+                FileSystemRights.FullControl,
+                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                PropagationFlags.None,
+                AccessControlType.Allow));
+
         directory.SetAccessControl(security);
 
         if (kind == AgentBackendKind.Antigravity)
@@ -99,6 +105,7 @@ public sealed class AgentBackends : IDisposable
                 WorkingDirectory = Workspace(kind),
                 Timeout = TimeSpan.FromMinutes(2),
             };
+
             IAgentBackend backend = kind switch
             {
                 AgentBackendKind.Claude => new ClaudeAgentBackend(options, _loggerFactory.CreateLogger<ClaudeAgentBackend>()),
@@ -107,15 +114,23 @@ public sealed class AgentBackends : IDisposable
                 AgentBackendKind.Antigravity => new AntigravityAgentBackend(options),
                 _ => throw new InvalidOperationException(Strings.Agent_Error_UnknownBackend),
             };
+
             _entries[kind] = new(path, backend);
             return backend;
         }
     }
 
-    private string Workspace(AgentBackendKind kind) => Path.Combine(_workspaceRoot, kind.ToString().ToLowerInvariant());
+    private string Workspace(AgentBackendKind kind)
+    {
+        return Path.Combine(_workspaceRoot, kind.ToString().ToLowerInvariant());
+    }
 
-    private static AgentBackendKind Normalize(AgentBackendKind kind) => AgentBackendChoice.Order.Contains(kind)
-        ? kind : AppDefaults.AgentBackendDefault;
+    private static AgentBackendKind Normalize(AgentBackendKind kind)
+    {
+        return AgentBackendChoice.Order.Contains(kind)
+            ? kind
+            : AppDefaults.AgentBackendDefault;
+    }
 
     private sealed record Entry(string CliPath, IAgentBackend Backend);
 }

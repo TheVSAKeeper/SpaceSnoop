@@ -4,24 +4,6 @@ public sealed partial class DeleteRowViewModel : ObservableObject
 {
     private const int ErrorSummaryLimit = 100;
 
-    public DeleteRowViewModel(SpaceBase space, bool isPermanent = false, bool isWithoutRecycleBin = false)
-    {
-        Space = space;
-        Path = space.AbsolutePath;
-        Name = space.Name;
-        SizeBytes = space.TotalSize;
-        SizeText = SizeFormatter.Format(SizeBytes);
-        IsWithoutRecycleBin = isWithoutRecycleBin;
-        IsPermanent = isPermanent || isWithoutRecycleBin;
-    }
-
-    internal DeleteRowViewModel(SpaceBase space, bool isPermanent, Func<string, bool> supportsRecycleBin)
-        : this(space, isPermanent)
-    {
-        IsWithoutRecycleBin = !supportsRecycleBin(Path);
-        IsPermanent = isPermanent || IsWithoutRecycleBin;
-    }
-
     [ObservableProperty]
     private DeleteRowState _state;
 
@@ -59,6 +41,24 @@ public sealed partial class DeleteRowViewModel : ObservableObject
     public string ToolTipText => Error?.Trim() is { Length: > 0 } reason
         ? $"{Path}{Environment.NewLine}{reason}"
         : Path;
+
+    public DeleteRowViewModel(SpaceBase space, bool isPermanent = false, bool isWithoutRecycleBin = false)
+    {
+        Space = space;
+        Path = space.AbsolutePath;
+        Name = space.Name;
+        SizeBytes = space.TotalSize;
+        SizeText = SizeFormatter.Format(SizeBytes);
+        IsWithoutRecycleBin = isWithoutRecycleBin;
+        IsPermanent = isPermanent || isWithoutRecycleBin;
+    }
+
+    internal DeleteRowViewModel(SpaceBase space, bool isPermanent, Func<string, bool> supportsRecycleBin)
+        : this(space, isPermanent)
+    {
+        IsWithoutRecycleBin = !supportsRecycleBin(Path);
+        IsPermanent = isPermanent || IsWithoutRecycleBin;
+    }
 
     private static string? Shorten(string? error)
     {

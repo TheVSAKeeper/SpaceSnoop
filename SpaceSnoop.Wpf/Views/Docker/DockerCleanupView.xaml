@@ -50,7 +50,7 @@
                         ToolTip="{x:Static l:Strings.Docker_Cleanup_BuilderCommand}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Hammer}"
-                                                  Style="{StaticResource Docker.ActionButtonContent}" />
+                                          Style="{StaticResource Docker.ActionButtonContent}" />
                         <TextBlock Text="{Binding BuildCacheCaption}"
                                    VerticalAlignment="Center" />
                     </StackPanel>
@@ -62,7 +62,7 @@
                         ToolTip="{x:Static l:Strings.Docker_Cleanup_ImageCommand}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Image}"
-                                                  Style="{StaticResource Docker.ActionButtonContent}" />
+                                          Style="{StaticResource Docker.ActionButtonContent}" />
                         <TextBlock Text="{x:Static l:Strings.Docker_Prune_DanglingTitle}"
                                    VerticalAlignment="Center" />
                     </StackPanel>
@@ -74,7 +74,7 @@
                         ToolTip="{x:Static l:Strings.Docker_Cleanup_ContainerCommand}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Box}"
-                                                  Style="{StaticResource Docker.ActionButtonContent}" />
+                                          Style="{StaticResource Docker.ActionButtonContent}" />
                         <TextBlock Text="{Binding ContainersCaption}"
                                    VerticalAlignment="Center" />
                     </StackPanel>
@@ -87,13 +87,13 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <icons:VectorIcon Grid.Column="0"
-                                          Glyph="{x:Static icons:IconKind.TriangleAlert}"
-                                          Width="13"
-                                          Height="13"
-                                          VerticalAlignment="Center"
-                                          Margin="0,0,7,0"
-                                          AutomationProperties.Name="{x:Static l:Strings.Docker_Cleanup_WarningName}"
-                                          Foreground="{DynamicResource State.ErrorText}" />
+                                  Glyph="{x:Static icons:IconKind.TriangleAlert}"
+                                  Width="13"
+                                  Height="13"
+                                  VerticalAlignment="Center"
+                                  Margin="0,0,7,0"
+                                  AutomationProperties.Name="{x:Static l:Strings.Docker_Cleanup_WarningName}"
+                                  Foreground="{DynamicResource State.ErrorText}" />
                 <TextBlock Grid.Column="1"
                            Text="{x:Static l:Strings.Docker_Cleanup_CautionSection}"
                            Style="{StaticResource Caption}" />
@@ -107,7 +107,7 @@
                         ToolTip="{x:Static l:Strings.Docker_Cleanup_AllImagesCommand}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Trash2}"
-                                                  Style="{StaticResource Docker.DangerGlyph}" />
+                                          Style="{StaticResource Docker.DangerGlyph}" />
                         <TextBlock Text="{x:Static l:Strings.Docker_Prune_UnusedImagesTitle}"
                                    VerticalAlignment="Center" />
                     </StackPanel>
@@ -121,7 +121,7 @@
                             ToolTip="{x:Static l:Strings.Docker_Cleanup_VolumePruneTip}">
                         <StackPanel Orientation="Horizontal">
                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.Database}"
-                                                      Style="{StaticResource Docker.DangerGlyph}" />
+                                              Style="{StaticResource Docker.DangerGlyph}" />
                             <TextBlock Text="{x:Static l:Strings.Docker_Prune_VolumesTitle}"
                                        VerticalAlignment="Center" />
                         </StackPanel>
@@ -135,53 +135,53 @@
                 </StackPanel>
             </WrapPanel>
 
-            <Expander Style="{StaticResource Expander.Section}" Margin="0,6,0,0"
-                      Header="{x:Static l:Strings.Docker_Cleanup_VhdxHeader}">
-            <StackPanel Margin="0,8,0,0">
-            <TextBlock TextWrapping="Wrap"
-                       Style="{StaticResource TextBlock.Subtle}"
-                       Text="{x:Static l:Strings.Docker_Cleanup_VhdxDesc}" />
-            <TextBlock Text="{Binding Compact.DiskUsageText}"
-                       ToolTip="{Binding Compact.DiskPath}"
-                       TextWrapping="Wrap"
-                       Margin="0,6,0,0" />
-            <TextBlock Text="{x:Static l:Strings.Docker_Cleanup_NeedAdmin}"
-                       TextWrapping="Wrap"
-                       Style="{StaticResource TextBlock.Subtle}"
-                       Margin="0,6,0,0"
-                       Visibility="{Binding Compact.IsElevated, Converter={StaticResource InverseBoolToVisibility}}" />
-            <TextBlock
-                Text="{x:Static l:Strings.Docker_Cleanup_CompactNote}"
-                Foreground="{DynamicResource State.WarningText}"
-                TextWrapping="Wrap"
-                Margin="0,6,0,0" />
             <Expander Style="{StaticResource Expander.Section}"
-                      Margin="0,4,0,0">
-                <Expander.Header>
-                    <TextBlock Text="{x:Static l:Strings.Docker_Cleanup_BeforeRunHeading}"
+                      Margin="0,6,0,0"
+                      Header="{x:Static l:Strings.Docker_Cleanup_VhdxHeader}">
+                <StackPanel Margin="0,8,0,0">
+                    <TextBlock TextWrapping="Wrap"
                                Style="{StaticResource TextBlock.Subtle}"
-                               FontWeight="{DynamicResource Font.Weight.Regular}" />
-                </Expander.Header>
-                <TextBlock TextWrapping="Wrap"
-                           Margin="6,0,0,0"
-                           Style="{StaticResource TextBlock.Subtle}"
-                           Text="{x:Static l:Strings.Docker_Cleanup_BeforeRunText}" />
-            </Expander>
-            <Button Style="{StaticResource Button.Secondary}"
-                    Command="{Binding Compact.RunCommand}"
-                    ToolTip="{Binding CompactHint}"
-                    ToolTipService.ShowOnDisabled="True"
-                    IsEnabled="{Binding CanRun}"
-                    HorizontalAlignment="Left"
-                    Margin="0,10,0,0">
-                <StackPanel Orientation="Horizontal">
-                    <icons:VectorIcon Glyph="{x:Static icons:IconKind.Shrink}"
+                               Text="{x:Static l:Strings.Docker_Cleanup_VhdxDesc}" />
+                    <TextBlock Text="{Binding Compact.DiskUsageText}"
+                               ToolTip="{Binding Compact.DiskPath}"
+                               TextWrapping="Wrap"
+                               Margin="0,6,0,0" />
+                    <TextBlock Text="{x:Static l:Strings.Docker_Cleanup_NeedAdmin}"
+                               TextWrapping="Wrap"
+                               Style="{StaticResource TextBlock.Subtle}"
+                               Margin="0,6,0,0"
+                               Visibility="{Binding Compact.IsElevated, Converter={StaticResource InverseBoolToVisibility}}" />
+                    <TextBlock Text="{x:Static l:Strings.Docker_Cleanup_CompactNote}"
+                               Foreground="{DynamicResource State.WarningText}"
+                               TextWrapping="Wrap"
+                               Margin="0,6,0,0" />
+                    <Expander Style="{StaticResource Expander.Section}"
+                              Margin="0,4,0,0">
+                        <Expander.Header>
+                            <TextBlock Text="{x:Static l:Strings.Docker_Cleanup_BeforeRunHeading}"
+                                       Style="{StaticResource TextBlock.Subtle}"
+                                       FontWeight="{DynamicResource Font.Weight.Regular}" />
+                        </Expander.Header>
+                        <TextBlock TextWrapping="Wrap"
+                                   Margin="6,0,0,0"
+                                   Style="{StaticResource TextBlock.Subtle}"
+                                   Text="{x:Static l:Strings.Docker_Cleanup_BeforeRunText}" />
+                    </Expander>
+                    <Button Style="{StaticResource Button.Secondary}"
+                            Command="{Binding Compact.RunCommand}"
+                            ToolTip="{Binding CompactHint}"
+                            ToolTipService.ShowOnDisabled="True"
+                            IsEnabled="{Binding CanRun}"
+                            HorizontalAlignment="Left"
+                            Margin="0,10,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <icons:VectorIcon Glyph="{x:Static icons:IconKind.Shrink}"
                                               Style="{StaticResource Docker.ActionButtonContent}" />
-                    <TextBlock Text="{x:Static l:Strings.Docker_Compact_DialogTitle}"
-                               VerticalAlignment="Center" />
+                            <TextBlock Text="{x:Static l:Strings.Docker_Compact_DialogTitle}"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
-            </Button>
-            </StackPanel>
             </Expander>
         </StackPanel>
     </Border>

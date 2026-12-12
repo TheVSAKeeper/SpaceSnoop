@@ -34,7 +34,7 @@ public sealed class DriveCatalog
     }
 
     public DriveCatalog(ILogger logger, ISettingsStore? settings = null)
-        : this(logger, settings, readDriveNames: null)
+        : this(logger, settings, null)
     {
     }
 
@@ -60,7 +60,7 @@ public sealed class DriveCatalog
 
     internal void AddDrive(string path)
     {
-        AddDriveCore(path, persist: true);
+        AddDriveCore(path, true);
     }
 
     internal bool RemoveDrive(string path)
@@ -329,7 +329,7 @@ public sealed class DriveCatalog
 
             if (!HasDrive(target))
             {
-                AddDriveCore(target, persist: false);
+                AddDriveCore(target, false);
             }
         }
     }

@@ -1,4 +1,5 @@
-﻿using System.Reflection;
+﻿using KeepShell.Updates;
+using System.Reflection;
 
 namespace SpaceSnoop.Wpf.Bootstrap;
 
@@ -27,8 +28,7 @@ public static class AppInfo
 
     public static string InformationalVersion { get; } = ResolveInformationalVersion();
 
-    public static string Version { get; } = KeepShell.Updates.UpdateVersioning.FormatForDisplay(
-        KeepShell.Updates.UpdateEnvironment.ResolveCurrentVersion(typeof(AppInfo).Assembly));
+    public static string Version { get; } = UpdateVersioning.FormatForDisplay(UpdateEnvironment.ResolveCurrentVersion(typeof(AppInfo).Assembly));
 
     private static string ResolveInformationalVersion()
     {

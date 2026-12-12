@@ -69,10 +69,15 @@ public sealed partial class SyncOperationsViewModel
             var actions = comparison.CountPlannedActions(out var pending);
             return (actions, pending);
         });
+
         var sizes = flatView ? null : Task.Run(() => SyncRowsProjector.BuildDirSizeCache(comparison.Root));
         await Task.WhenAll(statistics, plan, sizes ?? Task.CompletedTask).ConfigureAwait(false);
 
-        return statistics.Result with { Plan = plan.Result, DirectorySizes = sizes?.Result };
+        return statistics.Result with
+        {
+            Plan = plan.Result,
+            DirectorySizes = sizes?.Result,
+        };
     }
 
     private void PublishAdopted(ComparisonResult comparison, SyncComparisonSummary? summary)

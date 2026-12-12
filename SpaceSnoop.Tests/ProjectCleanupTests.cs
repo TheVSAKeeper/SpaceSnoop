@@ -44,7 +44,7 @@ public sealed class ProjectCleanupTests
             Assert.That(result.Cancelled, Is.True);
             Assert.That(result.Deleted, Is.Zero);
             Assert.That(result.FreedBytes, Is.Zero);
-            Assert.That(result.Errors, Is.EqualTo(new[] { "Recycle failed" }));
+            Assert.That(result.Errors, Is.EqualTo(["Recycle failed"]));
             Assert.That(File.ReadAllText(file), Is.EqualTo("data"));
             Assert.That(Directory.EnumerateDirectories(_root, ".SpaceSnoop-*", SearchOption.AllDirectories), Is.Empty);
         });
@@ -113,7 +113,7 @@ public sealed class ProjectCleanupTests
             File.WriteAllText(file, "changed after preview");
         }
 
-        var result = await service.CleanAsync(plan, plan.Artifacts.Where(x => x.Kind == ProjectArtifactKind.Bin).Select(x => x.Id).ToArray(), null, default);
+        var result = await service.CleanAsync(plan, [.. plan.Artifacts.Where(x => x.Kind == ProjectArtifactKind.Bin).Select(x => x.Id)], null, default);
         Assert.Multiple(() =>
         {
             Assert.That(result.Skipped, Is.EqualTo(count));
@@ -244,10 +244,9 @@ public sealed class ProjectCleanupTests
             Assert.That(
                 plan.CustomOutputs,
                 Is.EqualTo(
-                    new[]
-                    {
-                        output,
-                    }));
+                [
+                    output,
+                ]));
 
             Assert.That(plan.Artifacts.Single().Kind, Is.EqualTo(ProjectArtifactKind.CustomOutput));
             Assert.That(plan.Artifacts.Single().Contents.Single().Path, Is.EqualTo(Path.GetFullPath(file)));
@@ -307,10 +306,9 @@ public sealed class ProjectCleanupTests
             Assert.That(
                 plan.Artifacts.Select(x => x.Kind),
                 Is.EquivalentTo(
-                    new[]
-                    {
-                        ProjectArtifactKind.Bin, ProjectArtifactKind.Obj, ProjectArtifactKind.TestResults, ProjectArtifactKind.Benchmarks,
-                    }));
+                [
+                    ProjectArtifactKind.Bin, ProjectArtifactKind.Obj, ProjectArtifactKind.TestResults, ProjectArtifactKind.Benchmarks,
+                ]));
 
             Assert.That(plan.Artifacts.Single(x => x.Kind == ProjectArtifactKind.Bin).Files, Is.EqualTo(1));
             Assert.That(plan.Artifacts.All(x => x.CanClean), Is.True);
@@ -372,6 +370,7 @@ public sealed class ProjectCleanupTests
         {
             Assert.Ignore($"Создание ссылки недоступно: {exception.Message}");
         }
+
         try
         {
             var plan = await _service.ScanAsync(_root, default);
@@ -454,19 +453,17 @@ public sealed class ProjectCleanupTests
             Assert.That(
                 plan.Roots,
                 Is.EqualTo(
-                    new[]
-                    {
-                        _root,
-                    }));
+                [
+                    _root,
+                ]));
 
             Assert.That(plan.Artifacts.Sum(x => x.Files), Is.EqualTo(2));
             Assert.That(
                 plan.Artifacts.Select(x => x.ProjectDirectory),
                 Is.EquivalentTo(
-                    new[]
-                    {
-                        Path.Combine(_root, "a"), Path.Combine(_root, "b"),
-                    }));
+                [
+                    Path.Combine(_root, "a"), Path.Combine(_root, "b"),
+                ]));
         });
     }
 
@@ -487,12 +484,15 @@ public sealed class ProjectCleanupTests
         try
         {
             var result = await Clean(plan, ProjectArtifactKind.Bin);
-            Assert.That(
-                result.Errors.Any(x => x.Contains("Файлы сохранены для восстановления")),
-                Is.True,
-                "Ошибки занятых файлов скрыли путь оставшегося файла.");
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(
+                    result.Errors.Any(x => x.Contains("Файлы сохранены для восстановления")),
+                    Is.True,
+                    "Ошибки занятых файлов скрыли путь оставшегося файла.");
 
-            Assert.That(File.ReadAllText(source), Is.EqualTo("new build"));
+                Assert.That(File.ReadAllText(source), Is.EqualTo("new build"));
+            }
         }
         finally
         {
@@ -526,8 +526,11 @@ public sealed class ProjectCleanupTests
             Assert.That(_recycled, Has.Count.EqualTo(1));
         });
 
-        Assert.That(File.ReadAllText(Path.Combine(_recycled.Single(), "files", "old.dll")), Is.EqualTo("data"));
-        Assert.That(File.Exists(Path.Combine(_recycled.Single(), "SpaceSnoop-restore.json")), Is.True);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(File.ReadAllText(Path.Combine(_recycled.Single(), "files", "old.dll")), Is.EqualTo("data"));
+            Assert.That(File.Exists(Path.Combine(_recycled.Single(), "SpaceSnoop-restore.json")), Is.True);
+        }
     }
 
     [Test]
@@ -587,7 +590,7 @@ public sealed class ProjectCleanupTests
     {
         return exception is UnauthorizedAccessException
             || (exception is IOException
-                && (unchecked((uint)exception.HResult) >> 16) == 0x8007
+                && unchecked((uint)exception.HResult) >> 16 == 0x8007
                 && (exception.HResult & 0xFFFF) is 1 or 5 or 50 or 1314);
     }
 
@@ -601,7 +604,7 @@ public sealed class ProjectCleanupTests
 
     private Task<CleanupReport> Clean(ProjectCleanupPlan plan, params ProjectArtifactKind[] kinds)
     {
-        return _service.CleanAsync(plan, plan.Artifacts.Where(x => kinds.Contains(x.Kind)).Select(x => x.Id).ToArray(), null, default);
+        return _service.CleanAsync(plan, [.. plan.Artifacts.Where(x => kinds.Contains(x.Kind)).Select(x => x.Id)], null, default);
     }
 
     private sealed class CancelProgress(CancellationTokenSource cancellation) : IProgress<OperationProgress>

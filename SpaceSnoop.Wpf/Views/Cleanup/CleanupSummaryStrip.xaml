@@ -55,11 +55,11 @@
                     ToolTip="{x:Static l:Strings.Cleanup_Summary_PermanentTip}">
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.Trash2}"
-                                              Width="14"
-                                              Height="14"
-                                              VerticalAlignment="Center"
-                                              Margin="0,0,6,0"
-                                              Foreground="{DynamicResource State.ErrorText}" />
+                                      Width="14"
+                                      Height="14"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,6,0"
+                                      Foreground="{DynamicResource State.ErrorText}" />
                     <TextBlock Text="{x:Static l:Strings.Cleanup_Summary_CleanSelected}" />
                 </StackPanel>
             </Button>

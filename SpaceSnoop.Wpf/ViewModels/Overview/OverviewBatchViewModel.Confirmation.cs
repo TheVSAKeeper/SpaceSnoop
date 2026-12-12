@@ -4,13 +4,6 @@ namespace SpaceSnoop.Wpf.ViewModels.Overview;
 
 public sealed partial class OverviewBatchViewModel
 {
-    private sealed record ConfirmedSync(CompareDirectoriesRequest Request, bool RecycleOverwritten, bool AllowPermanentNetworkDelete);
-
-    private sealed record PreparedSync(
-        PlannedActions? Planned,
-        IReadOnlyList<string> Incomplete,
-        Dictionary<OverviewRowViewModel, ConfirmedSync> Actions);
-
     internal bool IsPreparing { get; private set; }
 
     private async Task<PreparedSync?> PrepareAsync(Func<CancellationToken, PreparedSync> prepare)
@@ -66,7 +59,8 @@ public sealed partial class OverviewBatchViewModel
                 ? _rows.Rows.Count == targets.Count + excluded && targets.SequenceEqual(BatchTargets())
                 : _rows.Rows.Contains(targets[0]);
 
-            return !IsBusy && sameTargets
+            return !IsBusy
+                && sameTargets
                 && recycleOverwritten == _settings.GetBool(SettingsKeys.SyncRecycleOverwritten, AppDefaults.SyncRecycleOverwrittenDefault)
                 && requests.All(item => ReferenceEquals(item.Key.Comparison, item.Value.Comparison)
                     && item.Key.Name == item.Value.Name
@@ -81,6 +75,7 @@ public sealed partial class OverviewBatchViewModel
                 .Where(static value => value.Comparison?.IncompleteDirectories().Count > 0)
                 .Select(static value => value.Name)
                 .ToList();
+
             var actions = requests.ToDictionary(
                 static item => item.Key,
                 item => new ConfirmedSync(
@@ -116,4 +111,11 @@ public sealed partial class OverviewBatchViewModel
 
         return await _dialogs.ShowAsync(confirm) && IsCurrent() ? prepared : null;
     }
+
+    private sealed record ConfirmedSync(CompareDirectoriesRequest Request, bool RecycleOverwritten, bool AllowPermanentNetworkDelete);
+
+    private sealed record PreparedSync(
+        PlannedActions? Planned,
+        IReadOnlyList<string> Incomplete,
+        Dictionary<OverviewRowViewModel, ConfirmedSync> Actions);
 }

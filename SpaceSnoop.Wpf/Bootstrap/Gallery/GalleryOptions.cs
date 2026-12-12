@@ -1,6 +1,6 @@
-﻿namespace SpaceSnoop.Wpf.Bootstrap.Gallery;
+﻿using System.Globalization;
 
-using System.Globalization;
+namespace SpaceSnoop.Wpf.Bootstrap.Gallery;
 
 public sealed record GalleryOptions(
     GalleryArguments Arguments,
@@ -23,23 +23,6 @@ public sealed record GalleryOptions(
     public IReadOnlyList<string> Themes => Arguments.Themes;
 
     public static IReadOnlyList<string> DefaultThemes { get; } = [AppThemes.LightKey, AppThemes.DarkKey];
-
-    internal static CultureInfo ReadCulture(IEnumerable<string> args)
-    {
-        // Разбор темы обращается к строкам каркаса. Язык нужен до поиска темы.
-        const string deferredThemesKey = "--gallery-themes";
-        var cultureArgs = NormalizeArguments(args).Select(static arg =>
-            arg.Trim().Equals(GalleryArguments.ThemesKey, StringComparison.OrdinalIgnoreCase) ? deferredThemesKey : arg);
-        var defaults = new GalleryDefaults
-        {
-            Directory = string.Empty,
-            Themes = [],
-            Culture = CultureInfo.CurrentUICulture.Name,
-        };
-        var parsed = GalleryArguments.Parse(cultureArgs, defaults, static (_, _) => [],
-            [DialogsKey, TipsKey, StateKey, deferredThemesKey]);
-        return CultureInfo.GetCultureInfo(parsed.Culture);
-    }
 
     public static GalleryOptions Parse(IEnumerable<string> args, string defaultDirectory)
     {
@@ -72,10 +55,36 @@ public sealed record GalleryOptions(
         return new(arguments, dialogs, tips, state);
     }
 
-    private static IEnumerable<string> NormalizeArguments(IEnumerable<string> args) =>
-        args.Select(static arg => arg.Trim().Equals(LanguageKey, StringComparison.OrdinalIgnoreCase)
+    internal static CultureInfo ReadCulture(IEnumerable<string> args)
+    {
+        // Разбор темы обращается к строкам каркаса. Язык нужен до поиска темы.
+        const string deferredThemesKey = "--gallery-themes";
+        var cultureArgs = NormalizeArguments(args)
+            .Select(static arg =>
+                arg.Trim().Equals(GalleryArguments.ThemesKey, StringComparison.OrdinalIgnoreCase) ? deferredThemesKey : arg);
+
+        var defaults = new GalleryDefaults
+        {
+            Directory = string.Empty,
+            Themes = [],
+            Culture = CultureInfo.CurrentUICulture.Name,
+        };
+
+        var parsed = GalleryArguments.Parse(
+            cultureArgs,
+            defaults,
+            static (_, _) => [],
+            [DialogsKey, TipsKey, StateKey, deferredThemesKey]);
+
+        return CultureInfo.GetCultureInfo(parsed.Culture);
+    }
+
+    private static IEnumerable<string> NormalizeArguments(IEnumerable<string> args)
+    {
+        return args.Select(static arg => arg.Trim().Equals(LanguageKey, StringComparison.OrdinalIgnoreCase)
             ? GalleryArguments.CultureKey
             : arg);
+    }
 
     private static IReadOnlyList<string> ResolvePages(IReadOnlyList<string> requested, ICollection<string> unknown)
     {

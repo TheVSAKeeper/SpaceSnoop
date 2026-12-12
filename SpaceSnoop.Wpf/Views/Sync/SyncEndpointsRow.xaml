@@ -57,8 +57,8 @@
                     ToolTip="{x:Static l:Strings.Schedule_Batch_PickFolderTip}"
                     AutomationProperties.Name="{x:Static l:Strings.Sync_Endpoints_LeftPickName}">
                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.FolderOpen}"
-                                          Width="15"
-                                          Height="15" />
+                                  Width="15"
+                                  Height="15" />
             </Button>
             <Grid VerticalAlignment="Center">
                 <TextBox Text="{Binding Setup.LeftPath, UpdateSourceTrigger=PropertyChanged}"
@@ -66,15 +66,15 @@
                          Style="{StaticResource TextBox.Toolbar}"
                          ToolTip="{x:Static l:Strings.Sync_Endpoints_LeftBoxTip}" />
                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.TriangleAlert}"
-                                          Width="14"
-                                          Height="14"
-                                          HorizontalAlignment="Right"
-                                          VerticalAlignment="Center"
-                                          Margin="0,0,10,0"
-                                          IsHitTestVisible="False"
-                                          Foreground="{DynamicResource State.ErrorText}"
-                                          ToolTip="{x:Static l:Strings.Sync_Endpoints_NotFoundTip}"
-                                          Visibility="{Binding Setup.LeftPathInvalid, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
+                                  Width="14"
+                                  Height="14"
+                                  HorizontalAlignment="Right"
+                                  VerticalAlignment="Center"
+                                  Margin="0,0,10,0"
+                                  IsHitTestVisible="False"
+                                  Foreground="{DynamicResource State.ErrorText}"
+                                  ToolTip="{x:Static l:Strings.Sync_Endpoints_NotFoundTip}"
+                                  Visibility="{Binding Setup.LeftPathInvalid, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
             </Grid>
         </DockPanel>
 
@@ -100,12 +100,12 @@
                             Background="{DynamicResource Accent.Soft}"
                             BorderBrush="{DynamicResource Accent.Primary}">
                         <icons:VectorIcon x:Name="Arrow"
-                                                  Kind="{Binding Setup.DirectionIconKind}"
-                                                  Width="13"
-                                                  Height="13"
-                                                  HorizontalAlignment="Center"
-                                                  VerticalAlignment="Center"
-                                                  Foreground="{DynamicResource Accent.Text}" />
+                                          Kind="{Binding Setup.DirectionIconKind}"
+                                          Width="13"
+                                          Height="13"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"
+                                          Foreground="{DynamicResource Accent.Text}" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver"
@@ -148,8 +148,8 @@
                     ToolTip="{x:Static l:Strings.Schedule_Batch_PickFolderTip}"
                     AutomationProperties.Name="{x:Static l:Strings.Sync_Endpoints_RightPickName}">
                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.FolderOpen}"
-                                          Width="15"
-                                          Height="15" />
+                                  Width="15"
+                                  Height="15" />
             </Button>
             <Grid VerticalAlignment="Center">
                 <TextBox Text="{Binding Setup.RightPath, UpdateSourceTrigger=PropertyChanged}"
@@ -157,15 +157,15 @@
                          Style="{StaticResource TextBox.Toolbar}"
                          ToolTip="{x:Static l:Strings.Sync_Endpoints_RightBoxTip}" />
                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.TriangleAlert}"
-                                          Width="14"
-                                          Height="14"
-                                          HorizontalAlignment="Right"
-                                          VerticalAlignment="Center"
-                                          Margin="0,0,10,0"
-                                          IsHitTestVisible="False"
-                                          Foreground="{DynamicResource State.ErrorText}"
-                                          ToolTip="{x:Static l:Strings.Sync_Endpoints_NotFoundTip}"
-                                          Visibility="{Binding Setup.RightPathInvalid, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
+                                  Width="14"
+                                  Height="14"
+                                  HorizontalAlignment="Right"
+                                  VerticalAlignment="Center"
+                                  Margin="0,0,10,0"
+                                  IsHitTestVisible="False"
+                                  Foreground="{DynamicResource State.ErrorText}"
+                                  ToolTip="{x:Static l:Strings.Sync_Endpoints_NotFoundTip}"
+                                  Visibility="{Binding Setup.RightPathInvalid, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
             </Grid>
         </DockPanel>
     </keepshell:StretchWrapPanel>

@@ -48,6 +48,21 @@ public sealed partial class UpdateSettingsSectionViewModel : UpdateSettingsSecti
     [ObservableProperty]
     private StatusSeverity _repositoryHintSeverity;
 
+    public bool CanCheckNow => !IsBusy && Coordinator.IsUpdatable;
+
+    public bool HasStatus => !string.IsNullOrWhiteSpace(StatusText);
+
+    public bool HasAction => Coordinator.IsUpdatable && (Candidate is not null || Pending is not null);
+
+    public string ActionText => (IsDownloading, Coordinator.PreparedUpdate) switch
+    {
+        (true, _) => Strings.Format_Settings_Update_ActionDownloading(Progress),
+        (false, not null) => Strings.Settings_Update_ActionInstallNow,
+        _ => Strings.Settings_Update_ActionNotes,
+    };
+
+    protected override bool AutoSave => true;
+
     public UpdateSettingsSectionViewModel(
         IUpdateSettings updateSettings,
         IUpdateCoordinator coordinator,
@@ -84,21 +99,6 @@ public sealed partial class UpdateSettingsSectionViewModel : UpdateSettingsSecti
         RefreshRepositoryHint();
         RefreshStatus();
     }
-
-    public bool CanCheckNow => !IsBusy && Coordinator.IsUpdatable;
-
-    public bool HasStatus => !string.IsNullOrWhiteSpace(StatusText);
-
-    public bool HasAction => Coordinator.IsUpdatable && (Candidate is not null || Pending is not null);
-
-    public string ActionText => (IsDownloading, Coordinator.PreparedUpdate) switch
-    {
-        (true, _) => Strings.Format_Settings_Update_ActionDownloading(Progress),
-        (false, not null) => Strings.Settings_Update_ActionInstallNow,
-        _ => Strings.Settings_Update_ActionNotes,
-    };
-
-    protected override bool AutoSave => true;
 
     public void Reload()
     {
@@ -195,12 +195,12 @@ public sealed partial class UpdateSettingsSectionViewModel : UpdateSettingsSecti
     private bool IsUpdateKey(string key)
     {
         return string.Equals(key, _keys.AutomaticCheckEnabled, StringComparison.Ordinal)
-               || string.Equals(key, _keys.CheckIntervalHours, StringComparison.Ordinal)
-               || string.Equals(key, _keys.ApplyMode, StringComparison.Ordinal)
-               || string.Equals(key, _keys.AllowFrameworkDependentUpdate, StringComparison.Ordinal)
-               || string.Equals(key, _keys.SkippedVersion, StringComparison.Ordinal)
-               || string.Equals(key, _keys.RepositoryOverride, StringComparison.Ordinal)
-               || string.Equals(key, _keys.LastCheckUtc, StringComparison.Ordinal);
+            || string.Equals(key, _keys.CheckIntervalHours, StringComparison.Ordinal)
+            || string.Equals(key, _keys.ApplyMode, StringComparison.Ordinal)
+            || string.Equals(key, _keys.AllowFrameworkDependentUpdate, StringComparison.Ordinal)
+            || string.Equals(key, _keys.SkippedVersion, StringComparison.Ordinal)
+            || string.Equals(key, _keys.RepositoryOverride, StringComparison.Ordinal)
+            || string.Equals(key, _keys.LastCheckUtc, StringComparison.Ordinal);
     }
 
     private void UpdateBusyState()

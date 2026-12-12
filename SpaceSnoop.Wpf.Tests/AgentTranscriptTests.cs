@@ -1,6 +1,5 @@
 ﻿using KeepShell.Testing;
 using Microsoft.Extensions.Logging.Abstractions;
-using SpaceSnoop.Wpf.Agent;
 using SpaceSnoop.Wpf.Bootstrap;
 using SpaceSnoop.Wpf.Bootstrap.Storage;
 using SpaceSnoop.Wpf.ViewModels.Settings;
@@ -30,8 +29,11 @@ public class AgentTranscriptTests
     {
         var store = Store(enabled: false);
 
-        Assert.That(store.Begin(AgentBackendKind.Codex, null), Is.Null);
-        Assert.That(Directory.Exists(store.DirectoryPath), Is.False);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(store.Begin(AgentBackendKind.Codex, null), Is.Null);
+            Assert.That(Directory.Exists(store.DirectoryPath), Is.False);
+        }
     }
 
     [Test]
@@ -63,6 +65,7 @@ public class AgentTranscriptTests
         var existing = Enumerable.Range(0, AppDefaults.AgentTranscriptLimit)
             .Select(index => Path.Combine(store.DirectoryPath, $"turn-20000101-000000-{index:D3}-codex.jsonl"))
             .ToArray();
+
         foreach (var path in existing.Reverse())
         {
             File.WriteAllText(path, "предыдущий ход");

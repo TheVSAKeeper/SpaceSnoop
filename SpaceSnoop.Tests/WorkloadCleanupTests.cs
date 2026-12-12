@@ -170,10 +170,9 @@ public sealed class WorkloadCleanupTests
                     Assert.That(
                         info.ArgumentList,
                         Is.EqualTo(
-                            new[]
-                            {
-                                "probe", "one value",
-                            }));
+                        [
+                            "probe", "one value",
+                        ]));
 
                     Assert.That(info.WorkingDirectory, Is.EqualTo(Path.GetFullPath(_scratch)));
                     Assert.That(info.UseShellExecute, Is.False);
@@ -372,10 +371,9 @@ public sealed class WorkloadCleanupTests
             (executable, args, directory, log, timeout, token, environment) =>
             {
                 cleaned |= args.SequenceEqual(
-                    new[]
-                    {
-                        "workload", "clean",
-                    });
+                [
+                    "workload", "clean",
+                ]);
 
                 return Task.FromResult(
                     rechecking
@@ -384,10 +382,9 @@ public sealed class WorkloadCleanupTests
                             DotNetCliOutcome.Succeeded,
                             0,
                             args.SequenceEqual(
-                                new[]
-                                {
-                                    "--version",
-                                })
+                            [
+                                "--version",
+                            ])
                                 ? "10.0.303"
                                 : "",
                             log,

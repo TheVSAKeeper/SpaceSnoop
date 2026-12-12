@@ -1,5 +1,4 @@
-﻿using SpaceSnoop.Core.Domain;
-using System.Diagnostics;
+﻿using System.Diagnostics;
 
 namespace SpaceSnoop.Core.Mft;
 
@@ -24,7 +23,6 @@ internal sealed class MftUsnVolumeIndex
     private const int BatchFileIndexThreshold = 32;
 
     // TODO: файлы, открытые на запись до первого скана (до NextUsn), не попадают в _openDirtyFrns до CLOSE; при воспроизводимом расхождении – добавить проверку открытых дескрипторов.
-    private readonly MftUsnLostMarksLedger _lostMarks;
     private readonly HashSet<ulong> _openDirtyFrns = [];
     private readonly Dictionary<int, HardlinkRecord> _hardlinks = [];
     private readonly List<MftUsnEvent> _eventsBuffer = [];
@@ -49,7 +47,7 @@ internal sealed class MftUsnVolumeIndex
 
     public long ExtraNameBytes { get; private set; }
 
-    internal MftUsnLostMarksLedger LostMarksLedger => _lostMarks;
+    internal MftUsnLostMarksLedger LostMarksLedger { get; }
 
     public MftUsnVolumeIndex(
         ScanTreeStore store,
@@ -59,7 +57,7 @@ internal sealed class MftUsnVolumeIndex
         int maxDeltaRecords = DefaultMaxDeltaRecords)
     {
         Store = store;
-        _lostMarks = store.UsnLostMarksLedger ??= new();
+        LostMarksLedger = store.UsnLostMarksLedger ??= new();
         JournalId = journal.JournalId;
         VolumeSerialNumber = journal.VolumeSerialNumber;
         CursorUsn = journal.NextUsn;
@@ -149,7 +147,7 @@ internal sealed class MftUsnVolumeIndex
         }
 
         _eventsBuffer.Clear();
-        var maxEvents = _maxDeltaRecords >= int.MaxValue / 8 ? int.MaxValue : Math.Max(1, _maxDeltaRecords * 8);
+        var maxEvents = _maxDeltaRecords >= (int.MaxValue / 8) ? int.MaxValue : Math.Max(1, _maxDeltaRecords * 8);
 
         if (!source.TryReadDelta(JournalId, CursorUsn, maxEvents, _eventsBuffer, out var nextUsn, out var readErr, out var readWin32, cancel))
         {
@@ -164,7 +162,7 @@ internal sealed class MftUsnVolumeIndex
         {
             foreach (var openFrn in _openDirtyFrns)
             {
-                var openRec = (int)(openFrn & (ulong)MftLayout.ReferenceMask);
+                var openRec = (int)(openFrn & MftLayout.ReferenceMask);
 
                 if (openRec >= MftLayout.FirstUserRecord)
                 {
@@ -182,7 +180,7 @@ internal sealed class MftUsnVolumeIndex
             }
 
             var ev = _eventsBuffer[i];
-            var rec = (int)(ev.Frn & (ulong)MftLayout.ReferenceMask);
+            var rec = (int)(ev.Frn & MftLayout.ReferenceMask);
 
             if (rec >= MftLayout.FirstUserRecord)
             {
@@ -210,6 +208,7 @@ internal sealed class MftUsnVolumeIndex
                 MftUsnErrorKind.DeltaLimitExceeded,
                 0,
                 Strings.Format_Mft_Usn_DeltaLimitExceeded(uniqueRecs.Count, _maxDeltaRecords));
+
             return false;
         }
 
@@ -221,14 +220,14 @@ internal sealed class MftUsnVolumeIndex
             uniqueRecs.CopyTo(recList);
 
             if (!TryFetchRecords(
-                    source,
-                    recList,
-                    openByRec,
-                    cancel,
-                    out var fetched,
-                    out var staleOpenFrns,
-                    out var fetchErr,
-                    out var fetchWin32))
+                source,
+                recList,
+                openByRec,
+                cancel,
+                out var fetched,
+                out var staleOpenFrns,
+                out var fetchErr,
+                out var fetchWin32))
             {
                 summary = FailSummary(startTick, fetchErr, fetchWin32, Strings.Mft_Usn_FetchRecordFailed);
                 return false;
@@ -271,6 +270,7 @@ internal sealed class MftUsnVolumeIndex
             0,
             null,
             removedMarkedCount);
+
         return true;
     }
 
@@ -435,17 +435,17 @@ internal sealed class MftUsnVolumeIndex
 
     internal int PeekLostMarksForRoot(int dirIndex, out long slotGeneration, out long watermark)
     {
-        return _lostMarks.PeekForRoot(dirIndex, out slotGeneration, out watermark);
+        return LostMarksLedger.PeekForRoot(dirIndex, out slotGeneration, out watermark);
     }
 
     internal int AcknowledgeLostMarksForRoot(int dirIndex, long slotGeneration, long watermark)
     {
-        return _lostMarks.AcknowledgeForRoot(dirIndex, slotGeneration, watermark);
+        return LostMarksLedger.AcknowledgeForRoot(dirIndex, slotGeneration, watermark);
     }
 
     internal int ConsumeLostMarksForRoot(int dirIndex)
     {
-        return _lostMarks.ConsumeForRoot(dirIndex);
+        return LostMarksLedger.ConsumeForRoot(dirIndex);
     }
 
     internal void CloneQueuedDirectoriesLocked(
@@ -614,7 +614,11 @@ internal sealed class MftUsnVolumeIndex
                 }
                 else if (!fresh.IsDirectory && !fresh.IsLink && source.TryQueryLiveFileSize(openFrn, out var liveSize))
                 {
-                    fresh = fresh with { Size = liveSize, SizeKnown = true };
+                    fresh = fresh with
+                    {
+                        Size = liveSize,
+                        SizeKnown = true,
+                    };
                 }
             }
             else if (fresh.Exists && !fresh.IsDirectory && !fresh.IsLink && !fresh.SizeKnown)
@@ -623,7 +627,11 @@ internal sealed class MftUsnVolumeIndex
 
                 if (source.TryQueryLiveFileSize(frn, out var liveSize))
                 {
-                    fresh = fresh with { Size = liveSize, SizeKnown = true };
+                    fresh = fresh with
+                    {
+                        Size = liveSize,
+                        SizeKnown = true,
+                    };
                 }
             }
 
@@ -753,7 +761,7 @@ internal sealed class MftUsnVolumeIndex
                             removedMarkedCount += count;
                             RecordLostMarksLocked(dirIndex, count);
 
-                            if (!detachedEntry.IsDeleted && _lostMarks.GetSlotGeneration(dirIndex) > 0)
+                            if (!detachedEntry.IsDeleted && LostMarksLedger.GetSlotGeneration(dirIndex) > 0)
                             {
                                 RecordProvisionalDetachmentLocked(dirIndex, count);
                             }
@@ -922,6 +930,7 @@ internal sealed class MftUsnVolumeIndex
                 var wasAttached = detachedInBatch is not null && detachedInBatch.TryGetValue(oldLoc, out var wa)
                     ? wa
                     : !Store.GetDirectoryRef(oldLoc).IsDetached;
+
                 detachedDirs ??= [];
                 detachedDirs.Add((oldLoc, wasAttached));
             }
@@ -944,6 +953,7 @@ internal sealed class MftUsnVolumeIndex
                 var wasAttached = detachedInBatch is not null && detachedInBatch.TryGetValue(existingLoc, out var wa)
                     ? wa
                     : !existingEntry.IsDetached;
+
                 detachedDirs ??= [];
                 detachedDirs.Add((existingLoc, wasAttached));
                 return;
@@ -989,6 +999,7 @@ internal sealed class MftUsnVolumeIndex
         {
             AssignDetachedSlotGeneration(dirIndex);
         }
+
         var nameId = InternName(chosenName);
         ref var dirEntry = ref Store.GetDirectoryRef(dirIndex);
         dirEntry = new()
@@ -1056,6 +1067,7 @@ internal sealed class MftUsnVolumeIndex
             && !fresh.IsLink
             && !fresh.IsDirectory
             && TrySelectParent(in fresh, out chosenParentRec, out chosenName);
+
         var newParentDirIndex = newActiveFile ? _frnLocation[chosenParentRec] : -1;
 
         if (wasCountedFile)
@@ -1483,32 +1495,32 @@ internal sealed class MftUsnVolumeIndex
 
     private void RecordLostMarksLocked(int startDirIndex, int count)
     {
-        _lostMarks.RecordLostMarks(Store, startDirIndex, count);
+        LostMarksLedger.RecordLostMarks(Store, startDirIndex, count);
     }
 
     private void InvalidateDetachedSubtreesLocked(List<(int DirIndex, bool WasAttached)> detachedDirs)
     {
-        _lostMarks.InvalidateDetachedSubtrees(Store, detachedDirs, x => IsDirInSubtreeLocked(x, 0));
+        LostMarksLedger.InvalidateDetachedSubtrees(Store, detachedDirs, x => IsDirInSubtreeLocked(x, 0));
     }
 
     private void AssignFreshSlotGeneration(int dirIndex)
     {
-        _lostMarks.AssignFreshSlotGeneration(dirIndex);
+        LostMarksLedger.AssignFreshSlotGeneration(dirIndex);
     }
 
     private void AssignDetachedSlotGeneration(int dirIndex)
     {
-        _lostMarks.AssignDetachedSlotGeneration(dirIndex);
+        LostMarksLedger.AssignDetachedSlotGeneration(dirIndex);
     }
 
     private void RestoreDetachedSubtreeGenerationsLocked(int rootDirIndex)
     {
-        _lostMarks.RestoreDetachedSubtreeGenerations(Store, rootDirIndex);
+        LostMarksLedger.RestoreDetachedSubtreeGenerations(Store, rootDirIndex);
     }
 
     private void InvalidateSubtreeGenerationsLocked(int rootDirIndex)
     {
-        _lostMarks.InvalidateSubtreeGenerations(Store, rootDirIndex);
+        LostMarksLedger.InvalidateSubtreeGenerations(Store, rootDirIndex);
     }
 
     private DirectorySpace MaterializeSubtreeWithRehomeLocked(
@@ -1517,7 +1529,7 @@ internal sealed class MftUsnVolumeIndex
         List<RehomedLink> rehomed,
         CancellationToken cancel)
     {
-        var subStore = new ScanTreeStore(16, singleWriter: true);
+        var subStore = new ScanTreeStore(16, true);
         var nameCache = LocalNameCache.Create();
         var dirMap = new Dictionary<int, int>();
         var queue = new Queue<(int SrcDirIdx, int DstParentIdx, int OverrideNameId)>();
@@ -1614,7 +1626,7 @@ internal sealed class MftUsnVolumeIndex
 
         for (var steps = 0; steps < maxSteps && cur >= 0; steps++)
         {
-            var gen = _lostMarks.GetSlotGeneration(cur);
+            var gen = LostMarksLedger.GetSlotGeneration(cur);
 
             if (gen <= 0 || Store.GetDirectoryRef(cur).IsDeleted)
             {
@@ -1693,7 +1705,7 @@ internal sealed class MftUsnVolumeIndex
 
                             if (IsDirInSubtreeLocked(newParentDirIndex, ancDirIdx))
                             {
-                                _lostMarks.ReconcileProvisionalLoss(ancDirIdx, ancGen, returnedMarks);
+                                LostMarksLedger.ReconcileProvisionalLoss(ancDirIdx, ancGen, returnedMarks);
                             }
                         }
                     }
@@ -1781,12 +1793,6 @@ internal sealed class MftUsnVolumeIndex
         return false;
     }
 
-    private readonly record struct HardlinkTarget(int ParentRec, ushort ParentSequence, int NameId);
-
-    private readonly record struct HardlinkRecord(int ExtraCount, long FileSize, HardlinkTarget[] Links);
-
-    private readonly record struct RehomedLink(int Record, int CurrentLoc, int TargetParentDirIndex, int NameId);
-
     private void EnsureRecordCapacity(int maxRec)
     {
         if (maxRec < _frnLocation.Length)
@@ -1813,6 +1819,12 @@ internal sealed class MftUsnVolumeIndex
             win32Error,
             reason);
     }
+
+    private readonly record struct HardlinkTarget(int ParentRec, ushort ParentSequence, int NameId);
+
+    private readonly record struct HardlinkRecord(int ExtraCount, long FileSize, HardlinkTarget[] Links);
+
+    private readonly record struct RehomedLink(int Record, int CurrentLoc, int TargetParentDirIndex, int NameId);
 
     private sealed class DirBatchFileIndex(Dictionary<int, int> byNameId, Dictionary<string, int> byName)
     {

@@ -12,13 +12,12 @@ public sealed record PerformanceOperation(
     bool LogicalBytes = false,
     ScanNotes? Notes = null)
 {
-    internal string? EnglishName { get; init; }
-
     public double? ItemsPerSecond => Rate(Items);
 
     public double? BytesPerSecond => Rate(Bytes);
 
     public double? DirectoriesPerSecond => Traversal is { } traversal ? Rate(traversal.Directories) : null;
+    internal string? EnglishName { get; init; }
 
     public TimeSpan? Remaining()
     {

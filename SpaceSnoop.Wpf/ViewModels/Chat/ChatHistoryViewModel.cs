@@ -38,6 +38,8 @@ public sealed partial class ChatHistoryViewModel : ObservableObject
 
     internal bool ResumedFromDisk { get; set; }
 
+    internal bool IsLoaded => _load?.IsCompletedSuccessfully == true;
+
     private bool CanManageConversation => !_isBusy();
 
     internal ChatHistoryViewModel(
@@ -78,24 +80,9 @@ public sealed partial class ChatHistoryViewModel : ObservableObject
         ResumedFromDisk = false;
     }
 
-    internal bool IsLoaded => _load?.IsCompletedSuccessfully == true;
-
     internal Task LoadHistoryAsync()
     {
         return _load ??= ReadHistoryAsync();
-    }
-
-    private async Task ReadHistoryAsync()
-    {
-        var records = await _history.LoadAsync();
-
-        foreach (var record in records)
-        {
-            Conversations.Add(new(record));
-        }
-
-        _logger.ChatHistoryLoaded(records.Count);
-        OnPropertyChanged(nameof(HasConversations));
     }
 
     internal Task DiscardEmptyConversationAsync()
@@ -156,6 +143,19 @@ public sealed partial class ChatHistoryViewModel : ObservableObject
         }
 
         return PersistAsync();
+    }
+
+    private async Task ReadHistoryAsync()
+    {
+        var records = await _history.LoadAsync();
+
+        foreach (var record in records)
+        {
+            Conversations.Add(new(record));
+        }
+
+        _logger.ChatHistoryLoaded(records.Count);
+        OnPropertyChanged(nameof(HasConversations));
     }
 
     [RelayCommand(CanExecute = nameof(CanManageConversation))]

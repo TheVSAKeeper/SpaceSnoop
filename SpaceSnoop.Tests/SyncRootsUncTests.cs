@@ -39,66 +39,6 @@ public class SyncRootsUncTests
     }
 
     [Test]
-    public void Нулевой_FileId_отключает_сравнение_идентичностей_без_ложного_отказа()
-    {
-        var refusal = SyncRoots.RefusalCore(
-            @"\\router1\usb\dirA",
-            @"\\router2\usb\dirB",
-            static (path, _) => new(SyncRoots.FinalKind.Resolved, path),
-            static _ => null,
-            static _ => SyncRoots.IdentityProbe.Zero);
-
-        Assert.That(refusal, Is.Null);
-    }
-
-    [Test]
-    public void Фолбэк_VolumeNameNt_различает_совпадающие_и_разные_тома_при_NoVolumeName()
-    {
-        SyncRoots.Final ReadNtFallback(string path, uint volumeName)
-        {
-            if (volumeName != 2)
-            {
-                return new(SyncRoots.FinalKind.NoVolumeName, path);
-            }
-
-            return path switch
-            {
-                @"X:\data" => new(SyncRoots.FinalKind.Resolved, @"\Device\ImDisk0\data"),
-                @"Y:\data\sub" => new(SyncRoots.FinalKind.Resolved, @"\Device\ImDisk0\data\sub"),
-                @"\\nas\share" => new(SyncRoots.FinalKind.Resolved, @"\Device\Mup\nas\share"),
-                _ => new(SyncRoots.FinalKind.Resolved, path),
-            };
-        }
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(
-                SyncRoots.RefusalCore(@"X:\data", @"Y:\data\sub", ReadNtFallback, static _ => null, static _ => SyncRoots.IdentityProbe.Failed),
-                Is.EqualTo(SyncRoots.OverlapMessage));
-
-            Assert.That(
-                SyncRoots.RefusalCore(@"X:\data", @"\\nas\share", ReadNtFallback, static _ => null, static _ => SyncRoots.IdentityProbe.Failed),
-                Is.Null);
-        }
-    }
-
-    [Test]
-    public void Физическая_идентичность_проверяется_даже_когда_том_не_вернул_имя()
-    {
-        var identity = SyncRoots.IdentityProbe.From(new(17, 5, 0));
-
-        var refusal = SyncRoots.RefusalCore(
-            @"C:\data",
-            @"\\localhost\data",
-            static (path, _) => new(SyncRoots.FinalKind.NoVolumeName, path),
-            static _ => null,
-            _ => identity,
-            static _ => []);
-
-        Assert.That(refusal, Is.EqualTo(SyncRoots.OverlapMessage));
-    }
-
-    [Test]
     public void Локальная_шара_по_localhost_и_127_0_0_1_перекрывается_с_локальным_диском()
     {
         var systemRoot = Path.GetPathRoot(Environment.SystemDirectory)!;
@@ -121,6 +61,66 @@ public class SyncRootsUncTests
         }
     }
 
+    [Test]
+    public void Нулевой_FileId_отключает_сравнение_идентичностей_без_ложного_отказа()
+    {
+        var refusal = SyncRoots.RefusalCore(
+            @"\\router1\usb\dirA",
+            @"\\router2\usb\dirB",
+            static (path, _) => new(SyncRoots.FinalKind.Resolved, path),
+            static _ => null,
+            static _ => SyncRoots.IdentityProbe.Zero);
+
+        Assert.That(refusal, Is.Null);
+    }
+
+    [Test]
+    public void Определение_предка_сохраняет_корень_диска_при_проверке_идентичности()
+    {
+        var seen = new List<string>();
+        var rootIdentity = new SyncRoots.DirIdentity(100, 5, 0);
+
+        SyncRoots.IdentityProbe Read(string path)
+        {
+            seen.Add(path);
+            return string.Equals(path, @"C:\", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(path, @"\\localhost\C$", StringComparison.OrdinalIgnoreCase)
+                    ? SyncRoots.IdentityProbe.From(rootIdentity)
+                    : SyncRoots.IdentityProbe.Missing;
+        }
+
+        var refusal = SyncRoots.RefusalCore(
+            @"\\localhost\C$\Data",
+            @"C:\",
+            static (path, _) => new(SyncRoots.FinalKind.Resolved, path),
+            static _ => null,
+            Read,
+            static _ => []);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(refusal, Is.EqualTo(SyncRoots.OverlapMessage));
+            Assert.That(seen, Has.Member(@"C:\"));
+            Assert.That(seen, Has.No.Member("C:"));
+        }
+    }
+
+    [Test]
+    public void Физическая_идентичность_проверяется_даже_когда_том_не_вернул_имя()
+    {
+        var identity = SyncRoots.IdentityProbe.From(new(17, 5, 0));
+
+        var refusal = SyncRoots.RefusalCore(
+            @"C:\data",
+            @"\\localhost\data",
+            static (path, _) => new(SyncRoots.FinalKind.NoVolumeName, path),
+            static _ => null,
+            _ => identity,
+            static _ => []);
+
+        Assert.That(refusal, Is.EqualTo(SyncRoots.OverlapMessage));
+    }
+
     [TestCase(true, true)]
     [TestCase(true, false)]
     [TestCase(false, true)]
@@ -131,14 +131,21 @@ public class SyncRootsUncTests
     {
         var probe = zeroId ? SyncRoots.IdentityProbe.Zero : SyncRoots.IdentityProbe.Failed;
         var kind = hasVolumeName ? SyncRoots.FinalKind.Resolved : SyncRoots.FinalKind.NoVolumeName;
-        SyncRoots.Final ReadFinalPath(string path, uint _) => new(kind, path);
 
-        IReadOnlyList<IPAddress> Resolve(string host) => host.ToLowerInvariant() switch
+        SyncRoots.Final ReadFinalPath(string path, uint _)
         {
-            "nas" or "nas.local" or "192.168.0.5" => [IPAddress.Parse("192.168.0.5")],
-            "other" => [IPAddress.Parse("192.168.0.9")],
-            _ => [],
-        };
+            return new(kind, path);
+        }
+
+        IReadOnlyList<IPAddress> Resolve(string host)
+        {
+            return host.ToLowerInvariant() switch
+            {
+                "nas" or "nas.local" or "192.168.0.5" => [IPAddress.Parse("192.168.0.5")],
+                "other" => [IPAddress.Parse("192.168.0.9")],
+                _ => [],
+            };
+        }
 
         using (Assert.EnterMultipleScope())
         {
@@ -185,33 +192,33 @@ public class SyncRootsUncTests
     }
 
     [Test]
-    public void Определение_предка_сохраняет_корень_диска_при_проверке_идентичности()
+    public void Фолбэк_VolumeNameNt_различает_совпадающие_и_разные_тома_при_NoVolumeName()
     {
-        var seen = new List<string>();
-        var rootIdentity = new SyncRoots.DirIdentity(100, 5, 0);
-
-        SyncRoots.IdentityProbe Read(string path)
+        SyncRoots.Final ReadNtFallback(string path, uint volumeName)
         {
-            seen.Add(path);
-            return string.Equals(path, @"C:\", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(path, @"\\localhost\C$", StringComparison.OrdinalIgnoreCase)
-                ? SyncRoots.IdentityProbe.From(rootIdentity)
-                : SyncRoots.IdentityProbe.Missing;
-        }
+            if (volumeName != 2)
+            {
+                return new(SyncRoots.FinalKind.NoVolumeName, path);
+            }
 
-        var refusal = SyncRoots.RefusalCore(
-            @"\\localhost\C$\Data",
-            @"C:\",
-            static (path, _) => new(SyncRoots.FinalKind.Resolved, path),
-            static _ => null,
-            Read,
-            static _ => []);
+            return path switch
+            {
+                @"X:\data" => new(SyncRoots.FinalKind.Resolved, @"\Device\ImDisk0\data"),
+                @"Y:\data\sub" => new(SyncRoots.FinalKind.Resolved, @"\Device\ImDisk0\data\sub"),
+                @"\\nas\share" => new(SyncRoots.FinalKind.Resolved, @"\Device\Mup\nas\share"),
+                _ => new(SyncRoots.FinalKind.Resolved, path),
+            };
+        }
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(refusal, Is.EqualTo(SyncRoots.OverlapMessage));
-            Assert.That(seen, Has.Member(@"C:\"));
-            Assert.That(seen, Has.No.Member("C:"));
+            Assert.That(
+                SyncRoots.RefusalCore(@"X:\data", @"Y:\data\sub", ReadNtFallback, static _ => null, static _ => SyncRoots.IdentityProbe.Failed),
+                Is.EqualTo(SyncRoots.OverlapMessage));
+
+            Assert.That(
+                SyncRoots.RefusalCore(@"X:\data", @"\\nas\share", ReadNtFallback, static _ => null, static _ => SyncRoots.IdentityProbe.Failed),
+                Is.Null);
         }
     }
 }

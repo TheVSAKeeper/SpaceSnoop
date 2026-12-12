@@ -113,9 +113,12 @@ public sealed partial class SyncExportViewModel : ObservableObject
             var model = await Task.Run(build, cancellationToken);
             await Task.Run(
                 () => ComparisonExport.SaveFile(
-                    path, model, cancellationToken,
+                    path,
+                    model,
+                    cancellationToken,
                     (exception, temporary) => _logger.ComparisonExportTemporaryFileCleanupFailed(exception, temporary)),
                 cancellationToken);
+
             _logger.ComparisonExported(path, model.Entries.Count, model.OmittedEntries);
 
             var omitted = model.OmittedEntries > 0 ? Strings.Format_Sync_Export_Omitted(model.OmittedEntries.ToString("N0")) : string.Empty;

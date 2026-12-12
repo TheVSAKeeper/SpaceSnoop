@@ -233,8 +233,10 @@ internal static class DirectWriteFontPin
 
         [PreserveSig]
         int GetGlyphIndices(
-            [In, MarshalAs(UnmanagedType.LPArray, SizeParamIndex = 1)] uint[] codePoints,
+            [In] [MarshalAs(UnmanagedType.LPArray, SizeParamIndex = 1)]
+            uint[] codePoints,
             uint codePointCount,
-            [Out, MarshalAs(UnmanagedType.LPArray, SizeParamIndex = 1)] ushort[] glyphIndices);
+            [Out] [MarshalAs(UnmanagedType.LPArray, SizeParamIndex = 1)]
+            ushort[] glyphIndices);
     }
 }

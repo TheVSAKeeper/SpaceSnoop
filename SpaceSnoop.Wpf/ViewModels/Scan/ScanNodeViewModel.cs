@@ -1,15 +1,16 @@
-﻿namespace SpaceSnoop.Wpf.ViewModels.Scan;
+﻿using System.ComponentModel;
+
+namespace SpaceSnoop.Wpf.ViewModels.Scan;
 
 public sealed partial class ScanNodeViewModel : ObservableObject
 {
     private static readonly ScanNodeViewModel Dummy = new();
-    private static readonly System.ComponentModel.PropertyChangedEventArgs AllPropertiesChanged = new(string.Empty);
+    private static readonly PropertyChangedEventArgs AllPropertiesChanged = new(string.Empty);
 
     private readonly ScanSortState? _sort;
     private readonly ScanNodeFactory? _factory;
     private RangeObservableCollection<ScanNodeViewModel>? _children;
     private IReadOnlyList<ScanNodeViewModel>? _previewTiles;
-    private bool _loaded;
 
     [ObservableProperty]
     private bool _isExpanded;
@@ -149,7 +150,7 @@ public sealed partial class ScanNodeViewModel : ObservableObject
 
     public IReadOnlyList<ScanNodeViewModel> PreviewTiles => _previewTiles ??= BuildPreviewTiles();
 
-    internal bool IsLoaded => _loaded;
+    internal bool IsLoaded { get; private set; }
 
     internal bool HasIgnoredItems => _factory?.Visibility.Count > 0;
 
@@ -196,12 +197,12 @@ public sealed partial class ScanNodeViewModel : ObservableObject
 
     public void EnsureLoaded()
     {
-        if (_loaded || Space is not DirectorySpace || _sort is null)
+        if (IsLoaded || Space is not DirectorySpace || _sort is null)
         {
             return;
         }
 
-        _loaded = true;
+        IsLoaded = true;
         ReloadChildren();
     }
 
@@ -212,7 +213,7 @@ public sealed partial class ScanNodeViewModel : ObservableObject
             return;
         }
 
-        _loaded = true;
+        IsLoaded = true;
 
         var subs = dir.SubDirectoriesArray;
         var fileCount = dir.FileCount;
@@ -351,13 +352,18 @@ public sealed partial class ScanNodeViewModel : ObservableObject
             Share = Weight;
         }
 
-        if (_loaded && _children is { Count: > 0 } children)
+        if (IsLoaded && _children is { Count: > 0 } children)
         {
             RefreshLoadedChildrenVisibility(children, affected, changed || inheritedChange);
         }
 
         _previewTiles = null;
         NotifyPropertiesChanged();
+    }
+
+    internal ScanNodeViewModel[] SelectTopChildNodes(int limit, out int positiveCount)
+    {
+        return ScanTopSelector.SelectTopChildNodes(this, _sort, _factory, limit, out positiveCount);
     }
 
     private void RefreshLoadedChildrenVisibility(
@@ -410,11 +416,6 @@ public sealed partial class ScanNodeViewModel : ObservableObject
         }
 
         return max;
-    }
-
-    internal ScanNodeViewModel[] SelectTopChildNodes(int limit, out int positiveCount)
-    {
-        return ScanTopSelector.SelectTopChildNodes(this, _sort, _factory, limit, out positiveCount);
     }
 
     private IReadOnlyList<ScanNodeViewModel> BuildPreviewTiles()

@@ -6,23 +6,29 @@ namespace SpaceSnoop.Tests;
 [TestFixture]
 public class NetworkErrorTextTests
 {
-    [TestCase(5)]
-    [TestCase(86)]
-    [TestCase(1326)]
-    public void Повышенный_сеанс_объясняет_UAC_и_диспетчер_учётных_данных(int errorCode)
+    [Test]
+    public void Конфликт_сеансов_1219_объясняет_запрет_двух_логинов_и_IP()
     {
-        var exception = new Win32Exception(errorCode);
+        var exception = new IOException("conflict", unchecked((int)0x8007_04C3));
 
-        var message = NetworkErrorText.Describe(exception, @"\\nas\media", isElevated: true);
+        var message = NetworkErrorText.Describe(exception, @"\\nas\share", false);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(message, Does.Contain("сеанс").IgnoreCase);
-            Assert.That(message, Does.Contain("администратора").IgnoreCase);
-            Assert.That(message, Does.Contain("Диспетчере учётных данных Windows"));
-            Assert.That(message, Does.Contain("без прав администратора"));
-            Assert.That(message, Does.Contain(@"\\nas\media"));
+            Assert.That(message, Does.Contain("два одновременных подключения"));
+            Assert.That(message, Does.Contain("nas"));
+            Assert.That(message, Does.Contain("IP"));
         }
+    }
+
+    [Test]
+    public void Неизвестная_ошибка_сохраняет_исходное_сообщение()
+    {
+        var exception = new InvalidOperationException("нестандартная ошибка");
+
+        var message = NetworkErrorText.Describe(exception, @"\\nas\share", true);
+
+        Assert.That(message, Is.EqualTo("нестандартная ошибка"));
     }
 
     [Test]
@@ -30,28 +36,13 @@ public class NetworkErrorTextTests
     {
         var exception = new UnauthorizedAccessException();
 
-        var message = NetworkErrorText.Describe(exception, @"\\nas\media", isElevated: false);
+        var message = NetworkErrorText.Describe(exception, @"\\nas\media", false);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(message, Does.Contain("Нет доступа"));
             Assert.That(message, Does.Contain("Диспетчере учётных данных Windows"));
             Assert.That(message, Does.Not.Contain("без прав администратора"));
-        }
-    }
-
-    [Test]
-    public void Конфликт_сеансов_1219_объясняет_запрет_двух_логинов_и_IP()
-    {
-        var exception = new IOException("conflict", unchecked((int)0x8007_04C3));
-
-        var message = NetworkErrorText.Describe(exception, @"\\nas\share", isElevated: false);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(message, Does.Contain("два одновременных подключения"));
-            Assert.That(message, Does.Contain("nas"));
-            Assert.That(message, Does.Contain("IP"));
         }
     }
 
@@ -62,18 +53,27 @@ public class NetworkErrorTextTests
         var hresult = unchecked((int)(0x8007_0000u | (uint)errorCode));
         var exception = new IOException("wrapped", new IOException("inner", hresult));
 
-        var message = NetworkErrorText.Describe(exception, @"\\nas\missing", isElevated: false);
+        var message = NetworkErrorText.Describe(exception, @"\\nas\missing", false);
 
         Assert.That(message, Does.Contain(expectedFragment));
     }
 
-    [Test]
-    public void Неизвестная_ошибка_сохраняет_исходное_сообщение()
+    [TestCase(5)]
+    [TestCase(86)]
+    [TestCase(1326)]
+    public void Повышенный_сеанс_объясняет_UAC_и_диспетчер_учётных_данных(int errorCode)
     {
-        var exception = new InvalidOperationException("нестандартная ошибка");
+        var exception = new Win32Exception(errorCode);
 
-        var message = NetworkErrorText.Describe(exception, @"\\nas\share", isElevated: true);
+        var message = NetworkErrorText.Describe(exception, @"\\nas\media", true);
 
-        Assert.That(message, Is.EqualTo("нестандартная ошибка"));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(message, Does.Contain("сеанс").IgnoreCase);
+            Assert.That(message, Does.Contain("администратора").IgnoreCase);
+            Assert.That(message, Does.Contain("Диспетчере учётных данных Windows"));
+            Assert.That(message, Does.Contain("без прав администратора"));
+            Assert.That(message, Does.Contain(@"\\nas\media"));
+        }
     }
 }

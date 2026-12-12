@@ -1,4 +1,5 @@
 ﻿using SpaceSnoop.Core.Export;
+using System.Globalization;
 
 namespace SpaceSnoop.Wpf.Mcp;
 
@@ -49,33 +50,36 @@ internal sealed class McpStateReader(IScanAutomation scan, ISyncAutomation sync,
         {
             List<string> parts =
             [
-                string.Format(System.Globalization.CultureInfo.InvariantCulture, "page \"{0}\"", McpFormat.DescribePage(navigator.CurrentSectionKey)),
+                string.Format(CultureInfo.InvariantCulture, "page \"{0}\"", McpFormat.DescribePage(navigator.CurrentSectionKey)),
             ];
 
             if (scan.IsScanning)
             {
-                parts.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture, "scanning {0}", scan.SelectedDrive));
+                parts.Add(string.Format(CultureInfo.InvariantCulture, "scanning {0}", scan.SelectedDrive));
             }
             else if (scan.HasResult)
             {
                 parts.Add(
-                    string.Format(System.Globalization.CultureInfo.InvariantCulture, "open scan {0} – {1}, files {2}", scan.ResultPath,
+                    string.Format(
+                        CultureInfo.InvariantCulture,
+                        "open scan {0} – {1}, files {2}",
+                        scan.ResultPath,
                         scan.ResultSizeText,
                         scan.ResultFileCountText));
             }
 
             if (scan.MarkedCount > 0)
             {
-                parts.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture, "marked for deletion {0}", scan.MarkedCount));
+                parts.Add(string.Format(CultureInfo.InvariantCulture, "marked for deletion {0}", scan.MarkedCount));
             }
 
             if (sync.HasComparison)
             {
                 var diffCount = sync.LeftOnlyCount + sync.RightOnlyCount + sync.ModifiedCount + sync.ConflictCount;
-                parts.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture, "open comparison {0} → {1}, differences {2}", sync.LeftPath, sync.RightPath, diffCount));
+                parts.Add(string.Format(CultureInfo.InvariantCulture, "open comparison {0} → {1}, differences {2}", sync.LeftPath, sync.RightPath, diffCount));
             }
 
-            return string.Format(System.Globalization.CultureInfo.InvariantCulture, "[SpaceSnoop window state: {0}. Informational note – do not reply to it.]", string.Join("; ", parts));
+            return string.Format(CultureInfo.InvariantCulture, "[SpaceSnoop window state: {0}. Informational note – do not reply to it.]", string.Join("; ", parts));
         });
     }
 }

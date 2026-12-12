@@ -5,8 +5,6 @@ namespace SpaceSnoop.Wpf.Diagnostics;
 
 internal sealed class BackgroundScanProbe : IDisposable
 {
-    public static string OperationName => Strings.Perf_AgentScan;
-
     private static readonly TimeSpan ReportInterval = TimeSpan.FromMilliseconds(AppDefaults.PerformanceSampleIntervalMs);
 
     private readonly PerformanceOperations _operations;
@@ -19,6 +17,7 @@ internal sealed class BackgroundScanProbe : IDisposable
     private PerformanceOperation? _reported;
     private bool _stopped;
     private bool _disposed;
+    public static string OperationName => Strings.Perf_AgentScan;
 
     public ScanProgress Progress { get; } = new();
 

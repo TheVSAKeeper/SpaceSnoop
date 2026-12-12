@@ -1,8 +1,10 @@
-﻿namespace SpaceSnoop.Wpf.ViewModels.Scan;
+﻿using System.ComponentModel;
+
+namespace SpaceSnoop.Wpf.ViewModels.Scan;
 
 public sealed partial class ScanNodeViewModel
 {
-    private static readonly System.ComponentModel.PropertyChangedEventArgs[] SelectionProperties =
+    private static readonly PropertyChangedEventArgs[] SelectionProperties =
     [
         new(nameof(IsMultiSelected)),
         new(nameof(IsSingleSelection)),
@@ -51,7 +53,7 @@ public sealed partial class ScanNodeViewModel
 
     internal void SyncUnloadedChildren()
     {
-        if (_loaded)
+        if (IsLoaded)
         {
             return;
         }
@@ -111,16 +113,6 @@ public sealed partial class ScanNodeViewModel
         }
     }
 
-    private static bool HasAddedChild(DirectorySpace dir)
-    {
-        return dir.HasAddedChild();
-    }
-
-    private static bool HasMarkedChild(DirectorySpace dir)
-    {
-        return dir.HasMarkedChild();
-    }
-
     internal void RefreshOwnMarks()
     {
         if (Space is null)
@@ -167,6 +159,16 @@ public sealed partial class ScanNodeViewModel
         {
             parent.RefreshOwnMarks();
         }
+    }
+
+    private static bool HasAddedChild(DirectorySpace dir)
+    {
+        return dir.HasAddedChild();
+    }
+
+    private static bool HasMarkedChild(DirectorySpace dir)
+    {
+        return dir.HasMarkedChild();
     }
 
     partial void OnIsSelectedChanged(bool value)

@@ -1,6 +1,5 @@
 ﻿using KeepShell.Bootstrap;
 using KeepShell.Testing;
-using SpaceSnoop.Wpf.Bootstrap;
 using SpaceSnoop.Wpf.Bootstrap.Storage;
 using SpaceSnoop.Wpf.ViewModels.Scan;
 
@@ -57,6 +56,24 @@ public class ScanPreferencesTests
         Assert.That(ReadMemoryFlag(preferences, key), Is.EqualTo(expected));
     }
 
+    [Test]
+    public void Прямое_чтение_физического_диска_выключено_по_умолчанию_и_сохраняется()
+    {
+        var settings = new MemorySettings();
+        var preferences = new ScanPreferences(settings);
+
+        Assert.That(preferences.MftRawDisk, Is.False);
+
+        preferences.MftRawDisk = true;
+
+        var reloaded = new ScanPreferences(settings);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(reloaded.MftRawDisk, Is.True);
+            Assert.That(((ISettingsStore)settings).GetBool(SettingsKeys.ScanMftRawDisk), Is.True);
+        }
+    }
+
     [TestCase("false", false)]
     [TestCase("true", true)]
     public void Сохранённое_ограничение_диском_целиком_переживает_чтение(string stored, bool expected)
@@ -81,13 +98,28 @@ public class ScanPreferencesTests
         Assert.That(preferences.MaxParallelism, Is.EqualTo(requested));
     }
 
+    [TestCase("false", false)]
+    [TestCase("true", true)]
+    public void Сохранённый_режим_физического_диска_переживает_чтение(string stored, bool expected)
+    {
+        var settings = new MemorySettings();
+        settings.SetValue(SettingsKeys.ScanMftRawDisk, stored);
+
+        var preferences = new ScanPreferences(settings);
+
+        Assert.That(preferences.MftRawDisk, Is.EqualTo(expected));
+    }
+
     [Test]
     public void Умолчание_ограничивает_потоки_а_максимум_остаётся_вдвое_больше_ядер()
     {
         var preferences = new ScanPreferences(new MemorySettings());
 
-        Assert.That(preferences.ParallelismCeiling, Is.EqualTo(Environment.ProcessorCount * 2));
-        Assert.That(preferences.MaxParallelism, Is.EqualTo(Math.Min(Environment.ProcessorCount * 2, 16)));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(preferences.ParallelismCeiling, Is.EqualTo(Environment.ProcessorCount * 2));
+            Assert.That(preferences.MaxParallelism, Is.EqualTo(Math.Min(Environment.ProcessorCount * 2, 16)));
+        }
     }
 
     [Test]
@@ -119,33 +151,6 @@ public class ScanPreferencesTests
         var preferences = new ScanPreferences(new MemorySettings());
 
         Assert.That(preferences.MftRootOnly, Is.True);
-    }
-
-    [Test]
-    public void Прямое_чтение_физического_диска_выключено_по_умолчанию_и_сохраняется()
-    {
-        var settings = new MemorySettings();
-        var preferences = new ScanPreferences(settings);
-
-        Assert.That(preferences.MftRawDisk, Is.False);
-
-        preferences.MftRawDisk = true;
-
-        var reloaded = new ScanPreferences(settings);
-        Assert.That(reloaded.MftRawDisk, Is.True);
-        Assert.That(((ISettingsStore)settings).GetBool(SettingsKeys.ScanMftRawDisk), Is.True);
-    }
-
-    [TestCase("false", false)]
-    [TestCase("true", true)]
-    public void Сохранённый_режим_физического_диска_переживает_чтение(string stored, bool expected)
-    {
-        var settings = new MemorySettings();
-        settings.SetValue(SettingsKeys.ScanMftRawDisk, stored);
-
-        var preferences = new ScanPreferences(settings);
-
-        Assert.That(preferences.MftRawDisk, Is.EqualTo(expected));
     }
 
     private static bool ReadMemoryFlag(ScanPreferences preferences, string key)

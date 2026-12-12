@@ -65,7 +65,8 @@ public sealed partial class CleanupPageViewModel : ObservableObject, IPageHeader
 
     public ICommand? CancelCommand => OperationStatus.CancelCommand;
 
-    private IPageStatus OperationStatus => ActiveStatus.IsBusy ? ActiveStatus
+    private IPageStatus OperationStatus => ActiveStatus.IsBusy
+        ? ActiveStatus
         : Operations.FirstOrDefault(operation => operation.IsBusy) ?? ActiveStatus;
 
     private IPageHeader ActiveHeader => SelectedSectionIndex switch { 1 => Docker, 2 => Development, _ => Windows };

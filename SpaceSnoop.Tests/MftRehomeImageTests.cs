@@ -21,8 +21,11 @@ public class MftRehomeImageTests
         var table = MftReader.Read(new MftMemoryVolume(image), 'T', 1, 4096, null, CancellationToken.None);
         var links = MftLinks.Build(table, CancellationToken.None);
         var start = MftScanner.Locate(table, links, new(@"T:\цель"), 'T');
-        Assert.That(start, Is.EqualTo(20));
-        Assert.That(table.Alternates[5].Any(x => x.Parent == 20), Is.True);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(start, Is.EqualTo(20));
+            Assert.That(table.Alternates[5].Any(x => x.Parent == 20), Is.True);
+        }
 
         links.Rehome(table, start, CancellationToken.None);
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(2));

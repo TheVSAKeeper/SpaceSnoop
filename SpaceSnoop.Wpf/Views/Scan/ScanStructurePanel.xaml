@@ -109,9 +109,9 @@
                                       ToolTip="{x:Static l:Strings.Scan_Struct_HeatTip}"
                                       AutomationProperties.Name="{x:Static l:Strings.Scan_Struct_HeatTitle}">
                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.Flame}"
-                                                      Width="14"
-                                                      Height="14"
-                                                      VerticalAlignment="Center" />
+                                              Width="14"
+                                              Height="14"
+                                              VerticalAlignment="Center" />
                         </ToggleButton>
                     </StackPanel>
 
@@ -151,8 +151,8 @@
                                       ToolTip="{x:Static l:Strings.Scan_Struct_SortDirTip}"
                                       AutomationProperties.Name="{x:Static l:Strings.Scan_Struct_SortDirName}">
                             <icons:VectorIcon Width="15"
-                                                      Height="15"
-                                                      VerticalAlignment="Center">
+                                              Height="15"
+                                              VerticalAlignment="Center">
                                 <icons:VectorIcon.Style>
                                     <Style TargetType="icons:VectorIcon">
                                         <Setter Property="Kind"
@@ -302,14 +302,13 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal">
-                                    <icons:VectorIcon
-                                        Glyph="{x:Static icons:IconKind.ChevronRight}"
-                                        Width="13"
-                                        Height="13"
-                                        VerticalAlignment="Center"
-                                        Margin="1,0,1,0"
-                                        Foreground="{DynamicResource Fg.Muted}"
-                                        Visibility="{Binding ShowSeparator, Converter={StaticResource BoolToVisibility}}" />
+                                    <icons:VectorIcon Glyph="{x:Static icons:IconKind.ChevronRight}"
+                                                      Width="13"
+                                                      Height="13"
+                                                      VerticalAlignment="Center"
+                                                      Margin="1,0,1,0"
+                                                      Foreground="{DynamicResource Fg.Muted}"
+                                                      Visibility="{Binding ShowSeparator, Converter={StaticResource BoolToVisibility}}" />
                                     <Button Style="{StaticResource Button.Ghost}"
                                             MinHeight="0"
                                             Padding="6,3"
@@ -348,11 +347,11 @@
                                     HorizontalAlignment="Center"
                                     Visibility="{Binding HasTreemapTiles, Converter={StaticResource InverseBoolToVisibility}}">
                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.Folder}"
-                                                      Width="34"
-                                                      Height="34"
-                                                      HorizontalAlignment="Center"
-                                                      Foreground="{DynamicResource Fg.Muted}"
-                                                      Opacity="0.7" />
+                                              Width="34"
+                                              Height="34"
+                                              HorizontalAlignment="Center"
+                                              Foreground="{DynamicResource Fg.Muted}"
+                                              Opacity="0.7" />
                             <TextBlock Text="{x:Static l:Strings.Scan_Struct_Empty}"
                                        Style="{StaticResource TextBlock.Subtle}"
                                        HorizontalAlignment="Center"
@@ -412,12 +411,12 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <icons:VectorIcon Grid.Column="0"
-                                                  Glyph="{x:Static icons:IconKind.History}"
-                                                  Width="16"
-                                                  Height="16"
-                                                  VerticalAlignment="Top"
-                                                  Margin="0,2,10,0"
-                                                  Foreground="{DynamicResource Fg.Secondary}" />
+                                          Glyph="{x:Static icons:IconKind.History}"
+                                          Width="16"
+                                          Height="16"
+                                          VerticalAlignment="Top"
+                                          Margin="0,2,10,0"
+                                          Foreground="{DynamicResource Fg.Secondary}" />
                         <TextBlock Grid.Column="1"
                                    Text="{Binding StaleResultCaption}"
                                    TextWrapping="Wrap"

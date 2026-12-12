@@ -67,21 +67,6 @@ public class ScanNodeMarksTests
     }
 
     [Test]
-    public void Снятие_пометки_возвращает_узел_в_исходное_состояние()
-    {
-        var root = Arrange();
-        root.MarkContentsDeletedCommand.Execute(null);
-
-        root.UnmarkContentsCommand.Execute(null);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(root.CanMarkContentsDeleted, Is.True);
-            Assert.That(root.CanUnmarkContents, Is.False);
-        }
-    }
-
-    [Test]
     public void Пустая_папка_не_предлагает_массовых_действий_с_содержимым()
     {
         var emptySpace = new DirectorySpace(_tempDir, null, DateTime.Now, DateTime.Now);
@@ -96,67 +81,17 @@ public class ScanNodeMarksTests
     }
 
     [Test]
-    public void Частичная_пометка_на_глубине_оставляет_доступными_допометку_и_снятие()
+    public void Снятие_пометки_возвращает_узел_в_исходное_состояние()
     {
-        var space = new DirectorySpace(_tempDir, null, DateTime.Now, DateTime.Now);
-        var branch = new DirectorySpace("branch", space, DateTime.Now, DateTime.Now);
-        var nested = new DirectorySpace("nested", branch, DateTime.Now, DateTime.Now);
-        var firstFile = nested.AddFile(MakeFile("first", 32));
-        var secondFile = nested.AddFile(MakeFile("second", 48));
-        var rootSibling = space.AddFile(MakeFile("root-sibling", 16));
-        branch.Add(nested);
-        space.Add(branch);
-
-        var root = _factory.CreateRoot(space, new());
-        ScanNodeViewModel[] roots = [root];
-        _factory.MarksChanged += _ => _factory.MarksPresent = ScanTreeEditor.CollectMarked(roots).Count > 0;
-
-        root.EnsureLoaded();
-        var branchNode = root.Children.Single(static c => c.Space is DirectorySpace);
-        branchNode.EnsureLoaded();
-        var nestedNode = branchNode.Children.Single();
-        nestedNode.EnsureLoaded();
-        var firstFileNode = nestedNode.Children.Single(c => ReferenceEquals(c.Space, firstFile));
-
-        var rootNotified = false;
-        var branchNotified = false;
-        root.PropertyChanged += (_, args) =>
-        {
-            if (args.PropertyName == nameof(ScanNodeViewModel.CanUnmarkContents))
-            {
-                rootNotified = true;
-            }
-        };
-        branchNode.PropertyChanged += (_, args) =>
-        {
-            if (args.PropertyName == nameof(ScanNodeViewModel.CanUnmarkContents))
-            {
-                branchNotified = true;
-            }
-        };
-
-        firstFileNode.MarkDeletedCommand.Execute(null);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(rootNotified, Is.True);
-            Assert.That(branchNotified, Is.True);
-            Assert.That(nestedNode.CanMarkContentsDeleted, Is.True);
-            Assert.That(nestedNode.CanUnmarkContents, Is.True);
-            Assert.That(branchNode.CanMarkContentsDeleted, Is.True);
-            Assert.That(branchNode.CanUnmarkContents, Is.True);
-            Assert.That(root.CanMarkContentsDeleted, Is.True);
-            Assert.That(root.CanUnmarkContents, Is.True);
-        }
-
+        var root = Arrange();
         root.MarkContentsDeletedCommand.Execute(null);
 
+        root.UnmarkContentsCommand.Execute(null);
+
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(secondFile.IsDeleted, Is.True);
-            Assert.That(rootSibling.IsDeleted, Is.True);
-            Assert.That(root.CanMarkContentsDeleted, Is.False);
-            Assert.That(root.CanUnmarkContents, Is.True);
+            Assert.That(root.CanMarkContentsDeleted, Is.True);
+            Assert.That(root.CanUnmarkContents, Is.False);
         }
     }
 
@@ -199,6 +134,72 @@ public class ScanNodeMarksTests
             Assert.That(ignoredSub.IsDeleted, Is.True);
             Assert.That(mixedRoot.CanMarkContentsDeleted, Is.False);
             Assert.That(mixedRoot.CanUnmarkContents, Is.True);
+        }
+    }
+
+    [Test]
+    public void Частичная_пометка_на_глубине_оставляет_доступными_допометку_и_снятие()
+    {
+        var space = new DirectorySpace(_tempDir, null, DateTime.Now, DateTime.Now);
+        var branch = new DirectorySpace("branch", space, DateTime.Now, DateTime.Now);
+        var nested = new DirectorySpace("nested", branch, DateTime.Now, DateTime.Now);
+        var firstFile = nested.AddFile(MakeFile("first", 32));
+        var secondFile = nested.AddFile(MakeFile("second", 48));
+        var rootSibling = space.AddFile(MakeFile("root-sibling", 16));
+        branch.Add(nested);
+        space.Add(branch);
+
+        var root = _factory.CreateRoot(space, new());
+        ScanNodeViewModel[] roots = [root];
+        _factory.MarksChanged += _ => _factory.MarksPresent = ScanTreeEditor.CollectMarked(roots).Count > 0;
+
+        root.EnsureLoaded();
+        var branchNode = root.Children.Single(static c => c.Space is DirectorySpace);
+        branchNode.EnsureLoaded();
+        var nestedNode = branchNode.Children.Single();
+        nestedNode.EnsureLoaded();
+        var firstFileNode = nestedNode.Children.Single(c => ReferenceEquals(c.Space, firstFile));
+
+        var rootNotified = false;
+        var branchNotified = false;
+        root.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ScanNodeViewModel.CanUnmarkContents))
+            {
+                rootNotified = true;
+            }
+        };
+
+        branchNode.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ScanNodeViewModel.CanUnmarkContents))
+            {
+                branchNotified = true;
+            }
+        };
+
+        firstFileNode.MarkDeletedCommand.Execute(null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(rootNotified, Is.True);
+            Assert.That(branchNotified, Is.True);
+            Assert.That(nestedNode.CanMarkContentsDeleted, Is.True);
+            Assert.That(nestedNode.CanUnmarkContents, Is.True);
+            Assert.That(branchNode.CanMarkContentsDeleted, Is.True);
+            Assert.That(branchNode.CanUnmarkContents, Is.True);
+            Assert.That(root.CanMarkContentsDeleted, Is.True);
+            Assert.That(root.CanUnmarkContents, Is.True);
+        }
+
+        root.MarkContentsDeletedCommand.Execute(null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(secondFile.IsDeleted, Is.True);
+            Assert.That(rootSibling.IsDeleted, Is.True);
+            Assert.That(root.CanMarkContentsDeleted, Is.False);
+            Assert.That(root.CanUnmarkContents, Is.True);
         }
     }
 

@@ -183,6 +183,7 @@ public static class RecycleBin
             var message = paths.Count == 1
                 ? Strings.Format_RecycleBin_FailedSingle(paths[0])
                 : Strings.Format_RecycleBin_FailedBatch(paths.Count);
+
             throw new IOException(message, exception);
         }
     }
@@ -566,6 +567,7 @@ public static class RecycleBin
                 var failureMessage = paths.Count == 1
                     ? Strings.Format_RecycleBin_FailedSingle(paths[0])
                     : Strings.Format_RecycleBin_FailedBatch(paths.Count);
+
                 throw new IOException(failureMessage);
             }
 

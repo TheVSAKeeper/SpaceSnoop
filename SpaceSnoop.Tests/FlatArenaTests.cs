@@ -9,95 +9,9 @@ namespace SpaceSnoop.Tests;
 public class FlatArenaTests
 {
     [Test]
-    public void DirectoryEntry_Is72BytesAndReferenceFree()
-    {
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(Unsafe.SizeOf<DirectoryEntry>(), Is.EqualTo(72));
-            Assert.That(RuntimeHelpers.IsReferenceOrContainsReferences<DirectoryEntry>(), Is.False);
-        }
-    }
-
-    [Test]
-    public void CanonicalWeakFacade_PreservesIdentityAndCollectsWhenUnreferenced()
-    {
-        var (store, root, childIndex) = BuildTwoLevelArena();
-
-        var weakChild = GetAndReleaseChildFacade(store, childIndex, out var sameIdentity);
-        Assert.That(sameIdentity, Is.True);
-
-#pragma warning disable S1215
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
-#pragma warning restore S1215
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(weakChild.TryGetTarget(out _), Is.False);
-            Assert.That(root.TotalSize, Is.EqualTo(300));
-            Assert.That(root.SubDirectories[0].Name, Is.EqualTo("sub"));
-        }
-
-        GC.KeepAlive(store);
-    }
-
-    [Test]
-    public void ContainsChild_ChecksParentIndexWithoutMaterializingSiblings()
-    {
-        var store = new ScanTreeStore(1);
-        var rootIdx = store.AllocateDirectorySlot();
-        var sib0Idx = store.AllocateDirectorySlot();
-        var sib1Idx = store.AllocateDirectorySlot();
-        var sib2Idx = store.AllocateDirectorySlot();
-
-        store.GetDirectoryRef(rootIdx) = new()
-        {
-            NameId = store.Names.Intern("root"),
-            ParentIndex = -1,
-            FirstChildDir = -1,
-            NextSiblingDir = -1,
-            TotalFileCount = 0,
-            TotalDirCount = 3,
-            State = SpaceState.Added,
-        };
-        InitChildDir(store, sib0Idx, "sib0", 10);
-        InitChildDir(store, sib1Idx, "sib1", 20);
-        InitChildDir(store, sib2Idx, "sib2", 30);
-
-        store.LinkChildDirectory(rootIdx, sib2Idx);
-        store.LinkChildDirectory(rootIdx, sib1Idx);
-        store.LinkChildDirectory(rootIdx, sib0Idx);
-        store.GetDirectoryRef(rootIdx).TotalSize = 60;
-
-        var root = store.GetOrCreateDirectoryFacade(rootIdx);
-        var sib1 = store.GetOrCreateDirectoryFacade(sib1Idx);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(root.ContainsChild(sib1), Is.True);
-            Assert.That(store.MaterializedDirectoryFacadeCount, Is.EqualTo(2));
-        }
-
-        root.Remove(sib1);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(root.ContainsChild(sib1), Is.False);
-            Assert.That(sib1.Parent, Is.SameAs(root));
-            Assert.That(sib1.AbsolutePath, Is.EqualTo(Path.Combine("root", "sib1")));
-            Assert.That(root.TotalSize, Is.EqualTo(40));
-            Assert.That(root.TotalDirectoryCount, Is.EqualTo(2));
-        }
-
-        root.Remove(sib1);
-        Assert.That(root.TotalSize, Is.EqualTo(40));
-    }
-
-    [Test]
     public void ArenaMutations_RemoveAddFileDeleteRestoreCollectMarkedAndFixAbsolutePathWorkCorrectly()
     {
-        var store = new ScanTreeStore(1);
+        var store = new ScanTreeStore();
         var writer = new FileSlabWriter(store);
         var rootIdx = store.AllocateDirectorySlot();
         var subAIdx = store.AllocateDirectorySlot();
@@ -105,10 +19,25 @@ public class FlatArenaTests
         var leafBIdx = store.AllocateDirectorySlot();
 
         writer.WriteFiles(
-            [new FileEntry { Size = 100, NameId = store.Names.Intern("a.bin"), State = SpaceState.Added }],
+            [
+                new()
+                {
+                    Size = 100,
+                    NameId = store.Names.Intern("a.bin"),
+                    State = SpaceState.Added,
+                },
+            ],
             out var aStart);
+
         writer.WriteFiles(
-            [new FileEntry { Size = 250, NameId = store.Names.Intern("b.bin"), State = SpaceState.Added }],
+            [
+                new()
+                {
+                    Size = 250,
+                    NameId = store.Names.Intern("b.bin"),
+                    State = SpaceState.Added,
+                },
+            ],
             out var bStart);
 
         store.GetDirectoryRef(rootIdx) = new()
@@ -122,6 +51,7 @@ public class FlatArenaTests
             TotalDirCount = 3,
             State = SpaceState.Added,
         };
+
         store.GetDirectoryRef(subAIdx) = new()
         {
             NameId = store.Names.Intern("SubA"),
@@ -135,6 +65,7 @@ public class FlatArenaTests
             TotalDirCount = 0,
             State = SpaceState.Added,
         };
+
         store.GetDirectoryRef(subBIdx) = new()
         {
             NameId = store.Names.Intern("SubB"),
@@ -145,6 +76,7 @@ public class FlatArenaTests
             TotalDirCount = 1,
             State = SpaceState.Added,
         };
+
         store.GetDirectoryRef(leafBIdx) = new()
         {
             NameId = store.Names.Intern("LeafB"),
@@ -165,7 +97,7 @@ public class FlatArenaTests
 
         var root = store.GetOrCreateDirectoryFacade(rootIdx);
         var tempRoot = Path.Combine(Path.GetTempPath(), $"FlatArenaFix_{Guid.NewGuid():N}", "ScanRoot");
-        root.FixAbsolutePath(new DirectoryInfo(tempRoot));
+        root.FixAbsolutePath(new(tempRoot));
         var syntheticParent = (DirectorySpace)root.Parent!;
 
         using (Assert.EnterMultipleScope())
@@ -197,7 +129,13 @@ public class FlatArenaTests
 
         var marked = new List<SpaceBase>();
         root.CollectMarked(marked);
-        Assert.That(marked, Is.EqualTo(new SpaceBase[] { leafB }));
+        Assert.That(
+            marked,
+            Is.EqualTo(
+                new SpaceBase[]
+                {
+                    leafB,
+                }));
 
         bFile.Restore();
         Assert.That(leafB.IsDeleted, Is.False);
@@ -240,6 +178,93 @@ public class FlatArenaTests
     }
 
     [Test]
+    public void CanonicalWeakFacade_PreservesIdentityAndCollectsWhenUnreferenced()
+    {
+        var (store, root, childIndex) = BuildTwoLevelArena();
+
+        var weakChild = GetAndReleaseChildFacade(store, childIndex, out var sameIdentity);
+        Assert.That(sameIdentity, Is.True);
+
+#pragma warning disable S1215
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+#pragma warning restore S1215
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(weakChild.TryGetTarget(out _), Is.False);
+            Assert.That(root.TotalSize, Is.EqualTo(300));
+            Assert.That(root.SubDirectories[0].Name, Is.EqualTo("sub"));
+        }
+
+        GC.KeepAlive(store);
+    }
+
+    [Test]
+    public void ContainsChild_ChecksParentIndexWithoutMaterializingSiblings()
+    {
+        var store = new ScanTreeStore();
+        var rootIdx = store.AllocateDirectorySlot();
+        var sib0Idx = store.AllocateDirectorySlot();
+        var sib1Idx = store.AllocateDirectorySlot();
+        var sib2Idx = store.AllocateDirectorySlot();
+
+        store.GetDirectoryRef(rootIdx) = new()
+        {
+            NameId = store.Names.Intern("root"),
+            ParentIndex = -1,
+            FirstChildDir = -1,
+            NextSiblingDir = -1,
+            TotalFileCount = 0,
+            TotalDirCount = 3,
+            State = SpaceState.Added,
+        };
+
+        InitChildDir(store, sib0Idx, "sib0", 10);
+        InitChildDir(store, sib1Idx, "sib1", 20);
+        InitChildDir(store, sib2Idx, "sib2", 30);
+
+        store.LinkChildDirectory(rootIdx, sib2Idx);
+        store.LinkChildDirectory(rootIdx, sib1Idx);
+        store.LinkChildDirectory(rootIdx, sib0Idx);
+        store.GetDirectoryRef(rootIdx).TotalSize = 60;
+
+        var root = store.GetOrCreateDirectoryFacade(rootIdx);
+        var sib1 = store.GetOrCreateDirectoryFacade(sib1Idx);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(root.ContainsChild(sib1), Is.True);
+            Assert.That(store.MaterializedDirectoryFacadeCount, Is.EqualTo(2));
+        }
+
+        root.Remove(sib1);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(root.ContainsChild(sib1), Is.False);
+            Assert.That(sib1.Parent, Is.SameAs(root));
+            Assert.That(sib1.AbsolutePath, Is.EqualTo(Path.Combine("root", "sib1")));
+            Assert.That(root.TotalSize, Is.EqualTo(40));
+            Assert.That(root.TotalDirectoryCount, Is.EqualTo(2));
+        }
+
+        root.Remove(sib1);
+        Assert.That(root.TotalSize, Is.EqualTo(40));
+    }
+
+    [Test]
+    public void DirectoryEntry_Is72BytesAndReferenceFree()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Unsafe.SizeOf<DirectoryEntry>(), Is.EqualTo(72));
+            Assert.That(RuntimeHelpers.IsReferenceOrContainsReferences<DirectoryEntry>(), Is.False);
+        }
+    }
+
+    [Test]
     public void MftScanner_FlatArenaMaterialize_VolumeRootWideBfsAndSubdirectoryParity()
     {
         const int wideDirs = 300;
@@ -262,6 +287,7 @@ public class FlatArenaTests
             builder
                 .Record(dirRec, new MftRecordBuilder().AsDirectory().FileName(20, 1, $"d_{i:D3}"))
                 .Record(fileRec, new MftRecordBuilder().FileName(dirRec, 1, $"f_{i:D3}.bin").ResidentData(size));
+
             expectedTotalSize += size;
             expectedTotalFiles++;
         }
@@ -269,10 +295,10 @@ public class FlatArenaTests
         var image = builder.Build(nextRec + 16);
         var scanner = new MftScanner();
         var rootProgress = new ScanProgress();
-        var rootResult = scanner.Calculate(new MftMemoryVolume(image), new DirectoryInfo(@"T:\"), 'T', 4, 4096, rootProgress);
+        var rootResult = scanner.Calculate(new MftMemoryVolume(image), new(@"T:\"), 'T', 4, 4096, rootProgress);
         var rootSnapshot = rootProgress.CreateSnapshot();
 
-        var subResult = scanner.Calculate(new MftMemoryVolume(image), new DirectoryInfo(@"T:\Alpha"), 'T', 4, 4096, null);
+        var subResult = scanner.Calculate(new MftMemoryVolume(image), new(@"T:\Alpha"), 'T', 4, 4096, null);
 
         var table = MftReader.Read(new MftMemoryVolume(image), 'T', 2, 4096, null, CancellationToken.None);
         var links = MftLinks.Build(table, CancellationToken.None);
@@ -283,8 +309,8 @@ public class FlatArenaTests
             table,
             links,
             MftLayout.RootRecord,
-            new DirectoryInfo(@"T:\"),
-            new MftSubtreeTotals(),
+            new(@"T:\"),
+            new(),
             reachable,
             null,
             CancellationToken.None,
@@ -331,13 +357,20 @@ public class FlatArenaTests
 
     private static (ScanTreeStore Store, DirectorySpace Root, int ChildIndex) BuildTwoLevelArena()
     {
-        var store = new ScanTreeStore(1);
+        var store = new ScanTreeStore();
         var writer = new FileSlabWriter(store);
         var rootIdx = store.AllocateDirectorySlot();
         var childIdx = store.AllocateDirectorySlot();
 
         writer.WriteFiles(
-            [new FileEntry { Size = 300, NameId = store.Names.Intern("f.bin"), State = SpaceState.Added }],
+            [
+                new()
+                {
+                    Size = 300,
+                    NameId = store.Names.Intern("f.bin"),
+                    State = SpaceState.Added,
+                },
+            ],
             out var fStart);
 
         store.GetDirectoryRef(rootIdx) = new()
@@ -351,6 +384,7 @@ public class FlatArenaTests
             TotalDirCount = 1,
             State = SpaceState.Added,
         };
+
         store.GetDirectoryRef(childIdx) = new()
         {
             NameId = store.Names.Intern("sub"),
@@ -364,6 +398,7 @@ public class FlatArenaTests
             TotalDirCount = 0,
             State = SpaceState.Added,
         };
+
         store.LinkChildDirectory(rootIdx, childIdx);
         return (store, store.GetOrCreateDirectoryFacade(rootIdx), childIdx);
     }

@@ -41,6 +41,9 @@ public static class IconGeometry
 [MarkupExtensionReturnType(typeof(Geometry))]
 public sealed class IconGeometryExtension : MarkupExtension
 {
+    [ConstructorArgument("kind")]
+    public PackIconLucideKind Kind { get; set; }
+
     public IconGeometryExtension()
     {
     }
@@ -49,9 +52,6 @@ public sealed class IconGeometryExtension : MarkupExtension
     {
         Kind = kind;
     }
-
-    [ConstructorArgument("kind")]
-    public PackIconLucideKind Kind { get; set; }
 
     public override object ProvideValue(IServiceProvider serviceProvider)
     {

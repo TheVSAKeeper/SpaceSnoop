@@ -1,4 +1,6 @@
-﻿namespace SpaceSnoop.Core;
+﻿using System.Globalization;
+
+namespace SpaceSnoop.Core;
 
 public enum SyncPlanFreshness
 {
@@ -49,13 +51,24 @@ public sealed class SyncPlanStaleException(string message) : InvalidOperationExc
     {
     }
 
-    private static string Describe(SyncPlanFreshnessState state) => (state.Freshness, state.Cancelled) switch
+    private static string Describe(SyncPlanFreshnessState state)
     {
-        (SyncPlanFreshness.Applied, _) => "The plan has already been applied – run comparison again.",
-        (SyncPlanFreshness.PartiallyApplied, true) => string.Format(System.Globalization.CultureInfo.InvariantCulture, "The plan was partially applied (cancelled, errors: {0:N0}, verification mismatches: {1:N0}) – run comparison again.", state.ErrorCount, state.MismatchCount),
-        (SyncPlanFreshness.PartiallyApplied, false) => string.Format(System.Globalization.CultureInfo.InvariantCulture, "The plan was partially applied (errors: {0:N0}, verification mismatches: {1:N0}) – run comparison again.", state.ErrorCount, state.MismatchCount),
-        (SyncPlanFreshness.Interrupted, true) => "The run was cancelled and some files may have been transferred – run comparison again.",
-        (SyncPlanFreshness.Interrupted, false) => "The run was interrupted by an error and some files may have been transferred – run comparison again.",
-        _ => "Comparison has not been run yet.",
-    };
+        return (state.Freshness, state.Cancelled) switch
+        {
+            (SyncPlanFreshness.Applied, _) => "The plan has already been applied – run comparison again.",
+            (SyncPlanFreshness.PartiallyApplied, true) => string.Format(
+                CultureInfo.InvariantCulture,
+                "The plan was partially applied (cancelled, errors: {0:N0}, verification mismatches: {1:N0}) – run comparison again.",
+                state.ErrorCount,
+                state.MismatchCount),
+            (SyncPlanFreshness.PartiallyApplied, false) => string.Format(
+                CultureInfo.InvariantCulture,
+                "The plan was partially applied (errors: {0:N0}, verification mismatches: {1:N0}) – run comparison again.",
+                state.ErrorCount,
+                state.MismatchCount),
+            (SyncPlanFreshness.Interrupted, true) => "The run was cancelled and some files may have been transferred – run comparison again.",
+            (SyncPlanFreshness.Interrupted, false) => "The run was interrupted by an error and some files may have been transferred – run comparison again.",
+            _ => "Comparison has not been run yet.",
+        };
+    }
 }

@@ -33,26 +33,6 @@ public class ArchiveServiceTests
         RemoveTree(_tempDir);
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public void Удаление_покрытого_архивом_каталога_сохраняет_добавленные_или_переписанные_файлы(bool rewrite)
-    {
-        var service = new ArchiveService();
-        var content = service.Collect(_sourceDir, CancellationToken.None);
-        var stats = service.ZipFiles(_sourceDir, content, _zipPath, CompressionLevel.Optimal, null, CancellationToken.None);
-        var item = Path.Combine(_sourceDir, rewrite ? "a.txt" : "new.txt");
-
-        Assert.Throws<IOException>(() => service.VerifyCoverageAndDeleteSource(
-            _sourceDir, _zipPath, stats, null, null, static () => { }, null,
-            () => File.WriteAllText(item, "delta"), CancellationToken.None));
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(File.ReadAllText(item), Is.EqualTo("delta"));
-            Assert.That(File.Exists(_zipPath), Is.True);
-        }
-    }
-
     [Test]
     public void CheckContent_CancelledThrowsInsteadOfReportingVerdict()
     {
@@ -195,10 +175,9 @@ public class ArchiveServiceTests
             Assert.That(
                 content.EmptyDirectories,
                 Is.EqualTo(
-                    new[]
-                    {
-                        hollow,
-                    }));
+                [
+                    hollow,
+                ]));
 
             Assert.That(content.Files, Has.Count.EqualTo(2));
             Assert.That(stats.Count, Is.EqualTo(3));
@@ -226,59 +205,6 @@ public class ArchiveServiceTests
     }
 
     [Test]
-    public void VerifyCoverage_CancelledThrowsInsteadOfReportingVerdict()
-    {
-        var service = new ArchiveService();
-        var content = service.Collect(_sourceDir, CancellationToken.None);
-        service.ZipFiles(_sourceDir, content, _zipPath, CompressionLevel.Optimal, null, CancellationToken.None);
-
-        using var cts = new CancellationTokenSource();
-        cts.Cancel();
-
-        Assert.Throws<OperationCanceledException>(() => service.VerifyCoverage(_sourceDir, _zipPath, cts.Token));
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(File.Exists(_zipPath), Is.True);
-            Assert.That(Directory.Exists(_sourceDir), Is.True);
-        }
-    }
-
-    [Test]
-    public void VerifyCoverage_ReportsMonotonicFileAndByteProgressAndTotals()
-    {
-        var largeFile = Path.Combine(_sourceDir, "a.txt");
-        WriteIncompressible(largeFile, 3 * 1024 * 1024);
-        var expectedBytes = new FileInfo(largeFile).Length + new FileInfo(Path.Combine(_sourceDir, "nested", "b.txt")).Length;
-
-        var service = new ArchiveService();
-        var content = service.Collect(_sourceDir, CancellationToken.None);
-        service.ZipFiles(_sourceDir, content, _zipPath, CompressionLevel.NoCompression, null, CancellationToken.None);
-
-        var reports = new List<OperationProgress>();
-        (int Files, long Bytes) totals = default;
-
-        var coverage = service.VerifyCoverage(
-            _sourceDir,
-            _zipPath,
-            new InlineProgress(reports.Add),
-            (files, bytes) => totals = (files, bytes),
-            CancellationToken.None);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(coverage.Ok, Is.True);
-            Assert.That(totals.Files, Is.EqualTo(2));
-            Assert.That(totals.Bytes, Is.EqualTo(expectedBytes));
-            Assert.That(reports.Count, Is.GreaterThanOrEqualTo(4));
-            Assert.That(reports.Select(static x => x.Completed), Is.Ordered.Ascending);
-            Assert.That(reports.Select(static x => x.Bytes), Is.Ordered.Ascending);
-            Assert.That(reports[^1].Completed, Is.EqualTo(2));
-            Assert.That(reports[^1].Bytes, Is.EqualTo(expectedBytes));
-        }
-    }
-
-    [Test]
     public void VerifyCoverage_CancelledMidContentCheck_ThrowsAndPreservesSourceAndArchive()
     {
         WriteIncompressible(Path.Combine(_sourceDir, "a.txt"), 2 * 1024 * 1024);
@@ -289,12 +215,11 @@ public class ArchiveServiceTests
 
         using var cts = new CancellationTokenSource();
         var reports = 0;
-        var progress = new InlineProgress(
-            _ =>
-            {
-                reports++;
-                cts.Cancel();
-            });
+        var progress = new InlineProgress(_ =>
+        {
+            reports++;
+            cts.Cancel();
+        });
 
         Assert.Throws<OperationCanceledException>(() =>
             service.VerifyCoverage(_sourceDir, _zipPath, progress, cts.Token));
@@ -322,6 +247,25 @@ public class ArchiveServiceTests
 
         Assert.Throws<OperationCanceledException>(() =>
             service.VerifyCoverage(_sourceDir, _zipPath, progress, cts.Token));
+    }
+
+    [Test]
+    public void VerifyCoverage_CancelledThrowsInsteadOfReportingVerdict()
+    {
+        var service = new ArchiveService();
+        var content = service.Collect(_sourceDir, CancellationToken.None);
+        service.ZipFiles(_sourceDir, content, _zipPath, CompressionLevel.Optimal, null, CancellationToken.None);
+
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        Assert.Throws<OperationCanceledException>(() => service.VerifyCoverage(_sourceDir, _zipPath, cts.Token));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(File.Exists(_zipPath), Is.True);
+            Assert.That(Directory.Exists(_sourceDir), Is.True);
+        }
     }
 
     [Test]
@@ -392,10 +336,9 @@ public class ArchiveServiceTests
                 Assert.That(
                     blocked.Unreadable,
                     Is.EqualTo(
-                        new[]
-                        {
-                            locked,
-                        }));
+                    [
+                        locked,
+                    ]));
 
                 Assert.That(coverage.Ok, Is.False);
                 Assert.That(coverage.Detail, Does.Contain("locked"));
@@ -425,10 +368,9 @@ public class ArchiveServiceTests
             Assert.That(
                 content.ReparsePoints,
                 Is.EqualTo(
-                    new[]
-                    {
-                        reparseFile,
-                    }));
+                [
+                    reparseFile,
+                ]));
 
             Assert.That(coverage.Ok, Is.False);
             Assert.That(coverage.Detail, Is.EqualTo($"в архив не попала точка повторного разбора «{reparseFile}»"));
@@ -458,10 +400,9 @@ public class ArchiveServiceTests
             Assert.That(
                 content.ReparsePoints,
                 Is.EqualTo(
-                    new[]
-                    {
-                        junction,
-                    }));
+                [
+                    junction,
+                ]));
 
             Assert.That(coverage.Ok, Is.False);
             Assert.That(coverage.Detail, Is.EqualTo($"в архив не попала точка повторного разбора «{junction}»"));
@@ -484,10 +425,9 @@ public class ArchiveServiceTests
             Assert.That(
                 content.AlternateStreams,
                 Is.EqualTo(
-                    new[]
-                    {
-                        $"{nested}:meta",
-                    }));
+                [
+                    $"{nested}:meta",
+                ]));
 
             Assert.That(coverage.Ok, Is.False);
             Assert.That(coverage.Detail, Is.EqualTo($"в архив не попал альтернативный поток NTFS «{nested}:meta»"));
@@ -511,10 +451,9 @@ public class ArchiveServiceTests
             Assert.That(
                 content.AlternateStreams,
                 Is.EqualTo(
-                    new[]
-                    {
-                        $"{file}:secret",
-                    }));
+                [
+                    $"{file}:secret",
+                ]));
 
             Assert.That(coverage.Ok, Is.False);
             Assert.That(coverage.Detail, Is.EqualTo($"в архив не попал альтернативный поток NTFS «{file}:secret»"));
@@ -538,10 +477,9 @@ public class ArchiveServiceTests
             Assert.That(
                 content.ReparsePoints,
                 Is.EqualTo(
-                    new[]
-                    {
-                        junctionRoot,
-                    }));
+                [
+                    junctionRoot,
+                ]));
 
             Assert.That(coverage.Ok, Is.False);
             Assert.That(coverage.Detail, Is.EqualTo($"в архив не попала точка повторного разбора «{junctionRoot}»"));
@@ -597,6 +535,40 @@ public class ArchiveServiceTests
     }
 
     [Test]
+    public void VerifyCoverage_ReportsMonotonicFileAndByteProgressAndTotals()
+    {
+        var largeFile = Path.Combine(_sourceDir, "a.txt");
+        WriteIncompressible(largeFile, 3 * 1024 * 1024);
+        var expectedBytes = new FileInfo(largeFile).Length + new FileInfo(Path.Combine(_sourceDir, "nested", "b.txt")).Length;
+
+        var service = new ArchiveService();
+        var content = service.Collect(_sourceDir, CancellationToken.None);
+        service.ZipFiles(_sourceDir, content, _zipPath, CompressionLevel.NoCompression, null, CancellationToken.None);
+
+        var reports = new List<OperationProgress>();
+        (int Files, long Bytes) totals = default;
+
+        var coverage = service.VerifyCoverage(
+            _sourceDir,
+            _zipPath,
+            new InlineProgress(reports.Add),
+            (files, bytes) => totals = (files, bytes),
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(coverage.Ok, Is.True);
+            Assert.That(totals.Files, Is.EqualTo(2));
+            Assert.That(totals.Bytes, Is.EqualTo(expectedBytes));
+            Assert.That(reports.Count, Is.GreaterThanOrEqualTo(4));
+            Assert.That(reports.Select(static x => x.Completed), Is.Ordered.Ascending);
+            Assert.That(reports.Select(static x => x.Bytes), Is.Ordered.Ascending);
+            Assert.That(reports[^1].Completed, Is.EqualTo(2));
+            Assert.That(reports[^1].Bytes, Is.EqualTo(expectedBytes));
+        }
+    }
+
+    [Test]
     public void Verify_CancelledBeforeStart_ThrowsEvenWithoutEntries()
     {
         var service = new ArchiveService();
@@ -639,10 +611,9 @@ public class ArchiveServiceTests
             Assert.That(
                 verified,
                 Is.EquivalentTo(
-                    new[]
-                    {
-                        "a.txt", "nested/b.txt",
-                    }));
+                [
+                    "a.txt", "nested/b.txt",
+                ]));
         }
     }
 
@@ -749,10 +720,13 @@ public class ArchiveServiceTests
         using var zip = ZipFile.OpenRead(_zipPath);
         var entry = zip.GetEntry("a.txt");
 
-        Assert.That(entry, Is.Not.Null);
-        Assert.That(
-            (entry.LastWriteTime.DateTime - new DateTime(year, month, day, hour, minute, second)).Duration(),
-            Is.LessThanOrEqualTo(DirectoryComparer.FatTimestampTolerance));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(entry, Is.Not.Null);
+            Assert.That(
+                (entry.LastWriteTime.DateTime - new DateTime(year, month, day, hour, minute, second)).Duration(),
+                Is.LessThanOrEqualTo(DirectoryComparer.FatTimestampTolerance));
+        }
     }
 
     [Test]
@@ -768,10 +742,13 @@ public class ArchiveServiceTests
         using var zip = ZipFile.OpenRead(_zipPath);
         var entry = zip.GetEntry("a.txt");
 
-        Assert.That(entry, Is.Not.Null);
-        Assert.That(
-            (entry.LastWriteTime.DateTime - expected).Duration(),
-            Is.LessThanOrEqualTo(DirectoryComparer.FatTimestampTolerance));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(entry, Is.Not.Null);
+            Assert.That(
+                (entry.LastWriteTime.DateTime - expected).Duration(),
+                Is.LessThanOrEqualTo(DirectoryComparer.FatTimestampTolerance));
+        }
     }
 
     [Test]
@@ -788,6 +765,33 @@ public class ArchiveServiceTests
         {
             Assert.That(failure!.Message, Does.Contain(Path.GetFileName(_zipPath)).And.Contain("занято"));
             Assert.That(File.ReadAllText(_zipPath), Is.EqualTo("чужой архив"));
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Удаление_покрытого_архивом_каталога_сохраняет_добавленные_или_переписанные_файлы(bool rewrite)
+    {
+        var service = new ArchiveService();
+        var content = service.Collect(_sourceDir, CancellationToken.None);
+        var stats = service.ZipFiles(_sourceDir, content, _zipPath, CompressionLevel.Optimal, null, CancellationToken.None);
+        var item = Path.Combine(_sourceDir, rewrite ? "a.txt" : "new.txt");
+
+        Assert.Throws<IOException>(() => service.VerifyCoverageAndDeleteSource(
+            _sourceDir,
+            _zipPath,
+            stats,
+            null,
+            null,
+            static () => { },
+            null,
+            () => File.WriteAllText(item, "delta"),
+            CancellationToken.None));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(File.ReadAllText(item), Is.EqualTo("delta"));
+            Assert.That(File.Exists(_zipPath), Is.True);
         }
     }
 

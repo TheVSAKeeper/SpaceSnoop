@@ -35,6 +35,7 @@ public sealed class ExecuteSyncUseCase(ILogger<SyncEngine> logger)
             request.RecycleOverwritten,
             request.AllowPermanentNetworkDelete,
             _supportsRecycleBin);
+
         var report = new SyncReport();
 
         try

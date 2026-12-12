@@ -1,5 +1,4 @@
-﻿using SpaceSnoop.Wpf.ViewModels.Sync;
-using System.Windows.Media;
+﻿using System.Windows.Media;
 
 namespace SpaceSnoop.Wpf.Views.Sync;
 
@@ -27,8 +26,11 @@ public sealed class SyncDiffListBox : ListBox
             return;
         }
 
-        if (IsVisible && (rows.Count > 0 || rows.IsAwaitingReplacement)
-            && !row.IsKeyboardFocusWithin && !row.IsMouseCaptureWithin && !row.IsSelected)
+        if (IsVisible
+            && (rows.Count > 0 || rows.IsAwaitingReplacement)
+            && !row.IsKeyboardFocusWithin
+            && !row.IsMouseCaptureWithin
+            && !row.IsSelected)
         {
             _detached.Enqueue(row);
         }

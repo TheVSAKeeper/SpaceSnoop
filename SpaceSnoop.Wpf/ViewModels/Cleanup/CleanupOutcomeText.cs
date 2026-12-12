@@ -32,17 +32,22 @@ internal static class CleanupOutcomeText
         return hasErrors ? CleanupRunStatus.CompletedWithErrors : CleanupRunStatus.Completed;
     }
 
-    public static string For(CleanupReport report) =>
-        For(Classify(report.Deleted, report.Skipped, report.Errors.Count > 0, report.Cancelled));
-
-    public static string For(CleanupRunStatus status) => status switch
+    public static string For(CleanupReport report)
     {
-        CleanupRunStatus.Cancelled => Strings.Cleanup_Outcome_Cancelled,
-        CleanupRunStatus.Failed => Strings.Cleanup_Outcome_CleanFailed,
-        CleanupRunStatus.Skipped => Strings.Cleanup_Outcome_PartialSkipped,
-        CleanupRunStatus.CompletedWithErrors => Strings.Cleanup_Outcome_CompletedWithErrors,
-        _ => Strings.Cleanup_Outcome_Completed,
-    };
+        return For(Classify(report.Deleted, report.Skipped, report.Errors.Count > 0, report.Cancelled));
+    }
+
+    public static string For(CleanupRunStatus status)
+    {
+        return status switch
+        {
+            CleanupRunStatus.Cancelled => Strings.Cleanup_Outcome_Cancelled,
+            CleanupRunStatus.Failed => Strings.Cleanup_Outcome_CleanFailed,
+            CleanupRunStatus.Skipped => Strings.Cleanup_Outcome_PartialSkipped,
+            CleanupRunStatus.CompletedWithErrors => Strings.Cleanup_Outcome_CompletedWithErrors,
+            _ => Strings.Cleanup_Outcome_Completed,
+        };
+    }
 
     public static string For(DotNetCliOutcome outcome)
     {

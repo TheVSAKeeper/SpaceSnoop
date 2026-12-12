@@ -6,11 +6,13 @@ internal static partial class SyncRowsProjector
 {
     private static readonly Comparison<DirectoryComparison> DirByNameAsc = static (left, right) => StringComparer.OrdinalIgnoreCase.Compare(left.Name, right.Name);
     private static readonly Comparison<DirectoryComparison> DirByNameDesc = static (left, right) => StringComparer.OrdinalIgnoreCase.Compare(right.Name, left.Name);
+
     private static readonly Comparison<DirectoryComparison> DirByStatusAsc = static (left, right) =>
     {
         var cmp = ((int)left.Status).CompareTo((int)right.Status);
         return cmp != 0 ? cmp : StringComparer.OrdinalIgnoreCase.Compare(left.Name, right.Name);
     };
+
     private static readonly Comparison<DirectoryComparison> DirByStatusDesc = static (left, right) =>
     {
         var cmp = ((int)right.Status).CompareTo((int)left.Status);
@@ -21,21 +23,25 @@ internal static partial class SyncRowsProjector
     private static readonly Comparison<FileComparison> FileByPathDesc = static (left, right) => StringComparer.OrdinalIgnoreCase.Compare(right.RelativePath, left.RelativePath);
     private static readonly Comparison<FileComparison> FileBySizeAsc = static (left, right) => FileSize(left).CompareTo(FileSize(right));
     private static readonly Comparison<FileComparison> FileBySizeDesc = static (left, right) => FileSize(right).CompareTo(FileSize(left));
+
     private static readonly Comparison<FileComparison> FileByStatusAsc = static (left, right) =>
     {
         var cmp = ((int)left.Status).CompareTo((int)right.Status);
         return cmp != 0 ? cmp : StringComparer.OrdinalIgnoreCase.Compare(left.RelativePath, right.RelativePath);
     };
+
     private static readonly Comparison<FileComparison> FileByStatusDesc = static (left, right) =>
     {
         var cmp = ((int)right.Status).CompareTo((int)left.Status);
         return cmp != 0 ? cmp : StringComparer.OrdinalIgnoreCase.Compare(left.RelativePath, right.RelativePath);
     };
+
     private static readonly Comparison<FileComparison> FileByModifiedAsc = static (left, right) =>
     {
         var cmp = FileModified(left).CompareTo(FileModified(right));
         return cmp != 0 ? cmp : StringComparer.OrdinalIgnoreCase.Compare(left.RelativePath, right.RelativePath);
     };
+
     private static readonly Comparison<FileComparison> FileByModifiedDesc = static (left, right) =>
     {
         var cmp = FileModified(right).CompareTo(FileModified(left));
@@ -63,15 +69,18 @@ internal static partial class SyncRowsProjector
         {
             case SyncSortField.Size:
                 var cache = request.DirSizeCache;
-                StableSort(dirs, (left, right) =>
-                {
-                    var leftSizes = cache?.GetValueOrDefault(left);
-                    var rightSizes = cache?.GetValueOrDefault(right);
-                    var leftSize = leftSizes is null ? 0L : Math.Max(leftSizes.Value.Left, leftSizes.Value.Right);
-                    var rightSize = rightSizes is null ? 0L : Math.Max(rightSizes.Value.Left, rightSizes.Value.Right);
-                    var cmp = leftSize.CompareTo(rightSize);
-                    return descending ? -cmp : cmp;
-                });
+                StableSort(
+                    dirs,
+                    (left, right) =>
+                    {
+                        var leftSizes = cache?.GetValueOrDefault(left);
+                        var rightSizes = cache?.GetValueOrDefault(right);
+                        var leftSize = leftSizes is null ? 0L : Math.Max(leftSizes.Value.Left, leftSizes.Value.Right);
+                        var rightSize = rightSizes is null ? 0L : Math.Max(rightSizes.Value.Left, rightSizes.Value.Right);
+                        var cmp = leftSize.CompareTo(rightSize);
+                        return descending ? -cmp : cmp;
+                    });
+
                 break;
 
             case SyncSortField.Status:

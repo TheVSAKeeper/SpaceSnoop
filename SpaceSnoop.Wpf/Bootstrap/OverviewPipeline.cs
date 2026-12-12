@@ -7,9 +7,8 @@ public readonly record struct OverviewPreflight(OverviewRunStatus Status, string
 
 public static class OverviewPipeline
 {
-    private static string TimeoutMessage => Strings.Overview_Timeout;
-
     internal static Func<string, bool> DirectoryEmpty { get; set; } = IsDirectoryEmpty;
+    private static string TimeoutMessage => Strings.Overview_Timeout;
 
     public static OverviewPreflight? Classify(SyncProfile profile)
     {
@@ -51,7 +50,8 @@ public static class OverviewPipeline
                     return new(OverviewRunStatus.Error, Strings.Overview_MirrorSourceEmpty);
                 }
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException or PathTooLongException)
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException
+                or PathTooLongException)
             {
                 return new(OverviewRunStatus.Error, exception.Message);
             }
@@ -143,7 +143,8 @@ public static class OverviewPipeline
             {
                 throw;
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException or PathTooLongException)
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or NotSupportedException
+                or PathTooLongException)
             {
                 return new(OverviewRunStatus.Error, exception.Message);
             }

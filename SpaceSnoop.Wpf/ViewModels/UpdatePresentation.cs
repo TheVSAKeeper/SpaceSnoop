@@ -5,8 +5,9 @@ namespace SpaceSnoop.Wpf.ViewModels;
 
 internal static class UpdatePresentation
 {
-    public static ConfirmDialogViewModel ConfirmReady(PendingUpdate pending) =>
-        new(
+    public static ConfirmDialogViewModel ConfirmReady(PendingUpdate pending)
+    {
+        return new(
             Strings.UpdateBanner_ConfirmTitle,
             PackIconLucideKind.Download,
             [
@@ -17,4 +18,5 @@ internal static class UpdatePresentation
                 new(Strings.UpdateBanner_ConfirmNotNow, ConfirmChoiceKind.Dismissive),
                 new(Strings.Settings_Update_ActionInstallNow, ConfirmChoiceKind.Primary),
             ]);
+    }
 }

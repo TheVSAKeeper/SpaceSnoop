@@ -41,6 +41,135 @@ public class DiskSpaceCalculatorTests
         RemoveTree(_tempDir);
     }
 
+    [Test]
+    public void CalculateMultithreaded_CompletesWithoutDeadlock_WhenBackgroundWorkersNeverStart()
+    {
+        var rootPath = Path.Combine(_tempDir, "starved-pool");
+
+        for (var i = 0; i < 6; i++)
+        {
+            var branch = Path.Combine(rootPath, $"branch-{i}");
+            var nested = Path.Combine(branch, "nested");
+            Directory.CreateDirectory(nested);
+            File.WriteAllText(Path.Combine(branch, $"b-{i}.bin"), new('b', 150 + i));
+            File.WriteAllText(Path.Combine(nested, $"n-{i}.bin"), new('n', 250 + i));
+        }
+
+        var calculator = new DiskSpaceCalculator();
+        var single = calculator.Calculate(new(rootPath), CancellationToken.None);
+        var deferredScheduler = new DeferredTaskScheduler();
+        var progress = new ScanProgress();
+
+        var parallel = calculator.CalculateMultithreaded(new(rootPath), 16, progress, deferredScheduler, CancellationToken.None);
+        var snapshot = progress.CreateSnapshot();
+
+        Assert.That(deferredScheduler.QueuedTasks, Is.Not.Empty);
+
+        var lateExceptions = deferredScheduler.DrainAndCollectExceptions();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(lateExceptions, Is.Empty);
+            Assert.That(parallel.TotalFileCount, Is.EqualTo(single.TotalFileCount));
+            Assert.That(parallel.TotalDirectoryCount, Is.EqualTo(single.TotalDirectoryCount));
+            Assert.That(parallel.TotalSize, Is.EqualTo(single.TotalSize));
+            Assert.That(snapshot.TopLevelTotal, Is.EqualTo(6));
+            Assert.That(snapshot.TopLevelCompleted, Is.EqualTo(6));
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void CalculateMultithreaded_EmptyOrFileOnlyRoot_SucceedsWithoutSubdirectories(bool withFiles)
+    {
+        var rootPath = Path.Combine(_tempDir, withFiles ? "files-only" : "empty-only");
+        Directory.CreateDirectory(rootPath);
+
+        if (withFiles)
+        {
+            File.WriteAllText(Path.Combine(rootPath, "one.txt"), new('x', 120));
+            File.WriteAllText(Path.Combine(rootPath, "two.txt"), new('y', 80));
+        }
+
+        var calculator = new DiskSpaceCalculator();
+        var progress = new ScanProgress();
+        var result = calculator.CalculateMultithreaded(new(rootPath), 16, progress, CancellationToken.None);
+        var snapshot = progress.CreateSnapshot();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.TotalFileCount, Is.EqualTo(withFiles ? 2 : 0));
+            Assert.That(result.TotalSize, Is.EqualTo(withFiles ? 200 : 0));
+            Assert.That(result.TotalDirectoryCount, Is.EqualTo(0));
+            Assert.That(result.AbsolutePath, Is.EqualTo(rootPath));
+            Assert.That(snapshot.TopLevelTotal, Is.EqualTo(0));
+            Assert.That(snapshot.TopLevelCompleted, Is.EqualTo(0));
+            Assert.That(snapshot.DirectoriesScanned, Is.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public void CalculateMultithreaded_MatchesSingleThreadedAcrossFanoutTree()
+    {
+        var rootPath = Path.Combine(_tempDir, "fanout");
+        var branch = Path.Combine(rootPath, "branch");
+        Directory.CreateDirectory(branch);
+        File.WriteAllText(Path.Combine(rootPath, "root.bin"), new('r', 50));
+
+        for (var i = 0; i < 24; i++)
+        {
+            var leaf = Path.Combine(branch, $"leaf-{i:D2}");
+            Directory.CreateDirectory(leaf);
+            File.WriteAllText(Path.Combine(leaf, $"item-{i % 5}.dat"), new('a', 100 + i));
+        }
+
+        var calculator = new DiskSpaceCalculator();
+        var singleProgress = new ScanProgress();
+        var parallelProgress = new ScanProgress();
+
+        var single = calculator.Calculate(new(rootPath), singleProgress, CancellationToken.None);
+        var parallel = calculator.CalculateMultithreaded(new(rootPath), 16, parallelProgress, CancellationToken.None);
+
+        var singleSnap = singleProgress.CreateSnapshot();
+        var parallelSnap = parallelProgress.CreateSnapshot();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(parallel.TotalFileCount, Is.EqualTo(single.TotalFileCount));
+            Assert.That(parallel.TotalDirectoryCount, Is.EqualTo(single.TotalDirectoryCount));
+            Assert.That(parallel.TotalSize, Is.EqualTo(single.TotalSize));
+            Assert.That(parallelSnap.FilesScanned, Is.EqualTo(singleSnap.FilesScanned));
+            Assert.That(parallelSnap.BytesScanned, Is.EqualTo(singleSnap.BytesScanned));
+            Assert.That(parallelSnap.DirectoriesScanned, Is.EqualTo(singleSnap.DirectoriesScanned));
+            Assert.That(parallelSnap.TopLevelTotal, Is.EqualTo(1));
+            Assert.That(parallelSnap.TopLevelCompleted, Is.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public void CalculateMultithreaded_PreCancelledWithDeferredWorkers_ThrowsAndIgnoresLateTasks()
+    {
+        var rootPath = Path.Combine(_tempDir, "cancelled-starved");
+
+        for (var i = 0; i < 3; i++)
+        {
+            var dir = Path.Combine(rootPath, $"dir-{i}");
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, "file.bin"), "data");
+        }
+
+        var calculator = new DiskSpaceCalculator();
+        var deferredScheduler = new DeferredTaskScheduler();
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        Assert.Throws<OperationCanceledException>(() =>
+            calculator.CalculateMultithreaded(new(rootPath), 8, null, deferredScheduler, cts.Token));
+
+        var lateExceptions = deferredScheduler.DrainAndCollectExceptions();
+        Assert.That(lateExceptions, Is.Empty);
+    }
+
     [TestCase(1)]
     [TestCase(4)]
     public void CalculateMultithreaded_ReportsProgress(int degree)
@@ -473,30 +602,6 @@ public class DiskSpaceCalculatorTests
             : calculator.Calculate(new(_tempDir), source.Token));
     }
 
-    [TestCase(@"\\?\Volume{0b1c2d3e-0000-0000-0000-100000000000}\dir")]
-    [TestCase(@"\\.\C:\dir")]
-    [TestCase(@"\??\C:\dir")]
-    public void ScanProgressSnapshot_KeepsDevicePaths(string path)
-    {
-        var progress = new ScanProgress();
-        progress.EnterDirectory(path);
-
-        Assert.That(progress.CreateSnapshot().CurrentPath, Is.EqualTo(path));
-    }
-
-    [TestCase(@"\\?\C:\", @"C:\")]
-    [TestCase(@"\\?\C:\Windows\System32", @"C:\Windows\System32")]
-    [TestCase(@"\\?\UNC\server\share\dir", @"\\server\share\dir")]
-    [TestCase(@"C:\dir\sub", @"C:\dir\sub")]
-    [TestCase(@"\\server\share\dir", @"\\server\share\dir")]
-    public void ScanProgressSnapshot_StripsExtendedLengthPrefixes(string input, string expected)
-    {
-        var progress = new ScanProgress();
-        progress.EnterDirectory(input);
-
-        Assert.That(progress.CreateSnapshot().CurrentPath, Is.EqualTo(expected));
-    }
-
     [Test]
     public void IsLink_AcceptsVolumeMountedIntoFolder()
     {
@@ -543,6 +648,30 @@ public class DiskSpaceCalculatorTests
         Assert.That(progress.CreateSnapshot().Fraction, Is.Null);
     }
 
+    [TestCase(@"\\?\Volume{0b1c2d3e-0000-0000-0000-100000000000}\dir")]
+    [TestCase(@"\\.\C:\dir")]
+    [TestCase(@"\??\C:\dir")]
+    public void ScanProgressSnapshot_KeepsDevicePaths(string path)
+    {
+        var progress = new ScanProgress();
+        progress.EnterDirectory(path);
+
+        Assert.That(progress.CreateSnapshot().CurrentPath, Is.EqualTo(path));
+    }
+
+    [TestCase(@"\\?\C:\", @"C:\")]
+    [TestCase(@"\\?\C:\Windows\System32", @"C:\Windows\System32")]
+    [TestCase(@"\\?\UNC\server\share\dir", @"\\server\share\dir")]
+    [TestCase(@"C:\dir\sub", @"C:\dir\sub")]
+    [TestCase(@"\\server\share\dir", @"\\server\share\dir")]
+    public void ScanProgressSnapshot_StripsExtendedLengthPrefixes(string input, string expected)
+    {
+        var progress = new ScanProgress();
+        progress.EnterDirectory(input);
+
+        Assert.That(progress.CreateSnapshot().CurrentPath, Is.EqualTo(expected));
+    }
+
     [Test]
     public void ScanProgressSnapshot_TellsStageFromPath()
     {
@@ -561,135 +690,6 @@ public class DiskSpaceCalculatorTests
             Assert.That(path.CurrentPath, Is.EqualTo(@"C:\Windows"));
             Assert.That(path.IsStage, Is.False);
         }
-    }
-
-    [TestCase(false)]
-    [TestCase(true)]
-    public void CalculateMultithreaded_EmptyOrFileOnlyRoot_SucceedsWithoutSubdirectories(bool withFiles)
-    {
-        var rootPath = Path.Combine(_tempDir, withFiles ? "files-only" : "empty-only");
-        Directory.CreateDirectory(rootPath);
-
-        if (withFiles)
-        {
-            File.WriteAllText(Path.Combine(rootPath, "one.txt"), new('x', 120));
-            File.WriteAllText(Path.Combine(rootPath, "two.txt"), new('y', 80));
-        }
-
-        var calculator = new DiskSpaceCalculator();
-        var progress = new ScanProgress();
-        var result = calculator.CalculateMultithreaded(new(rootPath), 16, progress, CancellationToken.None);
-        var snapshot = progress.CreateSnapshot();
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(result.TotalFileCount, Is.EqualTo(withFiles ? 2 : 0));
-            Assert.That(result.TotalSize, Is.EqualTo(withFiles ? 200 : 0));
-            Assert.That(result.TotalDirectoryCount, Is.EqualTo(0));
-            Assert.That(result.AbsolutePath, Is.EqualTo(rootPath));
-            Assert.That(snapshot.TopLevelTotal, Is.EqualTo(0));
-            Assert.That(snapshot.TopLevelCompleted, Is.EqualTo(0));
-            Assert.That(snapshot.DirectoriesScanned, Is.EqualTo(1));
-        }
-    }
-
-    [Test]
-    public void CalculateMultithreaded_MatchesSingleThreadedAcrossFanoutTree()
-    {
-        var rootPath = Path.Combine(_tempDir, "fanout");
-        var branch = Path.Combine(rootPath, "branch");
-        Directory.CreateDirectory(branch);
-        File.WriteAllText(Path.Combine(rootPath, "root.bin"), new('r', 50));
-
-        for (var i = 0; i < 24; i++)
-        {
-            var leaf = Path.Combine(branch, $"leaf-{i:D2}");
-            Directory.CreateDirectory(leaf);
-            File.WriteAllText(Path.Combine(leaf, $"item-{i % 5}.dat"), new('a', 100 + i));
-        }
-
-        var calculator = new DiskSpaceCalculator();
-        var singleProgress = new ScanProgress();
-        var parallelProgress = new ScanProgress();
-
-        var single = calculator.Calculate(new(rootPath), singleProgress, CancellationToken.None);
-        var parallel = calculator.CalculateMultithreaded(new(rootPath), 16, parallelProgress, CancellationToken.None);
-
-        var singleSnap = singleProgress.CreateSnapshot();
-        var parallelSnap = parallelProgress.CreateSnapshot();
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(parallel.TotalFileCount, Is.EqualTo(single.TotalFileCount));
-            Assert.That(parallel.TotalDirectoryCount, Is.EqualTo(single.TotalDirectoryCount));
-            Assert.That(parallel.TotalSize, Is.EqualTo(single.TotalSize));
-            Assert.That(parallelSnap.FilesScanned, Is.EqualTo(singleSnap.FilesScanned));
-            Assert.That(parallelSnap.BytesScanned, Is.EqualTo(singleSnap.BytesScanned));
-            Assert.That(parallelSnap.DirectoriesScanned, Is.EqualTo(singleSnap.DirectoriesScanned));
-            Assert.That(parallelSnap.TopLevelTotal, Is.EqualTo(1));
-            Assert.That(parallelSnap.TopLevelCompleted, Is.EqualTo(1));
-        }
-    }
-
-    [Test]
-    public void CalculateMultithreaded_CompletesWithoutDeadlock_WhenBackgroundWorkersNeverStart()
-    {
-        var rootPath = Path.Combine(_tempDir, "starved-pool");
-
-        for (var i = 0; i < 6; i++)
-        {
-            var branch = Path.Combine(rootPath, $"branch-{i}");
-            var nested = Path.Combine(branch, "nested");
-            Directory.CreateDirectory(nested);
-            File.WriteAllText(Path.Combine(branch, $"b-{i}.bin"), new('b', 150 + i));
-            File.WriteAllText(Path.Combine(nested, $"n-{i}.bin"), new('n', 250 + i));
-        }
-
-        var calculator = new DiskSpaceCalculator();
-        var single = calculator.Calculate(new(rootPath), CancellationToken.None);
-        var deferredScheduler = new DeferredTaskScheduler();
-        var progress = new ScanProgress();
-
-        var parallel = calculator.CalculateMultithreaded(new(rootPath), 16, progress, deferredScheduler, CancellationToken.None);
-        var snapshot = progress.CreateSnapshot();
-
-        Assert.That(deferredScheduler.QueuedTasks, Is.Not.Empty);
-
-        var lateExceptions = deferredScheduler.DrainAndCollectExceptions();
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(lateExceptions, Is.Empty);
-            Assert.That(parallel.TotalFileCount, Is.EqualTo(single.TotalFileCount));
-            Assert.That(parallel.TotalDirectoryCount, Is.EqualTo(single.TotalDirectoryCount));
-            Assert.That(parallel.TotalSize, Is.EqualTo(single.TotalSize));
-            Assert.That(snapshot.TopLevelTotal, Is.EqualTo(6));
-            Assert.That(snapshot.TopLevelCompleted, Is.EqualTo(6));
-        }
-    }
-
-    [Test]
-    public void CalculateMultithreaded_PreCancelledWithDeferredWorkers_ThrowsAndIgnoresLateTasks()
-    {
-        var rootPath = Path.Combine(_tempDir, "cancelled-starved");
-
-        for (var i = 0; i < 3; i++)
-        {
-            var dir = Path.Combine(rootPath, $"dir-{i}");
-            Directory.CreateDirectory(dir);
-            File.WriteAllText(Path.Combine(dir, "file.bin"), "data");
-        }
-
-        var calculator = new DiskSpaceCalculator();
-        var deferredScheduler = new DeferredTaskScheduler();
-        using var cts = new CancellationTokenSource();
-        cts.Cancel();
-
-        Assert.Throws<OperationCanceledException>(() =>
-            calculator.CalculateMultithreaded(new(rootPath), 8, null, deferredScheduler, cts.Token));
-
-        var lateExceptions = deferredScheduler.DrainAndCollectExceptions();
-        Assert.That(lateExceptions, Is.Empty);
     }
 
     private static void RemoveTree(string path)
@@ -839,18 +839,6 @@ public class DiskSpaceCalculatorTests
             }
         }
 
-        protected override void QueueTask(Task task)
-        {
-            lock (_gate)
-            {
-                _tasks.Add(task);
-            }
-        }
-
-        protected override bool TryExecuteTaskInline(Task task, bool taskWasPreviouslyQueued) => false;
-
-        protected override IEnumerable<Task> GetScheduledTasks() => QueuedTasks;
-
         public List<Exception> DrainAndCollectExceptions()
         {
             var exceptions = new List<Exception>();
@@ -866,6 +854,24 @@ public class DiskSpaceCalculatorTests
             }
 
             return exceptions;
+        }
+
+        protected override void QueueTask(Task task)
+        {
+            lock (_gate)
+            {
+                _tasks.Add(task);
+            }
+        }
+
+        protected override bool TryExecuteTaskInline(Task task, bool taskWasPreviouslyQueued)
+        {
+            return false;
+        }
+
+        protected override IEnumerable<Task> GetScheduledTasks()
+        {
+            return QueuedTasks;
         }
     }
 }

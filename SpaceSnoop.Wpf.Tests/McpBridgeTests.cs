@@ -11,7 +11,6 @@ using SpaceSnoop.Wpf.Bootstrap.Schedule;
 using SpaceSnoop.Wpf.Diagnostics;
 using SpaceSnoop.Wpf.Mcp;
 using SpaceSnoop.Wpf.ViewModels.Scan;
-using SpaceSnoop.Wpf.ViewModels.Settings;
 using SpaceSnoop.Wpf.ViewModels.Sync;
 using System.Text.Json;
 
@@ -530,7 +529,7 @@ public class McpListProfilesNetworkTests
             settings,
             new SyncAutomationDouble(),
             new ScanAutomationDouble(),
-            new McpPreferences(settings),
+            new(settings),
             scanPreferences,
             new(new(), new(), scanPreferences, NullLogger<ScanRunner>.Instance),
             new(),
@@ -539,7 +538,7 @@ public class McpListProfilesNetworkTests
             new CleanupAutomationDouble(),
             new(new(), new(settings)),
             monitor,
-            new PerformanceOperations(monitor),
+            new(monitor),
             new(NullLogger<DirectoryComparer>.Instance),
             new FakeAppNavigator(),
             networkDrives,

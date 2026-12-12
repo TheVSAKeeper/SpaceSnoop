@@ -1,4 +1,6 @@
-﻿namespace SpaceSnoop.Core.Mft;
+﻿using System.Globalization;
+
+namespace SpaceSnoop.Core.Mft;
 
 internal sealed class MftLinks(int[] firstChild, int[] nextSibling)
 {
@@ -436,7 +438,7 @@ internal sealed class MftLinks(int[] firstChild, int[] nextSibling)
             if (statistics is not null)
             {
                 statistics.StaleParents++;
-                statistics.RecordDetached(record, parent, string.Format(System.Globalization.CultureInfo.InvariantCulture, "gen {0}!={1}", parentSequence, entries[parent].Sequence));
+                statistics.RecordDetached(record, parent, string.Format(CultureInfo.InvariantCulture, "gen {0}!={1}", parentSequence, entries[parent].Sequence));
             }
 
             return false;

@@ -1,5 +1,6 @@
 ﻿using ModelContextProtocol;
 using SpaceSnoop.Core.Export;
+using System.Globalization;
 
 namespace SpaceSnoop.Wpf.Mcp;
 
@@ -21,7 +22,9 @@ internal sealed class McpSyncTools(
         var right = request.RightPath.Trim();
         entryLimit = McpGuards.ClampEntryLimit(entryLimit);
 
-        logger.McpToolInvoked("compare_directories", string.Format(System.Globalization.CultureInfo.InvariantCulture, "\"{0}\" -> \"{1}\", mode {2}, max entries {3}", left, right, request.Mode, entryLimit));
+        logger.McpToolInvoked(
+            "compare_directories",
+            string.Format(CultureInfo.InvariantCulture, "\"{0}\" -> \"{1}\", mode {2}, max entries {3}", left, right, request.Mode, entryLimit));
 
         McpGuards.Validate(left, right, request.Mode);
 
@@ -49,7 +52,7 @@ internal sealed class McpSyncTools(
     public Task<string> GetCurrentComparisonAsync(int entryLimit, CancellationToken cancellationToken)
     {
         entryLimit = McpGuards.ClampEntryLimit(entryLimit);
-        logger.McpToolInvoked("get_current_comparison", string.Format(System.Globalization.CultureInfo.InvariantCulture, "max entries {0}", entryLimit));
+        logger.McpToolInvoked("get_current_comparison", string.Format(CultureInfo.InvariantCulture, "max entries {0}", entryLimit));
 
         return ExportCurrentAsync(entryLimit, cancellationToken);
     }
@@ -66,7 +69,10 @@ internal sealed class McpSyncTools(
     {
         logger.McpToolInvoked(
             "open_sync",
-            string.Format(System.Globalization.CultureInfo.InvariantCulture, "\"{0}\" -> \"{1}\", mode {2}, compare {3}", left ?? "current",
+            string.Format(
+                CultureInfo.InvariantCulture,
+                "\"{0}\" -> \"{1}\", mode {2}, compare {3}",
+                left ?? "current",
                 right ?? "current",
                 mode?.ToString() ?? "current",
                 compare));
@@ -96,7 +102,10 @@ internal sealed class McpSyncTools(
                 McpFormat.DescribeDeferredNavigation(comparison.Deferred),
                 comparison.Ignored.Count == 0
                     ? null
-                    : string.Format(System.Globalization.CultureInfo.InvariantCulture, "Options {0} were not applied: mutating operations are disabled in application settings.", string.Join(", ", comparison.Ignored)))));
+                    : string.Format(
+                        CultureInfo.InvariantCulture,
+                        "Options {0} were not applied: mutating operations are disabled in application settings.",
+                        string.Join(", ", comparison.Ignored)))));
     }
 
     public async Task<string> SyncCurrentAsync(bool dryRun, int entryLimit, CancellationToken cancellationToken)
@@ -105,7 +114,7 @@ internal sealed class McpSyncTools(
 
         if (dryRun)
         {
-            logger.McpToolInvoked("sync_current", string.Format(System.Globalization.CultureInfo.InvariantCulture, "dry-run, max entries {0}", entryLimit));
+            logger.McpToolInvoked("sync_current", string.Format(CultureInfo.InvariantCulture, "dry-run, max entries {0}", entryLimit));
 
             var captured = McpDispatch.Run(() => (Plan: sync.CapturePlanBuilder(entryLimit), Freshness: sync.PlanFreshness));
 
@@ -145,7 +154,10 @@ internal sealed class McpSyncTools(
             var run = McpDispatch.Run(() =>
             {
                 EnsureSyncReady();
-                logger.McpMutationRequested("sync_current", string.Format(System.Globalization.CultureInfo.InvariantCulture, "\"{0}\" -> \"{1}\", mode {2}, mirror {3}", sync.LeftPath, sync.RightPath, sync.Mode, sync.Mirror));
+                logger.McpMutationRequested(
+                    "sync_current",
+                    string.Format(CultureInfo.InvariantCulture, "\"{0}\" -> \"{1}\", mode {2}, mirror {3}", sync.LeftPath, sync.RightPath, sync.Mode, sync.Mirror));
+
                 notifier.Notify(Strings.Mcp_Sync_StartedToast, StatusSeverity.Warning);
 
                 return sync.SyncFromAutomationAsync(cancellationToken);
@@ -162,7 +174,8 @@ internal sealed class McpSyncTools(
 
         if (outcome is null)
         {
-            throw new McpException("Synchronization did not finish: operation was cancelled or the comparison was reset. Some files may already have been transferred – re-compare the folders.");
+            throw new McpException(
+                "Synchronization did not finish: operation was cancelled or the comparison was reset. Some files may already have been transferred – re-compare the folders.");
         }
 
         var report = outcome.Report;
@@ -193,10 +206,20 @@ internal sealed class McpSyncTools(
         var report = outcome.Report;
         var head = report.Cancelled ? "Cancelled" : "Done";
         var volume = report.CopiedBytes > 0
-            ? string.Format(System.Globalization.CultureInfo.InvariantCulture, " Copied: {0}.", SizeFormatter.FormatEnglish(report.CopiedBytes))
+            ? string.Format(CultureInfo.InvariantCulture, " Copied: {0}.", SizeFormatter.FormatEnglish(report.CopiedBytes))
             : string.Empty;
-        return string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} in {1} s.{2}{3} Succeeded: {4}, errors: {5}{6}{7}", head, outcome.Elapsed.TotalSeconds.ToString("F2", System.Globalization.CultureInfo.InvariantCulture),
-            volume, string.Empty, report.SuccessCount, report.Errors.Count, string.Empty, string.Empty);
+
+        return string.Format(
+            CultureInfo.InvariantCulture,
+            "{0} in {1} s.{2}{3} Succeeded: {4}, errors: {5}{6}{7}",
+            head,
+            outcome.Elapsed.TotalSeconds.ToString("F2", CultureInfo.InvariantCulture),
+            volume,
+            string.Empty,
+            report.SuccessCount,
+            report.Errors.Count,
+            string.Empty,
+            string.Empty);
     }
 
     private void EnsureSyncReady()
@@ -326,7 +349,7 @@ internal sealed class McpSyncTools(
 
         if (ignored.Count > 0)
         {
-            logger.McpToolRejected("open_sync", string.Format(System.Globalization.CultureInfo.InvariantCulture, "parameters {0} require mutations to be enabled", string.Join(", ", ignored)));
+            logger.McpToolRejected("open_sync", string.Format(CultureInfo.InvariantCulture, "parameters {0} require mutations to be enabled", string.Join(", ", ignored)));
         }
 
         return ignored;

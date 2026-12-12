@@ -318,7 +318,10 @@ public sealed partial class DotNetCleanViewModel : ObservableObject
                 new ConfirmTextLine(Strings.Format_Cleanup_DotNet_WorkDirLine(plan.WorkingDirectory)),
                 new ConfirmTextLine(Strings.Format_Cleanup_DotNet_SdkLine(plan.SdkVersion)),
                 new ConfirmTextLine(
-                    Strings.Format_Cleanup_DotNet_OptionsLine(plan.Options.Configuration, plan.Options.Framework ?? Strings.Cleanup_DotNet_NoneValue, plan.Options.Runtime ?? Strings.Cleanup_DotNet_NoneValue)),
+                    Strings.Format_Cleanup_DotNet_OptionsLine(
+                        plan.Options.Configuration,
+                        plan.Options.Framework ?? Strings.Cleanup_DotNet_NoneValue,
+                        plan.Options.Runtime ?? Strings.Cleanup_DotNet_NoneValue)),
                 new ConfirmTextLine(Strings.Cleanup_DotNet_IrreversibleLine, ConfirmTextTone.Strong),
                 new ConfirmTextLine(Strings.Cleanup_DotNet_CancelNote),
             ],

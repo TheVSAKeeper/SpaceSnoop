@@ -28,8 +28,8 @@ internal static partial class ScanTreeEditor
             return TryGetIdentity(previous, out var prevId)
                 && TryGetIdentity(candidate, out var freshId)
                 && prevId != freshId
-                ? null
-                : candidate;
+                    ? null
+                    : candidate;
         }
 
         private static bool TryGetIdentity(SpaceBase item, out ulong identity)

@@ -62,8 +62,9 @@ public class AdminRestartPromptTests
             Assert.That(confirm.Choices[0].Kind, Is.EqualTo(ConfirmChoiceKind.Dismissive));
             Assert.That(confirm.Choices[1].Kind, Is.EqualTo(ConfirmChoiceKind.Destructive));
             Assert.That(confirm.TryAccept(), Is.False);
-            Assert.That(confirm.Warning, Is.EqualTo(Strings.Format_Scan_AdminRestart_Warning(
-                Strings.Format_Scan_AdminRestart_MarkedWord(3), Strings.Format_Scan_AdminRestart_WillNotRecycleWord(3))));
+            Assert.That(
+                confirm.Warning,
+                Is.EqualTo(Strings.Format_Scan_AdminRestart_Warning(Strings.Format_Scan_AdminRestart_MarkedWord(3), Strings.Format_Scan_AdminRestart_WillNotRecycleWord(3))));
         }
     }
 }

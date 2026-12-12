@@ -267,6 +267,7 @@ public sealed partial class DeveloperCleanupViewModel : ObservableObject, IPageH
             StatusText = plan.Caches.Any(x => x.Errors.Count > 0)
                 ? Strings.Cleanup_Dev_NuGetDoneWithErrors
                 : Strings.Cleanup_Dev_NuGetDone;
+
             if (excludedPackages > 0)
             {
                 StatusText += Strings.Format_Cleanup_Dev_NuGetExcludedPackages(excludedPackages);
@@ -335,7 +336,11 @@ public sealed partial class DeveloperCleanupViewModel : ObservableObject, IPageH
             StatusText = Strings.Cleanup_Dev_NuGetCleaning;
             var result = await _service.CleanAsync(plan, selected.Select(x => x.Kind).ToArray(), null, _operation.Token);
             ResultText =
-                Strings.Format_Cleanup_Dev_NuGetResult(CleanupOutcomeText.For(result), result.Deleted.ToString("N0"), SizeFormatter.Format(result.FreedBytes), result.Skipped.ToString("N0"))
+                Strings.Format_Cleanup_Dev_NuGetResult(
+                    CleanupOutcomeText.For(result),
+                    result.Deleted.ToString("N0"),
+                    SizeFormatter.Format(result.FreedBytes),
+                    result.Skipped.ToString("N0"))
                 + (result.Errors.Count == 0 ? string.Empty : Environment.NewLine + string.Join(Environment.NewLine, result.Errors));
 
             _logger.DeveloperCleanupFinished(result.Deleted, result.FreedBytes, result.Skipped, result.Cancelled);

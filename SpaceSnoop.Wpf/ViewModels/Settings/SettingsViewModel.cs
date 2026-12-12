@@ -1,6 +1,6 @@
-﻿using KeepShell.Services;
+﻿using KeepShell.Localization;
+using KeepShell.Services;
 using MahApps.Metro.IconPacks;
-using KeepShell.Localization;
 using System.ComponentModel;
 using System.IO.Compression;
 
@@ -144,26 +144,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageHeader
         }
     }
 
-    private AppLanguage SavedLanguage => _settings.GetEnum(SettingsKeys.UiLanguage, AppLanguage.System);
-
-    private void OfferLanguageRestart()
-    {
-        _settings.Flush();
-        if (AppStorage.TryParseToml(_settings.FilePath) is not { } persisted ||
-            !string.Equals(TomlSettingsFile.GetString(persisted, SettingsKeys.UiLanguage),
-                SavedLanguage.ToString(), StringComparison.OrdinalIgnoreCase))
-        {
-            _dialogs.Error(Strings.Settings_Appearance_Language_Label, Strings.Settings_Appearance_Language_SaveFailed);
-            return;
-        }
-
-        if (_dialogs.Confirm(Strings.Settings_Appearance_Language_Label, Strings.Settings_Appearance_Language_Restart))
-        {
-            App.RequestRestartOnExit();
-            _lifetime.Shutdown();
-        }
-    }
-
     public IReadOnlyList<EnumOption<StartupAdminMode>> StartupAdminOptions => SettingsOptions.StartupAdminModes;
 
     public IReadOnlyList<EnumOption<DeleteMode>> DeleteModeOptions => SettingsOptions.DeleteModes;
@@ -264,6 +244,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageHeader
             RefreshResetAvailability();
         }
     }
+
+    private AppLanguage SavedLanguage => _settings.GetEnum(SettingsKeys.UiLanguage, AppLanguage.System);
 
     public SettingsViewModel(
         ThemeSelectionViewModel theme,
@@ -401,6 +383,26 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageHeader
                 Strings.Settings_Section_Agent,
                 PackIconLucideKind.MessageCircle,
                 Strings.Settings_Search_Agent));
+    }
+
+    private void OfferLanguageRestart()
+    {
+        _settings.Flush();
+        if (AppStorage.TryParseToml(_settings.FilePath) is not { } persisted
+            || !string.Equals(
+                TomlSettingsFile.GetString(persisted, SettingsKeys.UiLanguage),
+                SavedLanguage.ToString(),
+                StringComparison.OrdinalIgnoreCase))
+        {
+            _dialogs.Error(Strings.Settings_Appearance_Language_Label, Strings.Settings_Appearance_Language_SaveFailed);
+            return;
+        }
+
+        if (_dialogs.Confirm(Strings.Settings_Appearance_Language_Label, Strings.Settings_Appearance_Language_Restart))
+        {
+            App.RequestRestartOnExit();
+            _lifetime.Shutdown();
+        }
     }
 
     private void OnSectionsPropertyChanged(object? sender, PropertyChangedEventArgs e)

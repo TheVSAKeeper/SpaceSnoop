@@ -3,7 +3,6 @@ using Microsoft.Extensions.Options;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
-using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -18,7 +17,11 @@ internal static class McpHttpRequest
     private const string Events = "text/event-stream";
 
     internal static async Task HandleAsync(
-        HttpListenerContext context, IServiceProvider services, int port, string token, CancellationToken cancellationToken)
+        HttpListenerContext context,
+        IServiceProvider services,
+        int port,
+        string token,
+        CancellationToken cancellationToken)
     {
         var request = context.Request;
         var response = context.Response;
@@ -97,21 +100,33 @@ internal static class McpHttpRequest
         }
         catch (JsonException)
         {
-            await WriteErrorAsync(response, HttpStatusCode.BadRequest, message,
-                new() { Code = (int)McpErrorCode.InvalidRequest, Message = "Expected a single valid JSON-RPC message." }, cancellationToken).ConfigureAwait(false);
+            await WriteErrorAsync(
+                    response,
+                    HttpStatusCode.BadRequest,
+                    message,
+                    new()
+                    {
+                        Code = (int)McpErrorCode.InvalidRequest,
+                        Message = "Expected a single valid JSON-RPC message.",
+                    },
+                    cancellationToken)
+                .ConfigureAwait(false);
         }
     }
 
-    private static bool Accepts(HttpListenerRequest request, string mediaType) =>
-        request.AcceptTypes?.Any(value => MediaTypeWithQualityHeaderValue.TryParse(value, out var parsed)
-            && string.Equals(parsed.MediaType, mediaType, StringComparison.OrdinalIgnoreCase) && parsed.Quality is not 0) == true;
+    private static bool Accepts(HttpListenerRequest request, string mediaType)
+    {
+        return request.AcceptTypes?.Any(value => MediaTypeWithQualityHeaderValue.TryParse(value, out var parsed)
+                && string.Equals(parsed.MediaType, mediaType, StringComparison.OrdinalIgnoreCase)
+                && parsed.Quality is not 0)
+            == true;
+    }
 
     private static async Task<JsonRpcMessage?> ReadAsync(HttpListenerRequest request, CancellationToken cancellationToken)
     {
         if (request.ContentLength64 >= 0)
         {
-            return await JsonSerializer.DeserializeAsync<JsonRpcMessage>(
-                request.InputStream, McpJsonUtilities.ProtocolOptions, cancellationToken).ConfigureAwait(false);
+            return await JsonSerializer.DeserializeAsync<JsonRpcMessage>(request.InputStream, McpJsonUtilities.ProtocolOptions, cancellationToken).ConfigureAwait(false);
         }
 
         using var content = new StreamContent(request.InputStream);
@@ -121,12 +136,19 @@ internal static class McpHttpRequest
     }
 
     private static async Task DispatchAsync(
-        IServiceProvider services, JsonRpcMessage message, HttpListenerResponse response, CancellationToken cancellationToken)
+        IServiceProvider services,
+        JsonRpcMessage message,
+        HttpListenerResponse response,
+        CancellationToken cancellationToken)
     {
         await using var scope = services.CreateAsyncScope();
         var provider = scope.ServiceProvider;
         var options = provider.GetRequiredService<IOptionsSnapshot<McpServerOptions>>().Value;
-        await using var transport = new StreamableHttpServerTransport { Stateless = true };
+        await using var transport = new StreamableHttpServerTransport
+        {
+            Stateless = true,
+        };
+
         await using var server = McpServer.Create(transport, options, provider.GetRequiredService<ILoggerFactory>(), provider);
         using var session = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var running = server.RunAsync(session.Token);
@@ -179,13 +201,33 @@ internal static class McpHttpRequest
         return ErrorAsync(response, HttpStatusCode.RequestEntityTooLarge, "Request body too large.", cancellationToken);
     }
 
-    private static Task ErrorAsync(HttpListenerResponse response, HttpStatusCode status, string reason, CancellationToken cancellationToken) =>
-        WriteErrorAsync(response, status, null, new() { Code = (int)McpErrorCode.InvalidRequest, Message = reason }, cancellationToken);
+    private static Task ErrorAsync(HttpListenerResponse response, HttpStatusCode status, string reason, CancellationToken cancellationToken)
+    {
+        return WriteErrorAsync(
+            response,
+            status,
+            null,
+            new()
+            {
+                Code = (int)McpErrorCode.InvalidRequest,
+                Message = reason,
+            },
+            cancellationToken);
+    }
 
     private static Task WriteErrorAsync(
-        HttpListenerResponse response, HttpStatusCode status, JsonRpcMessage? message, JsonRpcErrorDetail error, CancellationToken cancellationToken)
+        HttpListenerResponse response,
+        HttpStatusCode status,
+        JsonRpcMessage? message,
+        JsonRpcErrorDetail error,
+        CancellationToken cancellationToken)
     {
-        var reply = new JsonRpcError { Id = message is JsonRpcRequest request ? request.Id : default, Error = error };
+        var reply = new JsonRpcError
+        {
+            Id = message is JsonRpcRequest request ? request.Id : default,
+            Error = error,
+        };
+
         var bytes = JsonSerializer.SerializeToUtf8Bytes(reply, McpJsonUtilities.ProtocolOptions);
         response.StatusCode = (int)status;
         response.ContentType = Json;

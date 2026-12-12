@@ -55,7 +55,7 @@ public sealed class PerformanceOperations(PerformanceMonitor monitor)
                 if (operation.EnglishName is { } englishName && englishName != phase)
                 {
                     // KeepShell retains the label in each sample. Give distinct phases their own string identity.
-                    phase = new string(phase.AsSpan());
+                    phase = new(phase.AsSpan());
                     _englishPhases.Add(phase, englishName);
                 }
 
@@ -91,11 +91,6 @@ public sealed class PerformanceOperations(PerformanceMonitor monitor)
         }
 
         Notify();
-    }
-
-    internal string? GetEnglishPhase(string? phase)
-    {
-        return phase is not null && _englishPhases.TryGetValue(phase, out var englishName) ? englishName : phase;
     }
 
     public void ReportRun(PerformanceOperation run)
@@ -136,6 +131,22 @@ public sealed class PerformanceOperations(PerformanceMonitor monitor)
     public Task WaitForRenderedFrameAsync(CancellationToken cancellationToken = default)
     {
         return WaitForRenderedFrameAsync(DefaultRenderedFrameTimeout, cancellationToken);
+    }
+
+    public void ClearRun()
+    {
+        if (Volatile.Read(ref _last) is null)
+        {
+            return;
+        }
+
+        Volatile.Write(ref _last, null);
+        Notify();
+    }
+
+    internal string? GetEnglishPhase(string? phase)
+    {
+        return phase is not null && _englishPhases.TryGetValue(phase, out var englishName) ? englishName : phase;
     }
 
     internal async Task<bool> WaitForRenderedFrameAsync(TimeSpan timeout, CancellationToken cancellationToken = default)
@@ -185,6 +196,7 @@ public sealed class PerformanceOperations(PerformanceMonitor monitor)
 
                         tcs.TrySetResult();
                     };
+
                     CompositionTarget.Rendering += handler;
                     return true;
                 },
@@ -219,17 +231,6 @@ public sealed class PerformanceOperations(PerformanceMonitor monitor)
                 }
             }
         }
-    }
-
-    public void ClearRun()
-    {
-        if (Volatile.Read(ref _last) is null)
-        {
-            return;
-        }
-
-        Volatile.Write(ref _last, null);
-        Notify();
     }
 
     private void RefreshWindowVisibility()

@@ -119,6 +119,13 @@ public sealed partial class ChatMessageViewModel : ObservableObject
         Text = string.Empty;
     }
 
+    public void Append(string text)
+    {
+        var pending = _pending;
+        _pending = null;
+        Text = string.Concat(Text, pending?.ToString(), text);
+    }
+
     internal void AppendChunk(string text)
     {
         if (!HasText)
@@ -136,13 +143,6 @@ public sealed partial class ChatMessageViewModel : ObservableObject
         {
             Append(string.Empty);
         }
-    }
-
-    public void Append(string text)
-    {
-        var pending = _pending;
-        _pending = null;
-        Text = string.Concat(Text, pending?.ToString(), text);
     }
 
     private void OnToolCallsChanged(object? sender, NotifyCollectionChangedEventArgs e)

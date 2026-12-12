@@ -8,6 +8,14 @@ public sealed class McpServerController : ObservableObject, IDisposable
     private readonly Lazy<McpServerHost> _host;
     private bool _disposed;
 
+    public string? Endpoint => CreatedHost?.Endpoint;
+
+    public string? LastError => CreatedHost?.LastError;
+
+    public bool IsRunning => CreatedHost?.IsRunning == true;
+
+    internal McpServerHost? CreatedHost => _host.IsValueCreated ? _host.Value : null;
+
     public McpServerController(McpPreferences preferences, Func<McpServerHost> createHost)
     {
         _preferences = preferences;
@@ -17,16 +25,9 @@ public sealed class McpServerController : ObservableObject, IDisposable
             host.PropertyChanged += OnHostChanged;
             return host;
         });
+
         _preferences.PropertyChanged += OnPreferencesChanged;
     }
-
-    internal McpServerHost? CreatedHost => _host.IsValueCreated ? _host.Value : null;
-
-    public string? Endpoint => CreatedHost?.Endpoint;
-
-    public string? LastError => CreatedHost?.LastError;
-
-    public bool IsRunning => CreatedHost?.IsRunning == true;
 
     public void Apply()
     {
@@ -46,7 +47,10 @@ public sealed class McpServerController : ObservableObject, IDisposable
         }
     }
 
-    private void OnHostChanged(object? sender, PropertyChangedEventArgs e) => OnPropertyChanged(e);
+    private void OnHostChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        OnPropertyChanged(e);
+    }
 
     private void OnPreferencesChanged(object? sender, PropertyChangedEventArgs e)
     {

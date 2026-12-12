@@ -45,11 +45,11 @@
         <StackPanel Grid.Row="0"
                     Orientation="Horizontal">
             <icons:VectorIcon Glyph="{x:Static icons:IconKind.CopyPlus}"
-                                      Width="20"
-                                      Height="20"
-                                      VerticalAlignment="Center"
-                                      Margin="0,0,10,0"
-                                      Foreground="{DynamicResource Accent.Text}" />
+                              Width="20"
+                              Height="20"
+                              VerticalAlignment="Center"
+                              Margin="0,0,10,0"
+                              Foreground="{DynamicResource Accent.Text}" />
             <TextBlock Text="{Binding Title}"
                        Style="{StaticResource DialogTitle}"
                        VerticalAlignment="Center" />
@@ -110,12 +110,12 @@
                                         Background="{DynamicResource Accent.Soft}"
                                         BorderBrush="{DynamicResource Accent.Primary}">
                                     <icons:VectorIcon x:Name="Arrow"
-                                                              Kind="{Binding DirectionIconKind}"
-                                                              Width="14"
-                                                              Height="14"
-                                                              HorizontalAlignment="Center"
-                                                              VerticalAlignment="Center"
-                                                              Foreground="{DynamicResource Accent.Text}" />
+                                                      Kind="{Binding DirectionIconKind}"
+                                                      Width="14"
+                                                      Height="14"
+                                                      HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center"
+                                                      Foreground="{DynamicResource Accent.Text}" />
                                 </Border>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver"
@@ -164,8 +164,8 @@
                         AutomationProperties.Name="{x:Static l:Strings.Schedule_Batch_PickSourceName}"
                         ToolTip="{x:Static l:Strings.Schedule_Batch_PickFolderTip}">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.FolderOpen}"
-                                              Width="14"
-                                              Height="14" />
+                                      Width="14"
+                                      Height="14" />
                 </Button>
 
                 <TextBox Grid.Row="1"
@@ -188,15 +188,15 @@
                         AutomationProperties.Name="{x:Static l:Strings.Schedule_Batch_PickDestName}"
                         ToolTip="{x:Static l:Strings.Schedule_Batch_PickFolderTip}">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.FolderOpen}"
-                                              Width="14"
-                                              Height="14" />
+                                      Width="14"
+                                      Height="14" />
                 </Button>
             </Grid>
         </StackPanel>
 
         <keepshell:StretchWrapPanel Grid.Row="2"
-                                Margin="0,14,0,0"
-                                ItemWidth="240">
+                                    Margin="0,14,0,0"
+                                    ItemWidth="240">
             <ListBox Style="{StaticResource ListBox.Segmented}"
                      ItemsSource="{Binding Modes}"
                      SelectedIndex="{Binding SelectedModeIndex}"

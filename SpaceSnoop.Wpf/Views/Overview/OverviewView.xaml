@@ -21,13 +21,12 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Expander">
                         <StackPanel>
-                            <ToggleButton
-                                AutomationProperties.Name="{Binding Name}"
-                                IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}"
-                                Content="{TemplateBinding Header}"
-                                Focusable="False"
-                                Cursor="Hand"
-                                HorizontalContentAlignment="Stretch">
+                            <ToggleButton AutomationProperties.Name="{Binding Name}"
+                                          IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}"
+                                          Content="{TemplateBinding Header}"
+                                          Focusable="False"
+                                          Cursor="Hand"
+                                          HorizontalContentAlignment="Stretch">
                                 <ToggleButton.Template>
                                     <ControlTemplate TargetType="ToggleButton">
                                         <Border x:Name="HeaderBorder"
@@ -39,12 +38,12 @@
                                             <StackPanel Orientation="Horizontal"
                                                         VerticalAlignment="Center">
                                                 <icons:VectorIcon x:Name="Chevron"
-                                                                          Glyph="{x:Static icons:IconKind.ChevronDown}"
-                                                                          Width="14"
-                                                                          Height="14"
-                                                                          VerticalAlignment="Center"
-                                                                          Margin="0,0,8,0"
-                                                                          Foreground="{DynamicResource Fg.Muted}" />
+                                                                  Glyph="{x:Static icons:IconKind.ChevronDown}"
+                                                                  Width="14"
+                                                                  Height="14"
+                                                                  VerticalAlignment="Center"
+                                                                  Margin="0,0,8,0"
+                                                                  Foreground="{DynamicResource Fg.Muted}" />
                                                 <ContentPresenter VerticalAlignment="Center" />
                                             </StackPanel>
                                         </Border>
@@ -166,10 +165,10 @@
                                             Visibility="{Binding Batch.IsBatchRunning, Converter={StaticResource BoolToVisibility}}">
                                         <StackPanel Orientation="Horizontal">
                                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.SkipForward}"
-                                                                      Width="14"
-                                                                      Height="14"
-                                                                      VerticalAlignment="Center"
-                                                                      Margin="0,0,6,0" />
+                                                              Width="14"
+                                                              Height="14"
+                                                              VerticalAlignment="Center"
+                                                              Margin="0,0,6,0" />
                                             <TextBlock Text="{x:Static l:Strings.Overview_Skip}" />
                                         </StackPanel>
                                     </Button>
@@ -193,10 +192,10 @@
                                             AutomationProperties.Name="{x:Static l:Strings.Overview_DirAllName}">
                                         <StackPanel Orientation="Horizontal">
                                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.ArrowRightLeft}"
-                                                                      Width="14"
-                                                                      Height="14"
-                                                                      VerticalAlignment="Center"
-                                                                      Margin="0,0,6,0" />
+                                                              Width="14"
+                                                              Height="14"
+                                                              VerticalAlignment="Center"
+                                                              Margin="0,0,6,0" />
                                             <TextBlock Text="{x:Static l:Strings.Overview_DirAll}" />
                                         </StackPanel>
                                     </Button>
@@ -207,12 +206,11 @@
                                             VerticalAlignment="Center"
                                             Margin="0,2,8,2">
                                         <StackPanel Orientation="Horizontal">
-                                            <icons:VectorIcon
-                                                Glyph="{x:Static icons:IconKind.GitCompareArrows}"
-                                                Width="14"
-                                                Height="14"
-                                                VerticalAlignment="Center"
-                                                Margin="0,0,6,0" />
+                                            <icons:VectorIcon Glyph="{x:Static icons:IconKind.GitCompareArrows}"
+                                                              Width="14"
+                                                              Height="14"
+                                                              VerticalAlignment="Center"
+                                                              Margin="0,0,6,0" />
                                             <TextBlock Text="{x:Static l:Strings.Overview_CompareAll}" />
                                         </StackPanel>
                                     </Button>
@@ -225,10 +223,10 @@
                                             ToolTip="{x:Static l:Strings.Overview_SyncAllTip}">
                                         <StackPanel Orientation="Horizontal">
                                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.FolderSync}"
-                                                                      Width="14"
-                                                                      Height="14"
-                                                                      VerticalAlignment="Center"
-                                                                      Margin="0,0,6,0" />
+                                                              Width="14"
+                                                              Height="14"
+                                                              VerticalAlignment="Center"
+                                                              Margin="0,0,6,0" />
                                             <TextBlock Text="{x:Static l:Strings.Overview_SyncAll}" />
                                         </StackPanel>
                                     </Button>
@@ -313,8 +311,8 @@
                                           ToolTip="{x:Static l:Strings.Overview_SortDescTip}"
                                           AutomationProperties.Name="{x:Static l:Strings.Overview_SortDescTip}">
                                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.ArrowDownUp}"
-                                                          Width="14"
-                                                          Height="14" />
+                                                  Width="14"
+                                                  Height="14" />
                             </ToggleButton>
 
                             <ToggleButton Grid.Column="3"
@@ -328,10 +326,10 @@
                                           AutomationProperties.Name="{x:Static l:Strings.Overview_GroupUnchangedName}">
                                 <StackPanel Orientation="Horizontal">
                                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.Layers}"
-                                                              Width="14"
-                                                              Height="14"
-                                                              VerticalAlignment="Center"
-                                                              Margin="0,0,6,0" />
+                                                      Width="14"
+                                                      Height="14"
+                                                      VerticalAlignment="Center"
+                                                      Margin="0,0,6,0" />
                                     <TextBlock Text="{x:Static l:Strings.Overview_Groups}"
                                                VerticalAlignment="Center" />
                                 </StackPanel>

@@ -1,7 +1,6 @@
 ﻿using KeepShell.Bootstrap;
 using KeepShell.Testing;
 using Microsoft.Extensions.DependencyInjection;
-using SpaceSnoop.Core;
 using SpaceSnoop.Wpf.Bootstrap.Schedule;
 using SpaceSnoop.Wpf.Bootstrap.Storage;
 using SpaceSnoop.Wpf.ViewModels.Overview;
@@ -9,8 +8,6 @@ using SpaceSnoop.Wpf.ViewModels.Schedule;
 using SpaceSnoop.Wpf.ViewModels.Sync;
 using SpaceSnoop.Wpf.Views.Overview;
 using SpaceSnoop.Wpf.Views.Schedule;
-using System.IO;
-using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -20,19 +17,161 @@ namespace SpaceSnoop.Wpf.Tests;
 public partial class BindingSmokeTests
 {
     [Test]
-    public void Сохранение_профиля_не_запускает_планировщик_в_потоке_окна()
+    public void Обзор_раскрывает_группу_без_изменений_и_показывает_все_строки_без_группировки()
     {
-        var dispatcher = _window.Dispatcher;
-        bool? onDispatcher = null;
-        var scheduler = new FakeScheduleRunner { OnCall = _ => onDispatcher = dispatcher.CheckAccess() };
-        var page = ActivatorUtilities.CreateInstance<ScheduleViewModel>(_services, ProfileSettings(), scheduler);
-        var first = page.Profiles[0];
-        first.EditCommand.Execute(null);
+        var page = ActivatorUtilities.CreateInstance<OverviewViewModel>(_services, ProfileSettings());
+        foreach (var row in page.Rows.Rows.Skip(1))
+        {
+            row.Status = OverviewRunStatus.Compared;
+        }
 
-        VisualTestHost.Run(() => first.SaveCommand.ExecuteAsync(null));
+        page.Rows.RefreshView();
+        var view = new OverviewView
+        {
+            DataContext = page,
+        };
 
-        Assert.That(onDispatcher, Is.False);
-        Assert.That(scheduler.Applied.Single().TaskName, Is.EqualTo(first.TaskName));
+        using var host = VisualTestHost.Show(
+            new()
+            {
+                Content = view,
+            },
+            1060,
+            730);
+
+        host.Settle();
+        Assert.That(Descendants<OverviewRow>(view).Single().DataContext, Is.SameAs(page.Rows.Rows[0]));
+        var groups = Descendants<Expander>(view).ToList();
+        Assert.That(
+            groups.Select(group => group.IsExpanded),
+            Is.EqualTo(
+                new[]
+                {
+                    true, false,
+                }));
+
+        var names = groups.Select(group => UIElementAutomationPeer.CreatePeerForElement(Descendant<ToggleButton>(group)!)!.GetName());
+        Assert.That(
+            names,
+            Is.EqualTo(
+                new[]
+                {
+                    page.Rows.Profiles.Name, page.Rows.Unchanged.Name,
+                }));
+
+        var first = Descendants<OverviewRow>(view).Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first.TranslatePoint(default, groups[0]).Y, Is.EqualTo(groups[0].ActualHeight).Within(0.01));
+            Assert.That(groups[1].TranslatePoint(default, first).Y, Is.EqualTo(first.ActualHeight + 4).Within(0.01));
+        }
+
+        groups[1].SetCurrentValue(Expander.IsExpandedProperty, true);
+        host.Settle();
+        Assert.That(Descendants<OverviewRow>(view).Count(), Is.GreaterThan(1).And.LessThan(page.Rows.Rows.Count));
+        page.Rows.GroupUnchanged = false;
+        page.Rows.SortField = OverviewSortField.Name;
+        page.Rows.SortDescending = true;
+        host.Settle();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Descendants<Expander>(view).Where(group => group.IsVisible), Is.Empty);
+            Assert.That(Descendant<OverviewRow>(view)!.DataContext, Is.SameAs(page.Rows.Rows[^1]));
+            Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+        }
+    }
+
+    [Test]
+    public void Обзор_сохраняет_фокус_поиска_и_не_строит_строки_вне_экрана()
+    {
+        var page = ActivatorUtilities.CreateInstance<OverviewViewModel>(_services, ProfileSettings());
+        var view = new OverviewView
+        {
+            DataContext = page,
+        };
+
+        using var host = VisualTestHost.Show(
+            new()
+            {
+                Content = view,
+            },
+            1060,
+            730,
+            true);
+
+        host.Settle();
+        var viewer = Descendant<ScrollViewer>(view)!;
+        var search = Descendant<TextBox>(view)!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Descendants<OverviewRow>(view).Count(), Is.Positive.And.LessThan(page.Rows.Rows.Count));
+            Assert.That(page.Rows.Profiles.VisibleItems, Is.EqualTo(page.Rows.Rows));
+            Assert.That(search.Focus(), Is.True);
+        }
+
+        search.SetCurrentValue(TextBox.TextProperty, "Проект 60");
+        host.Settle();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(search.IsKeyboardFocused, Is.True);
+            Assert.That(Descendants<OverviewRow>(view).Single().DataContext, Is.SameAs(page.Rows.Rows[^1]));
+        }
+
+        search.SetCurrentValue(TextBox.TextProperty, string.Empty);
+        host.Settle();
+
+        var first = Descendant<OverviewRow>(view)!;
+        var settings = (ToggleButton)first.FindName("RowMoreToggle");
+        settings.IsChecked = true;
+        host.Settle();
+        viewer.ScrollToBottom();
+        host.Settle();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Descendants<OverviewRow>(view).Select(row => row.DataContext), Does.Contain(page.Rows.Rows[^1]));
+            Assert.That(Descendants<OverviewRow>(view).Select(row => ((ToggleButton)row.FindName("RowMoreToggle")).IsChecked), Has.None.True);
+        }
+
+        viewer.ScrollToTop();
+        host.Settle();
+        Assert.That(Descendant<OverviewRow>(view)!.DataContext, Is.SameAs(page.Rows.Rows[0]));
+        viewer.ScrollToVerticalOffset(viewer.ScrollableHeight * 0.68);
+        host.Settle();
+        var offset = viewer.VerticalOffset;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(offset, Is.Positive);
+            Assert.That(page.Rows.ScrollOffset, Is.EqualTo(offset));
+        }
+
+        var anchor = page.Rows.ScrollAnchor;
+        Assert.That(anchor, Is.Not.Null);
+        host.Window.Content = null;
+        host.Settle();
+        var next = new OverviewView
+        {
+            DataContext = page,
+        };
+
+        host.Window.Content = next;
+        host.Settle();
+        var anchored = Descendants<OverviewRow>(next).Single(x => ((OverviewRowViewModel)x.DataContext).Profile.Id == anchor!.Value.Id);
+        Assert.That(anchored.TranslatePoint(default, Descendant<ScrollViewer>(next)).Y, Is.EqualTo(anchor!.Value.Top).Within(1));
+        Descendant<ScrollViewer>(next)!.ScrollToBottom();
+        host.Settle();
+        host.Window.Content = new OverviewView
+        {
+            DataContext = page,
+        };
+
+        host.Settle();
+        var restored = Descendant<ScrollViewer>(host.Window)!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(restored.VerticalOffset, Is.EqualTo(restored.ScrollableHeight).And.Positive);
+            Assert.That(Descendants<OverviewRow>(host.Window).Select(row => row.DataContext), Does.Contain(page.Rows.Rows[^1]));
+            Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+        }
     }
 
     [Test]
@@ -59,9 +198,10 @@ public partial class BindingSmokeTests
                 return ScheduleStatus.Missing;
             },
         };
+
         var page = ActivatorUtilities.CreateInstance<ScheduleViewModel>(_services, ProfileSettings(), scheduler);
         page.HistoryDirectory = _fixture.Root;
-        SyncLog.Append(Path.Combine(_fixture.Root, "sync-log.jsonl"), SyncLogOrigin.Scheduled, "Пример", new SyncReport(), SyncVerifyState.None, DateTimeOffset.Now);
+        SyncLog.Append(Path.Combine(_fixture.Root, "sync-log.jsonl"), SyncLogOrigin.Scheduled, "Пример", new(), SyncVerifyState.None, DateTimeOffset.Now);
         page.History.CollectionChanged += (_, _) => history.TrySetResult();
 
         VisualTestHost.Run(async () =>
@@ -71,9 +211,19 @@ public partial class BindingSmokeTests
             {
                 await entered.Task;
                 await history.Task;
-                Assert.That(page.History.Single().Text, Does.Contain("Пример"));
-                Assert.That(page.RefreshAsync(), Is.SameAs(refresh));
-                page.Profiles[0].ApplyStatus(new() { Exists = true, NextRun = "14:00" });
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(page.History.Single().Text, Does.Contain("Пример"));
+                    Assert.That(page.RefreshAsync(), Is.SameAs(refresh));
+                }
+
+                page.Profiles[0]
+                    .ApplyStatus(
+                        new()
+                        {
+                            Exists = true,
+                            NextRun = "14:00",
+                        });
             }
             finally
             {
@@ -83,8 +233,11 @@ public partial class BindingSmokeTests
             await refresh;
         });
 
-        Assert.That(page.Profiles[0].NextRun, Is.EqualTo("14:00"));
-        Assert.That(queries, Is.EqualTo(page.Profiles.Count));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(page.Profiles[0].NextRun, Is.EqualTo("14:00"));
+            Assert.That(queries, Is.EqualTo(page.Profiles.Count));
+        }
     }
 
     [TestCase(true, false)]
@@ -105,11 +258,15 @@ public partial class BindingSmokeTests
                     release.Wait();
                 }
 
-                return new() { Exists = true };
+                return new()
+                {
+                    Exists = true,
+                };
             },
             OnCall = _ => onDispatcher |= dispatcher.CheckAccess(),
             Fails = _ => fails,
         };
+
         var page = ActivatorUtilities.CreateInstance<ScheduleViewModel>(_services, new MemorySettings(), scheduler);
         page.HistoryDirectory = _fixture.Root;
         VisualTestHost.Run(async () =>
@@ -130,10 +287,13 @@ public partial class BindingSmokeTests
             await refresh;
         });
 
-        Assert.That(onDispatcher, Is.False);
-        Assert.That(page.Profiles.Single().IsEditing, Is.EqualTo(addProfile));
-        Assert.That(scheduler.Removed, Is.EqualTo(addProfile || fails ? Array.Empty<string>() : [SyncScheduler.LegacyTaskName]));
-        Assert.That(scheduler.Applied.Count, Is.EqualTo(addProfile ? 0 : 1));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(onDispatcher, Is.False);
+            Assert.That(page.Profiles.Single().IsEditing, Is.EqualTo(addProfile));
+            Assert.That(scheduler.Removed, Is.EqualTo(addProfile || fails ? Array.Empty<string>() : [SyncScheduler.LegacyTaskName]));
+            Assert.That(scheduler.Applied.Count, Is.EqualTo(addProfile ? 0 : 1));
+        }
     }
 
     [Test]
@@ -143,7 +303,14 @@ public partial class BindingSmokeTests
         var scheduler = new FakeScheduleRunner();
         var page = ActivatorUtilities.CreateInstance<ScheduleViewModel>(_services, settings, scheduler);
         var view = new ScheduleView();
-        using var host = VisualTestHost.Show(new Window { Content = view }, 1060, 730);
+        using var host = VisualTestHost.Show(
+            new()
+            {
+                Content = view,
+            },
+            1060,
+            730);
+
         host.Settle();
         view.DataContext = page;
         host.Settle();
@@ -152,8 +319,11 @@ public partial class BindingSmokeTests
         var viewer = Descendant<ScrollViewer>(view)!;
         var first = page.Profiles[0];
         var cards = Descendants<ScheduleProfileCard>(view).ToList();
-        Assert.That(cards.Count, Is.Positive.And.LessThan(page.Profiles.Count));
-        Assert.That(Descendants<TextBox>(cards[0]), Is.Empty);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(cards.Count, Is.Positive.And.LessThan(page.Profiles.Count));
+            Assert.That(Descendants<TextBox>(cards[0]), Is.Empty);
+        }
 
         first.EditCommand.Execute(null);
         host.Settle();
@@ -184,90 +354,26 @@ public partial class BindingSmokeTests
     }
 
     [Test]
-    public void Обзор_сохраняет_фокус_поиска_и_не_строит_строки_вне_экрана()
+    public void Сохранение_профиля_не_запускает_планировщик_в_потоке_окна()
     {
-        var page = ActivatorUtilities.CreateInstance<OverviewViewModel>(_services, ProfileSettings());
-        var view = new OverviewView { DataContext = page };
-        using var host = VisualTestHost.Show(new Window { Content = view }, 1060, 730, keyboardFocus: true);
-        host.Settle();
-        var viewer = Descendant<ScrollViewer>(view)!;
-        var search = Descendant<TextBox>(view)!;
-        Assert.That(Descendants<OverviewRow>(view).Count(), Is.Positive.And.LessThan(page.Rows.Rows.Count));
-        Assert.That(page.Rows.Profiles.VisibleItems, Is.EqualTo(page.Rows.Rows));
-        Assert.That(search.Focus(), Is.True);
-        search.SetCurrentValue(TextBox.TextProperty, "Проект 60");
-        host.Settle();
-        Assert.That(search.IsKeyboardFocused, Is.True);
-        Assert.That(Descendants<OverviewRow>(view).Single().DataContext, Is.SameAs(page.Rows.Rows[^1]));
-        search.SetCurrentValue(TextBox.TextProperty, string.Empty);
-        host.Settle();
-
-        var first = Descendant<OverviewRow>(view)!;
-        var settings = (ToggleButton)first.FindName("RowMoreToggle");
-        settings.IsChecked = true;
-        host.Settle();
-        viewer.ScrollToBottom();
-        host.Settle();
-        Assert.That(Descendants<OverviewRow>(view).Select(row => row.DataContext), Does.Contain(page.Rows.Rows[^1]));
-        Assert.That(Descendants<OverviewRow>(view).Select(row => ((ToggleButton)row.FindName("RowMoreToggle")).IsChecked), Has.None.True);
-        viewer.ScrollToTop();
-        host.Settle();
-        Assert.That(Descendant<OverviewRow>(view)!.DataContext, Is.SameAs(page.Rows.Rows[0]));
-        viewer.ScrollToVerticalOffset(viewer.ScrollableHeight * 0.68);
-        host.Settle();
-        var offset = viewer.VerticalOffset;
-        Assert.That(offset, Is.Positive);
-        Assert.That(page.Rows.ScrollOffset, Is.EqualTo(offset));
-        var anchor = page.Rows.ScrollAnchor;
-        Assert.That(anchor, Is.Not.Null);
-        host.Window.Content = null;
-        host.Settle();
-        var next = new OverviewView { DataContext = page };
-        host.Window.Content = next;
-        host.Settle();
-        var anchored = Descendants<OverviewRow>(next).Single(x => ((OverviewRowViewModel)x.DataContext).Profile.Id == anchor!.Value.Id);
-        Assert.That(anchored.TranslatePoint(default, Descendant<ScrollViewer>(next)).Y, Is.EqualTo(anchor!.Value.Top).Within(1));
-        Descendant<ScrollViewer>(next)!.ScrollToBottom();
-        host.Settle();
-        host.Window.Content = new OverviewView { DataContext = page };
-        host.Settle();
-        var restored = Descendant<ScrollViewer>(host.Window)!;
-        Assert.That(restored.VerticalOffset, Is.EqualTo(restored.ScrollableHeight).And.Positive);
-        Assert.That(Descendants<OverviewRow>(host.Window).Select(row => row.DataContext), Does.Contain(page.Rows.Rows[^1]));
-        Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
-    }
-
-    [Test]
-    public void Обзор_раскрывает_группу_без_изменений_и_показывает_все_строки_без_группировки()
-    {
-        var page = ActivatorUtilities.CreateInstance<OverviewViewModel>(_services, ProfileSettings());
-        foreach (var row in page.Rows.Rows.Skip(1))
+        var dispatcher = _window.Dispatcher;
+        bool? onDispatcher = null;
+        var scheduler = new FakeScheduleRunner
         {
-            row.Status = OverviewRunStatus.Compared;
-        }
+            OnCall = _ => onDispatcher = dispatcher.CheckAccess(),
+        };
 
-        page.Rows.RefreshView();
-        var view = new OverviewView { DataContext = page };
-        using var host = VisualTestHost.Show(new Window { Content = view }, 1060, 730);
-        host.Settle();
-        Assert.That(Descendants<OverviewRow>(view).Single().DataContext, Is.SameAs(page.Rows.Rows[0]));
-        var groups = Descendants<Expander>(view).ToList();
-        Assert.That(groups.Select(group => group.IsExpanded), Is.EqualTo(new[] { true, false }));
-        var names = groups.Select(group => UIElementAutomationPeer.CreatePeerForElement(Descendant<ToggleButton>(group)!)!.GetName());
-        Assert.That(names, Is.EqualTo(new[] { page.Rows.Profiles.Name, page.Rows.Unchanged.Name }));
-        var first = Descendants<OverviewRow>(view).Single();
-        Assert.That(first.TranslatePoint(default, groups[0]).Y, Is.EqualTo(groups[0].ActualHeight).Within(0.01));
-        Assert.That(groups[1].TranslatePoint(default, first).Y, Is.EqualTo(first.ActualHeight + 4).Within(0.01));
-        groups[1].SetCurrentValue(Expander.IsExpandedProperty, true);
-        host.Settle();
-        Assert.That(Descendants<OverviewRow>(view).Count(), Is.GreaterThan(1).And.LessThan(page.Rows.Rows.Count));
-        page.Rows.GroupUnchanged = false;
-        page.Rows.SortField = OverviewSortField.Name;
-        page.Rows.SortDescending = true;
-        host.Settle();
-        Assert.That(Descendants<Expander>(view).Where(group => group.IsVisible), Is.Empty);
-        Assert.That(Descendant<OverviewRow>(view)!.DataContext, Is.SameAs(page.Rows.Rows[^1]));
-        Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+        var page = ActivatorUtilities.CreateInstance<ScheduleViewModel>(_services, ProfileSettings(), scheduler);
+        var first = page.Profiles[0];
+        first.EditCommand.Execute(null);
+
+        VisualTestHost.Run(() => first.SaveCommand.ExecuteAsync(null));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(onDispatcher, Is.False);
+            Assert.That(scheduler.Applied.Single().TaskName, Is.EqualTo(first.TaskName));
+        }
     }
 
     private static ISettingsStore ProfileSettings()
@@ -275,13 +381,14 @@ public partial class BindingSmokeTests
         ISettingsStore settings = new MemorySettings();
         SyncProfileStore.Save(
             settings,
-            Enumerable.Range(1, 60).Select(index => new SyncProfile
-            {
-                Id = $"{index:X8}",
-                Name = $"Проект {index:D2}",
-                Left = $@"C:\left\{index}",
-                Right = $@"D:\right\{index}",
-            }));
+            Enumerable.Range(1, 60)
+                .Select(index => new SyncProfile
+                {
+                    Id = $"{index:X8}",
+                    Name = $"Проект {index:D2}",
+                    Left = $@"C:\left\{index}",
+                    Right = $@"D:\right\{index}",
+                }));
 
         return settings;
     }

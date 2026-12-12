@@ -34,6 +34,42 @@ public class SystemThemeTests
         });
     }
 
+    [Test]
+    public void Повреждённый_пакет_темы_при_старте_отклоняется_и_откатывает_к_системной()
+    {
+        AppThemes.Register();
+        var dir = Path.Combine(Path.GetTempPath(), "SpaceSnoop.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            const string packageId = "KeepShell.Themes.Corrupt";
+            var packPath = Path.Combine(dir, packageId + ".theme.zip");
+            File.WriteAllText(packPath, "not-a-valid-zip");
+
+            var rejected = new List<string>();
+            var loader = new ThemePackLoader(dir, (path, _) => rejected.Add(path));
+            var settings = new MemorySettings();
+            settings.SetValue(SettingsKeys.Theme, "corrupt-theme");
+            settings.SetValue(ThemePackLoader.SettingsKeyName, packageId);
+
+            var startup = AppThemes.StartupKey(settings, false, loader);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(startup, Is.EqualTo(AppThemes.SystemKey));
+                Assert.That(rejected, Contains.Item(packPath));
+                Assert.That(settings.GetStringValue(SettingsKeys.Theme), Is.EqualTo("corrupt-theme"));
+            });
+        }
+        finally
+        {
+            if (Directory.Exists(dir))
+            {
+                Directory.Delete(dir, true);
+            }
+        }
+    }
+
     [TestCase(true, false)]
     [TestCase(false, true)]
     public void Системная_тема_регистрируется_палитрой_режима_Windows(bool appsUseLightTheme, bool expectedDark)
@@ -50,6 +86,14 @@ public class SystemThemeTests
             Assert.That(system.Palette, Is.EqualTo(source.Palette));
             Assert.That(ThemeManager.IsDarkFamily(AppThemes.SystemKey), Is.EqualTo(expectedDark));
         });
+    }
+
+    [Test]
+    public void Системная_тема_стоит_первой_в_выборе()
+    {
+        AppThemes.Register();
+
+        Assert.That(ThemeManager.Themes.First().Key, Is.EqualTo(AppThemes.SystemKey));
     }
 
     [Test]
@@ -89,6 +133,29 @@ public class SystemThemeTests
     }
 
     [Test]
+    public void Сохранённый_ключ_остаётся_при_отсутствии_пакета_и_работает_после_регистрации()
+    {
+        AppThemes.Register();
+        const string key = "startup-test-theme";
+        var settings = new MemorySettings();
+        settings.SetValue(SettingsKeys.Theme, key);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(AppThemes.StartupKey(settings, false), Is.EqualTo(AppThemes.SystemKey));
+            Assert.That(settings.GetStringValue(SettingsKeys.Theme), Is.EqualTo(key));
+        }
+
+        ThemeManager.Register(
+            ThemeManager.DefaultDark with
+            {
+                Key = key,
+            });
+
+        Assert.That(AppThemes.StartupKey(settings, false), Is.EqualTo(key));
+    }
+
+    [Test]
     public void Старый_профиль_без_ключа_темы_остаётся_светлым_и_ключ_не_пишется()
     {
         var settings = new MemorySettings();
@@ -100,14 +167,6 @@ public class SystemThemeTests
             Assert.That(key, Is.EqualTo(AppThemes.LightKey));
             Assert.That(settings.GetStringValue(SettingsKeys.Theme), Is.Null.Or.Empty);
         });
-    }
-
-    [Test]
-    public void Системная_тема_стоит_первой_в_выборе()
-    {
-        AppThemes.Register();
-
-        Assert.That(ThemeManager.Themes.First().Key, Is.EqualTo(AppThemes.SystemKey));
     }
 
     [TestCase(AppThemes.LightKey)]
@@ -125,55 +184,5 @@ public class SystemThemeTests
             Assert.That(key, Is.EqualTo(chosen));
             Assert.That(settings.GetStringValue(SettingsKeys.Theme), Is.EqualTo(chosen));
         });
-    }
-    [Test]
-    public void Сохранённый_ключ_остаётся_при_отсутствии_пакета_и_работает_после_регистрации()
-    {
-        AppThemes.Register();
-        const string key = "startup-test-theme";
-        var settings = new MemorySettings();
-        settings.SetValue(SettingsKeys.Theme, key);
-
-        Assert.That(AppThemes.StartupKey(settings, false), Is.EqualTo(AppThemes.SystemKey));
-        Assert.That(settings.GetStringValue(SettingsKeys.Theme), Is.EqualTo(key));
-
-        ThemeManager.Register(ThemeManager.DefaultDark with { Key = key });
-        Assert.That(AppThemes.StartupKey(settings, false), Is.EqualTo(key));
-    }
-
-    [Test]
-    public void Повреждённый_пакет_темы_при_старте_отклоняется_и_откатывает_к_системной()
-    {
-        AppThemes.Register();
-        var dir = Path.Combine(Path.GetTempPath(), "SpaceSnoop.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
-        try
-        {
-            const string packageId = "KeepShell.Themes.Corrupt";
-            var packPath = Path.Combine(dir, packageId + ".theme.zip");
-            File.WriteAllText(packPath, "not-a-valid-zip");
-
-            var rejected = new List<string>();
-            var loader = new ThemePackLoader(dir, (path, _) => rejected.Add(path));
-            var settings = new MemorySettings();
-            settings.SetValue(SettingsKeys.Theme, "corrupt-theme");
-            settings.SetValue(ThemePackLoader.SettingsKeyName, packageId);
-
-            var startup = AppThemes.StartupKey(settings, false, loader);
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(startup, Is.EqualTo(AppThemes.SystemKey));
-                Assert.That(rejected, Contains.Item(packPath));
-                Assert.That(settings.GetStringValue(SettingsKeys.Theme), Is.EqualTo("corrupt-theme"));
-            });
-        }
-        finally
-        {
-            if (Directory.Exists(dir))
-            {
-                Directory.Delete(dir, true);
-            }
-        }
     }
 }

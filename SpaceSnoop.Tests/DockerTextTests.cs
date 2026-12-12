@@ -6,6 +6,40 @@ namespace SpaceSnoop.Tests;
 [TestFixture]
 public class DockerTextTests
 {
+    [TestCaseSource(nameof(AgeCases))]
+    public void Age_TranslatesDockerDuration(string since, string expected)
+    {
+        Assert.That(DockerText.Age(since), Is.EqualTo(expected));
+    }
+
+    [TestCase("", "")]
+    [TestCase("сегодня", "сегодня")]
+    [TestCase("42 parsecs ago", "42 parsecs ago")]
+    public void Age_UnknownFormat_StaysAsIs(string since, string expected)
+    {
+        Assert.That(DockerText.Age(since), Is.EqualTo(expected));
+    }
+
+    [TestCaseSource(nameof(CategoryCases))]
+    public void Category_TranslatesKnownBuckets(string type, string expected)
+    {
+        Assert.That(DockerText.Category(type), Is.EqualTo(expected));
+    }
+
+    [TestCase("ce337cbe340c74c43d96e5191279aceae151c1f56c81570b52ded6bed85dfdd3", "ce337cbe340c")]
+    [TestCase("data-vol", "data-vol")]
+    [TestCase("0d4ccd469bdd", "0d4ccd469bdd")]
+    public void ShortName_TrimsAnonymousVolumeOnly(string name, string expected)
+    {
+        Assert.That(DockerText.ShortName(name), Is.EqualTo(expected));
+    }
+
+    [TestCaseSource(nameof(StatusCases))]
+    public void Status_TranslatesContainerState(string status, string expected)
+    {
+        Assert.That(DockerText.Status(status), Is.EqualTo(expected));
+    }
+
     private static IEnumerable<TestCaseData> AgeCases()
     {
         yield return new("7 weeks ago", Ago(Strings.Format_Docker_Unit_Week(7)));
@@ -21,20 +55,6 @@ public class DockerTextTests
         yield return new("Less than a second ago", Ago(Strings.Docker_Duration_LessThanSecond));
     }
 
-    [TestCaseSource(nameof(AgeCases))]
-    public void Age_TranslatesDockerDuration(string since, string expected)
-    {
-        Assert.That(DockerText.Age(since), Is.EqualTo(expected));
-    }
-
-    [TestCase("", "")]
-    [TestCase("сегодня", "сегодня")]
-    [TestCase("42 parsecs ago", "42 parsecs ago")]
-    public void Age_UnknownFormat_StaysAsIs(string since, string expected)
-    {
-        Assert.That(DockerText.Age(since), Is.EqualTo(expected));
-    }
-
     private static IEnumerable<TestCaseData> CategoryCases()
     {
         yield return new("Images", Strings.Docker_Category_Images);
@@ -42,20 +62,6 @@ public class DockerTextTests
         yield return new("Local Volumes", Strings.Docker_Category_Volumes);
         yield return new("Build Cache", Strings.Docker_Category_BuildCache);
         yield return new("Something Else", "Something Else");
-    }
-
-    [TestCaseSource(nameof(CategoryCases))]
-    public void Category_TranslatesKnownBuckets(string type, string expected)
-    {
-        Assert.That(DockerText.Category(type), Is.EqualTo(expected));
-    }
-
-    [TestCase("ce337cbe340c74c43d96e5191279aceae151c1f56c81570b52ded6bed85dfdd3", "ce337cbe340c")]
-    [TestCase("data-vol", "data-vol")]
-    [TestCase("0d4ccd469bdd", "0d4ccd469bdd")]
-    public void ShortName_TrimsAnonymousVolumeOnly(string name, string expected)
-    {
-        Assert.That(DockerText.ShortName(name), Is.EqualTo(expected));
     }
 
     private static IEnumerable<TestCaseData> StatusCases()
@@ -75,13 +81,13 @@ public class DockerTextTests
         yield return new("Weird status", "Weird status");
     }
 
-    private static string Ago(string duration) => Strings.Format_Docker_Status_Ago(duration);
-
-    private static string Running(string duration) => Strings.Format_Docker_Status_RunningFor(duration);
-
-    [TestCaseSource(nameof(StatusCases))]
-    public void Status_TranslatesContainerState(string status, string expected)
+    private static string Ago(string duration)
     {
-        Assert.That(DockerText.Status(status), Is.EqualTo(expected));
+        return Strings.Format_Docker_Status_Ago(duration);
+    }
+
+    private static string Running(string duration)
+    {
+        return Strings.Format_Docker_Status_RunningFor(duration);
     }
 }

@@ -44,6 +44,12 @@ public interface IScanAutomation
 
     void ApplyScanResult(DirectorySpace result, TimeSpan elapsed, PerformanceTraversal? traversal, ScanNotes notes);
 
+    Task ReturnScanMemoryAsync(DirectorySpace result, bool usedMft, Action<string> reportPhase, CancellationToken cancellationToken);
+
+    Task ScanFromAutomationAsync(string path, CancellationToken cancellationToken);
+
+    Task<ArchiveOutcome> ArchiveFromAutomationAsync(DirectorySpace dir, ArchiveRequest request, CancellationToken cancellationToken);
+
     void ApplyScanResult(DirectorySpace result, TimeSpan elapsed, PerformanceTraversal? traversal, ScanNotes notes, DriveCapacity? driveCapacity)
     {
         ApplyScanResult(result, elapsed, traversal, notes);
@@ -54,10 +60,4 @@ public interface IScanAutomation
         ApplyScanResult(result, elapsed, traversal, notes, driveCapacity);
         return true;
     }
-
-    Task ReturnScanMemoryAsync(DirectorySpace result, bool usedMft, Action<string> reportPhase, CancellationToken cancellationToken);
-
-    Task ScanFromAutomationAsync(string path, CancellationToken cancellationToken);
-
-    Task<ArchiveOutcome> ArchiveFromAutomationAsync(DirectorySpace dir, ArchiveRequest request, CancellationToken cancellationToken);
 }

@@ -171,11 +171,11 @@
             <StackPanel Grid.Column="0"
                         Orientation="Horizontal">
                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.GitCompareArrows}"
-                                          Width="20"
-                                          Height="20"
-                                          VerticalAlignment="Center"
-                                          Margin="0,0,10,0"
-                                          Foreground="{DynamicResource Fg.Secondary}" />
+                                  Width="20"
+                                  Height="20"
+                                  VerticalAlignment="Center"
+                                  Margin="0,0,10,0"
+                                  Foreground="{DynamicResource Fg.Secondary}" />
                 <TextBlock Text="{Binding Name}"
                            Style="{StaticResource DialogTitle}"
                            VerticalAlignment="Center" />
@@ -219,10 +219,10 @@
                         AutomationProperties.Name="{Binding CollapseAllText}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Kind="{Binding CollapseAllIconKind}"
-                                                  Width="14"
-                                                  Height="14"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,6,0" />
+                                          Width="14"
+                                          Height="14"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,6,0" />
                         <TextBlock Text="{Binding CollapseAllText}"
                                    VerticalAlignment="Center" />
                     </StackPanel>
@@ -237,10 +237,10 @@
                               AutomationProperties.Name="{x:Static l:Strings.Dialog_Diff_UnifiedName}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Rows3}"
-                                                  Width="14"
-                                                  Height="14"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,6,0" />
+                                          Width="14"
+                                          Height="14"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,6,0" />
                         <TextBlock Text="{x:Static l:Strings.Dialog_Diff_Unified}"
                                    VerticalAlignment="Center" />
                     </StackPanel>
@@ -263,17 +263,18 @@
                            TextTrimming="CharacterEllipsis">
                     <TextBlock.ToolTip>
                         <ToolTip>
-                            <TextBlock Text="{Binding LeftPath, StringFormat={x:Static l:Strings.Dialog_Diff_LeftSideFormat}}" />
+                            <TextBlock
+                                Text="{Binding LeftPath, StringFormat={x:Static l:Strings.Dialog_Diff_LeftSideFormat}}" />
                         </ToolTip>
                     </TextBlock.ToolTip>
                 </TextBlock>
                 <icons:VectorIcon Grid.Column="1"
-                                          Glyph="{x:Static icons:IconKind.ArrowRight}"
-                                          Width="13"
-                                          Height="13"
-                                          VerticalAlignment="Center"
-                                          Margin="10,0"
-                                          Foreground="{DynamicResource Fg.Muted}" />
+                                  Glyph="{x:Static icons:IconKind.ArrowRight}"
+                                  Width="13"
+                                  Height="13"
+                                  VerticalAlignment="Center"
+                                  Margin="10,0"
+                                  Foreground="{DynamicResource Fg.Muted}" />
                 <TextBlock Grid.Column="2"
                            Text="{Binding RightPath}"
                            AutomationProperties.Name="{x:Static l:Strings.Dialog_Diff_RightPathName}"
@@ -281,7 +282,8 @@
                            TextTrimming="CharacterEllipsis">
                     <TextBlock.ToolTip>
                         <ToolTip>
-                            <TextBlock Text="{Binding RightPath, StringFormat={x:Static l:Strings.Dialog_Diff_RightSideFormat}}" />
+                            <TextBlock
+                                Text="{Binding RightPath, StringFormat={x:Static l:Strings.Dialog_Diff_RightSideFormat}}" />
                         </ToolTip>
                     </TextBlock.ToolTip>
                 </TextBlock>
@@ -300,12 +302,12 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <icons:VectorIcon Grid.Column="0"
-                                              Glyph="{x:Static icons:IconKind.Info}"
-                                              Width="14"
-                                              Height="14"
-                                              VerticalAlignment="Top"
-                                              Margin="0,1,8,0"
-                                              Foreground="{DynamicResource State.InfoText}" />
+                                      Glyph="{x:Static icons:IconKind.Info}"
+                                      Width="14"
+                                      Height="14"
+                                      VerticalAlignment="Top"
+                                      Margin="0,1,8,0"
+                                      Foreground="{DynamicResource State.InfoText}" />
                     <TextBlock Grid.Column="1"
                                Text="{Binding Summary}"
                                Style="{StaticResource TextBlock.Subtle}"
@@ -344,11 +346,11 @@
                             Margin="24"
                             Visibility="{Binding LinesUnavailable, Converter={StaticResource BoolToVisibility}}">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.FileQuestionMark}"
-                                              Width="28"
-                                              Height="28"
-                                              HorizontalAlignment="Center"
-                                              Margin="0,0,0,10"
-                                              Foreground="{DynamicResource Fg.Muted}" />
+                                      Width="28"
+                                      Height="28"
+                                      HorizontalAlignment="Center"
+                                      Margin="0,0,0,10"
+                                      Foreground="{DynamicResource Fg.Muted}" />
                     <TextBlock Text="{x:Static l:Strings.Dialog_Diff_SideBySideUnavailable}"
                                Style="{StaticResource TextBlock.Subtle}"
                                HorizontalAlignment="Center" />
@@ -448,17 +450,17 @@
                                     ToolTip="{x:Static l:Strings.Dialog_Diff_ExpandGapTip}">
                                 <StackPanel Orientation="Horizontal"
                                             HorizontalAlignment="Center">
-                                    <icons:VectorIcon
-                                        Glyph="{x:Static icons:IconKind.UnfoldVertical}"
-                                        Width="13"
-                                        Height="13"
-                                        VerticalAlignment="Center"
-                                        Margin="0,0,6,0"
-                                        Foreground="{DynamicResource Fg.Muted}" />
-                                    <TextBlock Text="{Binding Count, StringFormat={x:Static l:Strings.Dialog_Diff_HiddenLinesFormat}}"
-                                               FontSize="{DynamicResource Font.Size.Caption}"
-                                               Foreground="{DynamicResource Fg.Muted}"
-                                               VerticalAlignment="Center" />
+                                    <icons:VectorIcon Glyph="{x:Static icons:IconKind.UnfoldVertical}"
+                                                      Width="13"
+                                                      Height="13"
+                                                      VerticalAlignment="Center"
+                                                      Margin="0,0,6,0"
+                                                      Foreground="{DynamicResource Fg.Muted}" />
+                                    <TextBlock
+                                        Text="{Binding Count, StringFormat={x:Static l:Strings.Dialog_Diff_HiddenLinesFormat}}"
+                                        FontSize="{DynamicResource Font.Size.Caption}"
+                                        Foreground="{DynamicResource Fg.Muted}"
+                                        VerticalAlignment="Center" />
                                 </StackPanel>
                             </Button>
                         </DataTemplate>

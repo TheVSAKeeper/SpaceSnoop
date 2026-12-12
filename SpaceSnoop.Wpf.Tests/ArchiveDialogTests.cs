@@ -1,5 +1,4 @@
 ﻿using KeepShell.Bootstrap;
-using KeepShell.Services;
 using KeepShell.Testing;
 using Microsoft.Extensions.Logging.Abstractions;
 using SpaceSnoop.Core;
@@ -7,8 +6,6 @@ using SpaceSnoop.Core.Domain;
 using SpaceSnoop.Wpf.Bootstrap;
 using SpaceSnoop.Wpf.ViewModels.Dialogs;
 using SpaceSnoop.Wpf.ViewModels.Scan;
-using SpaceSnoop.Wpf.ViewModels.Settings;
-using SpaceSnoop.Wpf.ViewModels.Sync;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO.Compression;
@@ -64,6 +61,36 @@ public class ArchiveDialogTests
     }
 
     [Test]
+    public async Task Архивация_корня_папки_и_подкаталога_после_FixAbsolutePath_открывает_диалог()
+    {
+        var (archive, dialogs, roots, rootNode, subNode) = CreateArchiveTargetTree(_source);
+
+        await archive.OpenArchiveDialogAsync(rootNode);
+        await archive.OpenArchiveDialogAsync(subNode);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(rootNode.Space!.Parent, Is.Not.Null);
+            Assert.That(roots, Has.Count.EqualTo(1));
+            Assert.That(dialogs.ShowCount, Is.EqualTo(2));
+        }
+    }
+
+    [Test]
+    public async Task Архивация_устаревшего_или_отсоединённого_узла_не_открывает_диалог()
+    {
+        var (archive, dialogs, roots, rootNode, subNode) = CreateArchiveTargetTree(_source);
+
+        ((DirectorySpace)rootNode.Space!).Remove(subNode.Space!);
+        await archive.OpenArchiveDialogAsync(subNode);
+
+        roots.Clear();
+        await archive.OpenArchiveDialogAsync(rootNode);
+
+        Assert.That(dialogs.ShowCount, Is.Zero);
+    }
+
+    [Test]
     public async Task Выключенное_удаление_не_трогает_ни_оригинал_ни_признак_отказа()
     {
         var dialog = Dialog(deleteOriginal: false);
@@ -77,6 +104,103 @@ public class ArchiveDialogTests
             Assert.That(dialog.HasErrors, Is.False);
             Assert.That(dialog.CreatedArchivePath, Is.EqualTo(_target));
             Assert.That(File.Exists(_target), Is.True);
+        }
+    }
+
+    [Test]
+    [Apartment(ApartmentState.STA)]
+    public void Метаданные_архива_читаются_в_фоне_и_не_блокируют_диспетчер_WPF()
+    {
+        var dispatcher = Dispatcher.CurrentDispatcher;
+        var uiThreadId = Environment.CurrentManagedThreadId;
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
+
+        try
+        {
+            using var readerEntered = new ManualResetEventSlim(false);
+            using var allowRead = new ManualResetEventSlim(false);
+            var readerThreadId = 0;
+
+            var dialog = Dialog(
+                false,
+                readArchiveMetadata: path =>
+                {
+                    readerThreadId = Environment.CurrentManagedThreadId;
+                    readerEntered.Set();
+
+                    if (!allowRead.Wait(TimeSpan.FromSeconds(10)))
+                    {
+                        throw new TimeoutException("Таймаут ожидания чтения метаданных архива.");
+                    }
+
+                    return ArchiveProgressDialogViewModel.ReadArchiveMetadata(path);
+                });
+
+            var run = dialog.StartCommand.ExecuteAsync(null);
+            Assert.That(readerEntered.Wait(TimeSpan.FromSeconds(10)), Is.True);
+
+            var dispatcherResponded = false;
+            var probeFrame = new DispatcherFrame();
+            _ = dispatcher.BeginInvoke(
+                DispatcherPriority.Normal,
+                () =>
+                {
+                    dispatcherResponded = true;
+                    probeFrame.Continue = false;
+                });
+
+            Dispatcher.PushFrame(probeFrame);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(dispatcherResponded, Is.True);
+                Assert.That(run.IsCompleted, Is.False);
+                Assert.That(readerThreadId, Is.Not.EqualTo(uiThreadId));
+            }
+
+            allowRead.Set();
+
+            var completionFrame = new DispatcherFrame();
+            _ = run.ContinueWith(
+                _ => dispatcher.BeginInvoke(() => completionFrame.Continue = false),
+                TaskScheduler.Default);
+
+            if (!run.IsCompleted)
+            {
+                Dispatcher.PushFrame(completionFrame);
+            }
+
+            run.GetAwaiter().GetResult();
+
+            Assert.That(dialog.CreatedArchive, Is.Not.Null);
+            var expectedMetadata = dialog.CreatedArchive!.Value;
+            var expectedName = Path.GetFileName(_target);
+
+            File.Delete(_target);
+
+            var settings = new MemorySettings();
+            var nodeFactory = new ScanNodeFactory(new(settings), new(settings), new FakeShellLauncher());
+            var rootSpace = new DirectorySpace(_root, null, DateTime.Now, DateTime.Now);
+            var sourceSpace = new DirectorySpace("source", rootSpace, DateTime.Now, DateTime.Now);
+            rootSpace.Add(sourceSpace);
+            ObservableCollection<ScanNodeViewModel> roots = [nodeFactory.CreateRoot(rootSpace, new(), null)];
+
+            var added = ScanTreeEditor.AddArchiveToTree(roots, sourceSpace, expectedMetadata);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(added, Is.True);
+                var addedFile = rootSpace.Files.Single(f => f.Name == expectedName);
+                Assert.That(addedFile.TotalSize, Is.EqualTo(expectedMetadata.Length));
+                Assert.That(addedFile.CreationDate, Is.EqualTo(expectedMetadata.CreationTime).Within(TimeSpan.FromMilliseconds(1)));
+                Assert.That(addedFile.LastAccessTime, Is.EqualTo(expectedMetadata.LastAccessTime).Within(TimeSpan.FromMilliseconds(1)));
+                Assert.That(roots[0].Children.Select(static c => c.Name), Does.Contain(expectedName));
+            }
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
         }
     }
 
@@ -97,71 +221,6 @@ public class ArchiveDialogTests
             Assert.That(dialog.HasErrors, Is.True);
             Assert.That(dialog.StatusText, Does.Contain("покрыт не полностью"));
             Assert.That(dialog.CreatedArchivePath, Is.EqualTo(_target));
-        }
-    }
-
-    [Test]
-    public async Task Ссылка_внутри_каталога_даёт_отказ_покрытия_и_сохраняет_оригинал()
-    {
-        var outside = Path.Combine(_root, "outside");
-        Directory.CreateDirectory(outside);
-        await File.WriteAllTextAsync(Path.Combine(outside, "ext.txt"), "external");
-
-        var junction = Path.Combine(_source, "link");
-        Assert.That(CreateJunction(junction, outside), Is.True);
-
-        var dialog = Dialog(deleteOriginal: true);
-
-        await dialog.StartCommand.ExecuteAsync(null);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(dialog.OriginalDeleted, Is.False);
-            Assert.That(Directory.Exists(_source), Is.True);
-            Assert.That(Directory.Exists(junction), Is.True);
-            Assert.That(File.Exists(_target), Is.True);
-            Assert.That(dialog.HasErrors, Is.True);
-            Assert.That(dialog.StatusText, Does.Contain("покрыт не полностью").And.Contain("точка повторного разбора"));
-        }
-    }
-
-    [Test]
-    public async Task Упаковка_объединяет_обновления_прогресса_и_показывает_полный_счёт()
-    {
-        const int added = 30;
-
-        for (var index = 0; index < added; index++)
-        {
-            await File.WriteAllTextAsync(Path.Combine(_source, $"file{index}.txt"), "data");
-        }
-
-        var dialog = Dialog(deleteOriginal: false);
-        var updates = 0;
-        dialog.PropertyChanged += (_, arguments) =>
-        {
-            if (arguments.PropertyName == nameof(dialog.CountText))
-            {
-                updates++;
-            }
-        };
-
-        var previous = SynchronizationContext.Current;
-        SynchronizationContext.SetSynchronizationContext(new InlineSynchronizationContext());
-
-        try
-        {
-            await dialog.StartCommand.ExecuteAsync(null);
-        }
-        finally
-        {
-            SynchronizationContext.SetSynchronizationContext(previous);
-        }
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(updates, Is.Positive.And.LessThan(added / 2));
-            Assert.That(dialog.CountText, Is.EqualTo("32 / 32"));
-            Assert.That(dialog.CountLabel, Is.EqualTo("Упаковано"));
         }
     }
 
@@ -263,6 +322,108 @@ public class ArchiveDialogTests
         }
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Сверка_покрытия_пустого_каталога_и_нулевых_файлов_не_делит_на_ноль(bool emptyDirectory)
+    {
+        File.Delete(Path.Combine(_source, "a.txt"));
+        File.Delete(Path.Combine(_source, "nested", "b.txt"));
+
+        if (!emptyDirectory)
+        {
+            await File.WriteAllBytesAsync(Path.Combine(_source, "zero1.bin"), []);
+            await File.WriteAllBytesAsync(Path.Combine(_source, "nested", "zero2.bin"), []);
+        }
+
+        var dialog = Dialog(true, (_, _) => { });
+
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(new InlineSynchronizationContext());
+
+        try
+        {
+            await dialog.StartCommand.ExecuteAsync(null);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(dialog.OriginalDeleted, Is.True);
+            Assert.That(dialog.HasErrors, Is.False);
+            Assert.That(dialog.IsIndeterminate, Is.False);
+            Assert.That(dialog.ProgressValue, Is.EqualTo(1d));
+            Assert.That(dialog.CountText, Is.EqualTo(emptyDirectory ? "0 / 0" : "2 / 2"));
+        }
+    }
+
+    [Test]
+    public async Task Ссылка_внутри_каталога_даёт_отказ_покрытия_и_сохраняет_оригинал()
+    {
+        var outside = Path.Combine(_root, "outside");
+        Directory.CreateDirectory(outside);
+        await File.WriteAllTextAsync(Path.Combine(outside, "ext.txt"), "external");
+
+        var junction = Path.Combine(_source, "link");
+        Assert.That(CreateJunction(junction, outside), Is.True);
+
+        var dialog = Dialog(deleteOriginal: true);
+
+        await dialog.StartCommand.ExecuteAsync(null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(dialog.OriginalDeleted, Is.False);
+            Assert.That(Directory.Exists(_source), Is.True);
+            Assert.That(Directory.Exists(junction), Is.True);
+            Assert.That(File.Exists(_target), Is.True);
+            Assert.That(dialog.HasErrors, Is.True);
+            Assert.That(dialog.StatusText, Does.Contain("покрыт не полностью").And.Contain("точка повторного разбора"));
+        }
+    }
+
+    [Test]
+    public async Task Упаковка_объединяет_обновления_прогресса_и_показывает_полный_счёт()
+    {
+        const int added = 30;
+
+        for (var index = 0; index < added; index++)
+        {
+            await File.WriteAllTextAsync(Path.Combine(_source, $"file{index}.txt"), "data");
+        }
+
+        var dialog = Dialog(deleteOriginal: false);
+        var updates = 0;
+        dialog.PropertyChanged += (_, arguments) =>
+        {
+            if (arguments.PropertyName == nameof(dialog.CountText))
+            {
+                updates++;
+            }
+        };
+
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(new InlineSynchronizationContext());
+
+        try
+        {
+            await dialog.StartCommand.ExecuteAsync(null);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(updates, Is.Positive.And.LessThan(added / 2));
+            Assert.That(dialog.CountText, Is.EqualTo("32 / 32"));
+            Assert.That(dialog.CountLabel, Is.EqualTo("Упаковано"));
+        }
+    }
+
     [Test]
     public async Task Успешная_сверка_и_удаление_переключают_индикатор_в_неопределённый_режим_на_время_корзины()
     {
@@ -275,8 +436,8 @@ public class ArchiveDialogTests
 
         ArchiveProgressDialogViewModel? dialog = null;
         dialog = Dialog(
-            deleteOriginal: true,
-            deleteDirectory: (_, _) =>
+            true,
+            (_, _) =>
             {
                 deleteCalls++;
                 indeterminateDuringDelete = dialog!.IsIndeterminate;
@@ -316,169 +477,6 @@ public class ArchiveDialogTests
         }
     }
 
-    [TestCase(true)]
-    [TestCase(false)]
-    public async Task Сверка_покрытия_пустого_каталога_и_нулевых_файлов_не_делит_на_ноль(bool emptyDirectory)
-    {
-        File.Delete(Path.Combine(_source, "a.txt"));
-        File.Delete(Path.Combine(_source, "nested", "b.txt"));
-
-        if (!emptyDirectory)
-        {
-            await File.WriteAllBytesAsync(Path.Combine(_source, "zero1.bin"), []);
-            await File.WriteAllBytesAsync(Path.Combine(_source, "nested", "zero2.bin"), []);
-        }
-
-        var dialog = Dialog(deleteOriginal: true, deleteDirectory: (_, _) => { });
-
-        var previous = SynchronizationContext.Current;
-        SynchronizationContext.SetSynchronizationContext(new InlineSynchronizationContext());
-
-        try
-        {
-            await dialog.StartCommand.ExecuteAsync(null);
-        }
-        finally
-        {
-            SynchronizationContext.SetSynchronizationContext(previous);
-        }
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(dialog.OriginalDeleted, Is.True);
-            Assert.That(dialog.HasErrors, Is.False);
-            Assert.That(dialog.IsIndeterminate, Is.False);
-            Assert.That(dialog.ProgressValue, Is.EqualTo(1d));
-            Assert.That(dialog.CountText, Is.EqualTo(emptyDirectory ? "0 / 0" : "2 / 2"));
-        }
-    }
-
-    [Test]
-    [Apartment(ApartmentState.STA)]
-    public void Метаданные_архива_читаются_в_фоне_и_не_блокируют_диспетчер_WPF()
-    {
-        var dispatcher = Dispatcher.CurrentDispatcher;
-        var uiThreadId = Environment.CurrentManagedThreadId;
-        var previous = SynchronizationContext.Current;
-        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
-
-        try
-        {
-            using var readerEntered = new ManualResetEventSlim(false);
-            using var allowRead = new ManualResetEventSlim(false);
-            var readerThreadId = 0;
-
-            var dialog = Dialog(
-                deleteOriginal: false,
-                readArchiveMetadata: path =>
-                {
-                    readerThreadId = Environment.CurrentManagedThreadId;
-                    readerEntered.Set();
-
-                    if (!allowRead.Wait(TimeSpan.FromSeconds(10)))
-                    {
-                        throw new TimeoutException("Таймаут ожидания чтения метаданных архива.");
-                    }
-
-                    return ArchiveProgressDialogViewModel.ReadArchiveMetadata(path);
-                });
-
-            var run = dialog.StartCommand.ExecuteAsync(null);
-            Assert.That(readerEntered.Wait(TimeSpan.FromSeconds(10)), Is.True);
-
-            var dispatcherResponded = false;
-            var probeFrame = new DispatcherFrame();
-            _ = dispatcher.BeginInvoke(
-                DispatcherPriority.Normal,
-                () =>
-                {
-                    dispatcherResponded = true;
-                    probeFrame.Continue = false;
-                });
-            Dispatcher.PushFrame(probeFrame);
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(dispatcherResponded, Is.True);
-                Assert.That(run.IsCompleted, Is.False);
-                Assert.That(readerThreadId, Is.Not.EqualTo(uiThreadId));
-            }
-
-            allowRead.Set();
-
-            var completionFrame = new DispatcherFrame();
-            _ = run.ContinueWith(
-                _ => dispatcher.BeginInvoke(() => completionFrame.Continue = false),
-                TaskScheduler.Default);
-
-            if (!run.IsCompleted)
-            {
-                Dispatcher.PushFrame(completionFrame);
-            }
-
-            run.GetAwaiter().GetResult();
-
-            Assert.That(dialog.CreatedArchive, Is.Not.Null);
-            var expectedMetadata = dialog.CreatedArchive!.Value;
-            var expectedName = Path.GetFileName(_target);
-
-            File.Delete(_target);
-
-            var settings = new MemorySettings();
-            var nodeFactory = new ScanNodeFactory(new ScanPreferences(settings), new AgentPreferences(settings), new FakeShellLauncher());
-            var rootSpace = new DirectorySpace(_root, null, DateTime.Now, DateTime.Now);
-            var sourceSpace = new DirectorySpace("source", rootSpace, DateTime.Now, DateTime.Now);
-            rootSpace.Add(sourceSpace);
-            ObservableCollection<ScanNodeViewModel> roots = [nodeFactory.CreateRoot(rootSpace, new(), null)];
-
-            var added = ScanTreeEditor.AddArchiveToTree(roots, sourceSpace, expectedMetadata);
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(added, Is.True);
-                var addedFile = rootSpace.Files.Single(f => f.Name == expectedName);
-                Assert.That(addedFile.TotalSize, Is.EqualTo(expectedMetadata.Length));
-                Assert.That(addedFile.CreationDate, Is.EqualTo(expectedMetadata.CreationTime).Within(TimeSpan.FromMilliseconds(1)));
-                Assert.That(addedFile.LastAccessTime, Is.EqualTo(expectedMetadata.LastAccessTime).Within(TimeSpan.FromMilliseconds(1)));
-                Assert.That(roots[0].Children.Select(static c => c.Name), Does.Contain(expectedName));
-            }
-        }
-        finally
-        {
-            SynchronizationContext.SetSynchronizationContext(previous);
-        }
-    }
-
-    [Test]
-    public async Task Архивация_корня_папки_и_подкаталога_после_FixAbsolutePath_открывает_диалог()
-    {
-        var (archive, dialogs, roots, rootNode, subNode) = CreateArchiveTargetTree(_source);
-
-        await archive.OpenArchiveDialogAsync(rootNode);
-        await archive.OpenArchiveDialogAsync(subNode);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(rootNode.Space!.Parent, Is.Not.Null);
-            Assert.That(roots, Has.Count.EqualTo(1));
-            Assert.That(dialogs.ShowCount, Is.EqualTo(2));
-        }
-    }
-
-    [Test]
-    public async Task Архивация_устаревшего_или_отсоединённого_узла_не_открывает_диалог()
-    {
-        var (archive, dialogs, roots, rootNode, subNode) = CreateArchiveTargetTree(_source);
-
-        ((DirectorySpace)rootNode.Space!).Remove(subNode.Space!);
-        await archive.OpenArchiveDialogAsync(subNode);
-
-        roots.Clear();
-        await archive.OpenArchiveDialogAsync(rootNode);
-
-        Assert.That(dialogs.ShowCount, Is.Zero);
-    }
-
     private static (
         ScanArchiveViewModel Archive,
         NoopDialogs Dialogs,
@@ -489,8 +487,8 @@ public class ArchiveDialogTests
         ISettingsStore settings = new MemorySettings();
         var dialogs = new NoopDialogs();
         var uiDispatcher = new FakeUiDispatcher();
-        var nodeFactory = new ScanNodeFactory(new ScanPreferences(settings), new AgentPreferences(settings), new FakeShellLauncher());
-        var rootSpace = new DiskSpaceCalculator().Calculate(new DirectoryInfo(sourcePath));
+        var nodeFactory = new ScanNodeFactory(new(settings), new(settings), new FakeShellLauncher());
+        var rootSpace = new DiskSpaceCalculator().Calculate(new(sourcePath));
         ObservableCollection<ScanNodeViewModel> roots = [nodeFactory.CreateRoot(rootSpace, new(), null)];
         var rootNode = roots[0];
         rootNode.EnsureLoaded();
@@ -501,7 +499,7 @@ public class ArchiveDialogTests
         var marks = new ScanMarksViewModel(
             dialogs,
             null!,
-            new OperationPreferences(settings),
+            new(settings),
             NullLogger.Instance,
             nodeFactory,
             roots,
@@ -518,11 +516,13 @@ public class ArchiveDialogTests
             () =>
             {
             });
+
         var factory = new ArchiveProgressDialogFactory(
-            new ArchiveService(),
-            new OperationPreferences(settings),
+            new(),
+            new(settings),
             uiDispatcher,
             NullLogger<ArchiveProgressDialogViewModel>.Instance);
+
         var archive = new ScanArchiveViewModel(
             factory,
             dialogs,

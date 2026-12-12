@@ -1,6 +1,5 @@
 ﻿using KeepShell.Bootstrap;
 using KeepShell.Testing;
-using KeepShell.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using SpaceSnoop.Core.Domain;
 using SpaceSnoop.Wpf.Bootstrap;
@@ -98,7 +97,7 @@ public class ScanExportTests
             Assert.That(_scan.IsExporting, Is.False);
             Assert.That(_scan.IsBusy, Is.False);
             Assert.That(_scan.StatusCaption, Is.Null);
-            Assert.That(((IPageStatus)_scan).CancelCommand?.CanExecute(null), Is.False);
+            Assert.That(_scan.CancelCommand?.CanExecute(null), Is.False);
             Assert.That(_scan.ExportFullScanCommand.CanExecute(null), Is.True);
         }
     }
@@ -138,7 +137,7 @@ public class ScanExportTests
 
                 if (viaPageStatus)
                 {
-                    ((IPageStatus)_scan).CancelCommand!.Execute(null);
+                    _scan.CancelCommand!.Execute(null);
                 }
                 else
                 {
@@ -165,7 +164,7 @@ public class ScanExportTests
             Assert.That(_scan.IsExporting, Is.False);
             Assert.That(_scan.IsBusy, Is.False);
             Assert.That(_scan.StatusCaption, Is.Null);
-            Assert.That(((IPageStatus)_scan).CancelCommand?.CanExecute(null), Is.False);
+            Assert.That(_scan.CancelCommand?.CanExecute(null), Is.False);
             Assert.That(_scan.CancelFullScanExportCommand.CanExecute(null), Is.False);
             Assert.That(_shell.IsNavigationLocked, Is.False);
             Assert.That(_shell.TryNavigate(SectionKey.Logs), Is.True);
@@ -204,7 +203,7 @@ public class ScanExportTests
             Assert.That(_scan.IsExporting, Is.False);
             Assert.That(_scan.IsBusy, Is.False);
             Assert.That(_scan.StatusCaption, Is.Null);
-            Assert.That(((IPageStatus)_scan).CancelCommand?.CanExecute(null), Is.False);
+            Assert.That(_scan.CancelCommand?.CanExecute(null), Is.False);
         }
     }
 

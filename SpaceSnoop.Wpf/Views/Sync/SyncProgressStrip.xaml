@@ -65,12 +65,12 @@
                 </Grid.ColumnDefinitions>
 
                 <icons:VectorIcon Grid.Column="0"
-                                          Glyph="{x:Static icons:IconKind.RefreshCw}"
-                                          Width="14"
-                                          Height="14"
-                                          VerticalAlignment="Center"
-                                          Margin="0,0,9,0"
-                                          Foreground="{DynamicResource Accent.Text}" />
+                                  Glyph="{x:Static icons:IconKind.RefreshCw}"
+                                  Width="14"
+                                  Height="14"
+                                  VerticalAlignment="Center"
+                                  Margin="0,0,9,0"
+                                  Foreground="{DynamicResource Accent.Text}" />
                 <TextBlock Grid.Column="1"
                            Text="{Binding ProgressDetail}"
                            Style="{StaticResource TextBlock.Subtle}"
@@ -132,10 +132,10 @@
                         AutomationProperties.Name="{x:Static l:Strings.Overview_StopName}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.X}"
-                                                  Width="12"
-                                                  Height="12"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,6,0" />
+                                          Width="12"
+                                          Height="12"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,6,0" />
                         <TextBlock Text="{x:Static l:Strings.Overview_Stop}"
                                    VerticalAlignment="Center" />
                     </StackPanel>

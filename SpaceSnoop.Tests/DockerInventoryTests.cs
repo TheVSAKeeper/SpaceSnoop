@@ -1,4 +1,5 @@
 ﻿using SpaceSnoop.Core.Docker;
+using SpaceSnoop.Core.Localization;
 
 namespace SpaceSnoop.Tests;
 
@@ -63,10 +64,9 @@ public class DockerInventoryTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(image.Detail, Is.EqualTo(Core.Localization.Strings.Format_Docker_Status_Ago(
-                Core.Localization.Strings.Format_Docker_Unit_Hour(2))));
-            var stoppedAgo = Core.Localization.Strings.Format_Docker_Status_Ago(Core.Localization.Strings.Format_Docker_Unit_Day(2));
-            Assert.That(container.Detail, Is.EqualTo($"{Core.Localization.Strings.Docker_Status_Stopped} (137), {stoppedAgo}"));
+            Assert.That(image.Detail, Is.EqualTo(Strings.Format_Docker_Status_Ago(Strings.Format_Docker_Unit_Hour(2))));
+            var stoppedAgo = Strings.Format_Docker_Status_Ago(Strings.Format_Docker_Unit_Day(2));
+            Assert.That(container.Detail, Is.EqualTo($"{Strings.Docker_Status_Stopped} (137), {stoppedAgo}"));
         }
     }
 

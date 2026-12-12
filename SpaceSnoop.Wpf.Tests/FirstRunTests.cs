@@ -1,5 +1,4 @@
 ﻿using KeepShell.Bootstrap;
-using KeepShell.Services;
 using KeepShell.Testing;
 using KeepShell.Updates;
 using KeepShell.Updates.Wpf;
@@ -10,7 +9,6 @@ using SpaceSnoop.Wpf.Bootstrap.Storage;
 using SpaceSnoop.Wpf.ViewModels;
 using SpaceSnoop.Wpf.ViewModels.Dialogs;
 using SpaceSnoop.Wpf.ViewModels.Scan;
-using SpaceSnoop.Wpf.ViewModels.Settings;
 using SpaceSnoop.Wpf.ViewModels.Sync;
 
 namespace SpaceSnoop.Wpf.Tests;
@@ -53,6 +51,45 @@ public class FirstRunTests
     }
 
     [Test]
+    public void Выбор_стратегии_удаления_в_карточке_синхронизируется_с_настройками_и_игнорирует_сброс_в_null()
+    {
+        var settings = PendingSettings();
+        var operations = new OperationPreferences(settings);
+        var card = Card(settings, true, () => Task.FromResult(false), operations);
+        var changed = new List<string?>();
+        card.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        Assert.That(card.SelectedDeleteModeOption.Value, Is.EqualTo(DeleteMode.RecycleBin));
+
+        card.SelectedDeleteModeOption = card.DeleteModeOptions.First(static option => option.Value == DeleteMode.Permanent);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(operations.DeleteMode, Is.EqualTo(DeleteMode.Permanent));
+            Assert.That(((ISettingsStore)settings).GetEnum(SettingsKeys.DeleteMode, DeleteMode.RecycleBin), Is.EqualTo(DeleteMode.Permanent));
+        }
+
+        changed.Clear();
+        card.SelectedDeleteModeOption = null!;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(operations.DeleteMode, Is.EqualTo(DeleteMode.Permanent));
+            Assert.That(card.SelectedDeleteModeOption.Value, Is.EqualTo(DeleteMode.Permanent));
+            Assert.That(changed, Does.Contain(nameof(FirstRunViewModel.SelectedDeleteModeOption)));
+        }
+
+        changed.Clear();
+        operations.DeleteMode = DeleteMode.RecycleBin;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(card.SelectedDeleteModeOption.Value, Is.EqualTo(DeleteMode.RecycleBin));
+            Assert.That(changed, Does.Contain(nameof(FirstRunViewModel.SelectedDeleteModeOption)));
+        }
+    }
+
+    [Test]
     public void Галки_карточки_пишут_те_же_настройки_что_и_раздел_настроек()
     {
         var settings = PendingSettings();
@@ -66,6 +103,29 @@ public class FirstRunTests
             Assert.That(((ISettingsStore)settings).GetBool(SettingsKeys.ScanMftEnabled), Is.True);
             Assert.That(((ISettingsStore)settings).GetBool(UpdateSetup.SettingsKeys.AutomaticCheckEnabled, true), Is.False);
             Assert.That(card.IsVisible, Is.True);
+        }
+    }
+
+    [Test]
+    public void Готово_в_карточке_сохраняет_выбранные_настройки_и_снимает_отметку()
+    {
+        var settings = PendingSettings();
+        var operations = new OperationPreferences(settings);
+        var card = Card(settings, true, () => Task.FromResult(false), operations);
+
+        card.FastScan = true;
+        card.SelectedDeleteModeOption = card.DeleteModeOptions.First(static option => option.Value == DeleteMode.Permanent);
+        card.CheckUpdates = false;
+
+        card.DismissCommand.Execute(null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(card.IsVisible, Is.False);
+            Assert.That(((ISettingsStore)settings).GetBool(SettingsKeys.WelcomePending, true), Is.False);
+            Assert.That(((ISettingsStore)settings).GetBool(SettingsKeys.ScanMftEnabled), Is.True);
+            Assert.That(((ISettingsStore)settings).GetEnum(SettingsKeys.DeleteMode, DeleteMode.RecycleBin), Is.EqualTo(DeleteMode.Permanent));
+            Assert.That(((ISettingsStore)settings).GetBool(UpdateSetup.SettingsKeys.AutomaticCheckEnabled, true), Is.False);
         }
     }
 
@@ -99,6 +159,35 @@ public class FirstRunTests
         }
 
         Assert.That(Card(settings, false, () => Task.FromResult(false)).IsVisible, Is.EqualTo(expected));
+    }
+
+    [TestCase(true, StartupAdminMode.Ask, TestName = "Старый ключ wpf.startup.admin_warning = true мигрирует в Ask")]
+    [TestCase(false, StartupAdminMode.WithoutAdmin, TestName = "Старый ключ wpf.startup.admin_warning = false мигрирует в WithoutAdmin")]
+    public void Миграция_булева_ключа_предупреждения_о_правах(bool legacyValue, StartupAdminMode expectedMode)
+    {
+        ISettingsStore settings = new MemorySettings();
+        settings.SetBool(SettingsKeys.WarnIfNotAdmin, legacyValue);
+
+        var shell = new ShellPreferences(settings);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(shell.StartupAdmin, Is.EqualTo(expectedMode));
+            Assert.That(settings.GetEnum(SettingsKeys.StartupAdmin, StartupAdminMode.None), Is.EqualTo(expectedMode));
+            Assert.That(settings.GetStringValue(SettingsKeys.WarnIfNotAdmin), Is.Empty);
+        }
+    }
+
+    [TestCase("None")]
+    [TestCase("0")]
+    public void Нулевое_значение_политики_запуска_заменяется_значением_по_умолчанию(string rawValue)
+    {
+        ISettingsStore settings = new MemorySettings();
+        settings.SetValue(SettingsKeys.StartupAdmin, rawValue);
+
+        var shell = new ShellPreferences(settings);
+
+        Assert.That(shell.StartupAdmin, Is.EqualTo(AppDefaults.StartupAdminDefault));
     }
 
     [TestCase(0, false, StartupAdminMode.Ask, 0, TestName = "«Не перезапускать» без галки – спросит и в следующий раз")]
@@ -163,35 +252,6 @@ public class FirstRunTests
         }
     }
 
-    [TestCase(true, StartupAdminMode.Ask, TestName = "Старый ключ wpf.startup.admin_warning = true мигрирует в Ask")]
-    [TestCase(false, StartupAdminMode.WithoutAdmin, TestName = "Старый ключ wpf.startup.admin_warning = false мигрирует в WithoutAdmin")]
-    public void Миграция_булева_ключа_предупреждения_о_правах(bool legacyValue, StartupAdminMode expectedMode)
-    {
-        ISettingsStore settings = new MemorySettings();
-        settings.SetBool(SettingsKeys.WarnIfNotAdmin, legacyValue);
-
-        var shell = new ShellPreferences(settings);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(shell.StartupAdmin, Is.EqualTo(expectedMode));
-            Assert.That(settings.GetEnum(SettingsKeys.StartupAdmin, StartupAdminMode.None), Is.EqualTo(expectedMode));
-            Assert.That(settings.GetStringValue(SettingsKeys.WarnIfNotAdmin), Is.Empty);
-        }
-    }
-
-    [TestCase("None")]
-    [TestCase("0")]
-    public void Нулевое_значение_политики_запуска_заменяется_значением_по_умолчанию(string rawValue)
-    {
-        ISettingsStore settings = new MemorySettings();
-        settings.SetValue(SettingsKeys.StartupAdmin, rawValue);
-
-        var shell = new ShellPreferences(settings);
-
-        Assert.That(shell.StartupAdmin, Is.EqualTo(AppDefaults.StartupAdminDefault));
-    }
-
     [Test]
     public async Task Отказ_в_UAC_при_постоянном_запуске_от_администратора_показывает_предупреждение_без_повторного_вопроса()
     {
@@ -213,7 +273,7 @@ public class FirstRunTests
             },
             notifier);
 
-        await prompt.RunAsync(isElevated: false, welcomePending: false, elevationRefused: true);
+        await prompt.RunAsync(false, false, true);
 
         using (Assert.EnterMultipleScope())
         {
@@ -222,7 +282,11 @@ public class FirstRunTests
             Assert.That(shell.StartupAdmin, Is.EqualTo(StartupAdminMode.AlwaysAdmin));
             Assert.That(
                 toasts.Toasts.Select(static toast => (toast.Message, toast.Severity)),
-                Is.EqualTo(new[] { (AdminRestartPrompt.RefusedMessage, StatusSeverity.Warning) }));
+                Is.EqualTo(
+                    new[]
+                    {
+                        (AdminRestartPrompt.RefusedMessage, StatusSeverity.Warning),
+                    }));
         }
     }
 
@@ -271,7 +335,7 @@ public class FirstRunTests
         {
             File.WriteAllText(Path.Combine(exe, TomlSettingsFile.LegacyFileName), $"{SettingsKeys.FontScale} 1.25\n");
 
-            var useAppData = AppStorage.Resolve(exe, appData, isPortableBuild: false);
+            var useAppData = AppStorage.Resolve(exe, appData, false);
             var dataDirectory = useAppData ? appData : exe;
             var freshProfile = !AppStorage.HasSettings(dataDirectory);
 
@@ -327,13 +391,14 @@ public class FirstRunTests
 
         var options = UpdateSetup.CreateOptions();
         var updateSettings = new SettingsStoreUpdateSettings(settings, options, UpdateSetup.SettingsKeys);
-        var env = new UpdateEnvironment(UpdateKind.SingleFile, false, new Version(2, 8, 93), 10, @"C:\app\SpaceSnoop.exe", "x64");
+        var env = new UpdateEnvironment(UpdateKind.SingleFile, false, new(2, 8, 93), 10, @"C:\app\SpaceSnoop.exe", "x64");
         var source = new CountingReleaseSource();
         var coordinator = new UpdateCoordinator(
-            new UpdateChecker(source, env, options.Check),
-            new SingleFileSwapInstaller(new UpdateDownloader(source), env),
+            new(source, env, options.Check),
+            new SingleFileSwapInstaller(new(source), env),
             updateSettings,
             env);
+
         using var service = new UpdateBackgroundService(
             coordinator,
             env,
@@ -344,6 +409,37 @@ public class FirstRunTests
         await service.RunIterationAsync(CancellationToken.None);
 
         Assert.That(source.Calls > 0, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void Пропуск_карточки_возвращает_исходные_настройки_и_снимает_отметку()
+    {
+        var settings = PendingSettings();
+        var operations = new OperationPreferences(settings);
+        var card = Card(settings, true, () => Task.FromResult(false), operations);
+
+        var initialFastScan = card.FastScan;
+        var initialDeleteMode = card.SelectedDeleteModeOption.Value;
+        var initialUpdates = card.CheckUpdates;
+
+        card.FastScan = !initialFastScan;
+        card.SelectedDeleteModeOption = card.DeleteModeOptions.First(static option => option.Value == DeleteMode.Permanent);
+        card.CheckUpdates = !initialUpdates;
+
+        card.SkipCommand.Execute(null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(card.IsVisible, Is.False);
+            Assert.That(((ISettingsStore)settings).GetBool(SettingsKeys.WelcomePending, true), Is.False);
+            Assert.That(card.FastScan, Is.EqualTo(initialFastScan));
+            Assert.That(card.SelectedDeleteModeOption.Value, Is.EqualTo(initialDeleteMode));
+            Assert.That(operations.DeleteMode, Is.EqualTo(initialDeleteMode));
+            Assert.That(card.CheckUpdates, Is.EqualTo(initialUpdates));
+            Assert.That(((ISettingsStore)settings).GetBool(SettingsKeys.ScanMftEnabled), Is.EqualTo(initialFastScan));
+            Assert.That(((ISettingsStore)settings).GetEnum(SettingsKeys.DeleteMode, DeleteMode.RecycleBin), Is.EqualTo(initialDeleteMode));
+            Assert.That(((ISettingsStore)settings).GetBool(UpdateSetup.SettingsKeys.AutomaticCheckEnabled, true), Is.EqualTo(initialUpdates));
+        }
     }
 
     [Test]
@@ -379,7 +475,13 @@ public class FirstRunTests
     [TestCase(false, false, StartupAdminMode.Ask, false, StartupAdminAction.Question, TestName = "Повторный запуск без прав – вопрос о правах")]
     [TestCase(false, false, StartupAdminMode.WithoutAdmin, false, StartupAdminAction.None, TestName = "Повторный запуск в режиме без прав – ни карточки, ни вопроса")]
     [TestCase(false, false, StartupAdminMode.AlwaysAdmin, false, StartupAdminAction.Restart, TestName = "Повторный запуск в режиме всегда с правами – перезапуск")]
-    [TestCase(false, false, StartupAdminMode.AlwaysAdmin, true, StartupAdminAction.None, TestName = "Отказ в UAC при постоянном запуске с правами – продолжение без цикла перезапуска")]
+    [TestCase(
+        false,
+        false,
+        StartupAdminMode.AlwaysAdmin,
+        true,
+        StartupAdminAction.None,
+        TestName = "Отказ в UAC при постоянном запуске с правами – продолжение без цикла перезапуска")]
     [TestCase(true, false, StartupAdminMode.Ask, false, StartupAdminAction.None, TestName = "Повторный запуск от администратора – ни карточки, ни вопроса")]
     [TestCase(true, false, StartupAdminMode.AlwaysAdmin, false, StartupAdminAction.None, TestName = "Запуск уже от администратора в режиме всегда с правами – без перезапуска")]
     public void Решение_на_старте(
@@ -390,99 +492,6 @@ public class FirstRunTests
         StartupAdminAction expected)
     {
         Assert.That(AdminStartupPrompt.Decide(isElevated, welcomePending, mode, elevationRefused), Is.EqualTo(expected));
-    }
-
-    [Test]
-    public void Выбор_стратегии_удаления_в_карточке_синхронизируется_с_настройками_и_игнорирует_сброс_в_null()
-    {
-        var settings = PendingSettings();
-        var operations = new OperationPreferences(settings);
-        var card = Card(settings, true, () => Task.FromResult(false), operations);
-        var changed = new List<string?>();
-        card.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
-
-        Assert.That(card.SelectedDeleteModeOption.Value, Is.EqualTo(DeleteMode.RecycleBin));
-
-        card.SelectedDeleteModeOption = card.DeleteModeOptions.First(static option => option.Value == DeleteMode.Permanent);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(operations.DeleteMode, Is.EqualTo(DeleteMode.Permanent));
-            Assert.That(((ISettingsStore)settings).GetEnum(SettingsKeys.DeleteMode, DeleteMode.RecycleBin), Is.EqualTo(DeleteMode.Permanent));
-        }
-
-        changed.Clear();
-        card.SelectedDeleteModeOption = null!;
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(operations.DeleteMode, Is.EqualTo(DeleteMode.Permanent));
-            Assert.That(card.SelectedDeleteModeOption.Value, Is.EqualTo(DeleteMode.Permanent));
-            Assert.That(changed, Does.Contain(nameof(FirstRunViewModel.SelectedDeleteModeOption)));
-        }
-
-        changed.Clear();
-        operations.DeleteMode = DeleteMode.RecycleBin;
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(card.SelectedDeleteModeOption.Value, Is.EqualTo(DeleteMode.RecycleBin));
-            Assert.That(changed, Does.Contain(nameof(FirstRunViewModel.SelectedDeleteModeOption)));
-        }
-    }
-
-    [Test]
-    public void Пропуск_карточки_возвращает_исходные_настройки_и_снимает_отметку()
-    {
-        var settings = PendingSettings();
-        var operations = new OperationPreferences(settings);
-        var card = Card(settings, true, () => Task.FromResult(false), operations);
-
-        var initialFastScan = card.FastScan;
-        var initialDeleteMode = card.SelectedDeleteModeOption.Value;
-        var initialUpdates = card.CheckUpdates;
-
-        card.FastScan = !initialFastScan;
-        card.SelectedDeleteModeOption = card.DeleteModeOptions.First(static option => option.Value == DeleteMode.Permanent);
-        card.CheckUpdates = !initialUpdates;
-
-        card.SkipCommand.Execute(null);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(card.IsVisible, Is.False);
-            Assert.That(((ISettingsStore)settings).GetBool(SettingsKeys.WelcomePending, true), Is.False);
-            Assert.That(card.FastScan, Is.EqualTo(initialFastScan));
-            Assert.That(card.SelectedDeleteModeOption.Value, Is.EqualTo(initialDeleteMode));
-            Assert.That(operations.DeleteMode, Is.EqualTo(initialDeleteMode));
-            Assert.That(card.CheckUpdates, Is.EqualTo(initialUpdates));
-            Assert.That(((ISettingsStore)settings).GetBool(SettingsKeys.ScanMftEnabled), Is.EqualTo(initialFastScan));
-            Assert.That(((ISettingsStore)settings).GetEnum(SettingsKeys.DeleteMode, DeleteMode.RecycleBin), Is.EqualTo(initialDeleteMode));
-            Assert.That(((ISettingsStore)settings).GetBool(UpdateSetup.SettingsKeys.AutomaticCheckEnabled, true), Is.EqualTo(initialUpdates));
-        }
-    }
-
-    [Test]
-    public void Готово_в_карточке_сохраняет_выбранные_настройки_и_снимает_отметку()
-    {
-        var settings = PendingSettings();
-        var operations = new OperationPreferences(settings);
-        var card = Card(settings, true, () => Task.FromResult(false), operations);
-
-        card.FastScan = true;
-        card.SelectedDeleteModeOption = card.DeleteModeOptions.First(static option => option.Value == DeleteMode.Permanent);
-        card.CheckUpdates = false;
-
-        card.DismissCommand.Execute(null);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(card.IsVisible, Is.False);
-            Assert.That(((ISettingsStore)settings).GetBool(SettingsKeys.WelcomePending, true), Is.False);
-            Assert.That(((ISettingsStore)settings).GetBool(SettingsKeys.ScanMftEnabled), Is.True);
-            Assert.That(((ISettingsStore)settings).GetEnum(SettingsKeys.DeleteMode, DeleteMode.RecycleBin), Is.EqualTo(DeleteMode.Permanent));
-            Assert.That(((ISettingsStore)settings).GetBool(UpdateSetup.SettingsKeys.AutomaticCheckEnabled, true), Is.False);
-        }
     }
 
     private static MemorySettings PendingSettings()
@@ -519,8 +528,14 @@ public class FirstRunTests
             return Task.FromResult<IReadOnlyList<ReleaseInfo>>([]);
         }
 
-        public Task<string?> DownloadTextAsync(string url, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+        public Task<string?> DownloadTextAsync(string url, CancellationToken cancellationToken)
+        {
+            return Task.FromResult<string?>(null);
+        }
 
-        public Task DownloadFileAsync(string url, string destinationPath, IProgress<int>? progress, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task DownloadFileAsync(string url, string destinationPath, IProgress<int>? progress, CancellationToken cancellationToken)
+        {
+            return Task.CompletedTask;
+        }
     }
 }

@@ -34,6 +34,16 @@ public class ReparsePointRootTests
     }
 
     [Test]
+    public void DescribeRootRefusal_разрешает_корень_UNC_шары_без_проверки_FindFirstFile()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(DiskSpaceCalculator.DescribeRootRefusal(new(@"\\server\share")), Is.Null);
+            Assert.That(DiskSpaceCalculator.DescribeRootRefusal(new(@"\\server\share\")), Is.Null);
+        }
+    }
+
+    [Test]
     public void TryGetTagByHandle_читает_тег_точки_через_FileAttributeTagInfo()
     {
         var target = Directory.CreateDirectory(Path.Combine(_tempDir, "target")).FullName;
@@ -59,16 +69,6 @@ public class ReparsePointRootTests
         {
             Assert.That(found, Is.False);
             Assert.That(tag, Is.EqualTo(0u));
-        }
-    }
-
-    [Test]
-    public void DescribeRootRefusal_разрешает_корень_UNC_шары_без_проверки_FindFirstFile()
-    {
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(DiskSpaceCalculator.DescribeRootRefusal(new(@"\\server\share")), Is.Null);
-            Assert.That(DiskSpaceCalculator.DescribeRootRefusal(new(@"\\server\share\")), Is.Null);
         }
     }
 

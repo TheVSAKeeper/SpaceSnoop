@@ -155,60 +155,6 @@ public partial class ScanExportTests
     }
 
     [Test]
-    public Task ToJson_MatchesContractSnapshot()
-    {
-        return Verify(Scrub(ScanExport.ToJson(Build(Options))), "json");
-    }
-
-    [Test]
-    public void ToJson_WritesGeneratedAtWithLocalOffset()
-    {
-        var stamp = JsonDocument.Parse(ScanExport.ToJson(Build(Options)))
-            .RootElement
-            .GetProperty("generatedAt")
-            .GetString();
-
-        var parsed = DateTimeOffset.TryParse(stamp, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var value);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(parsed, Is.True, stamp);
-            Assert.That(value.Offset, Is.EqualTo(DateTimeOffset.Now.Offset));
-        }
-    }
-
-    [Test]
-    public void FullExport_SavesSchemaTwoTotalsAndMftNotes()
-    {
-        var root = new DiskSpaceCalculator().Calculate(new(_root));
-        var destination = Path.Combine(_root, "full.json");
-        var options = new ScanExportOptions(2, true, 4, ScanExportOptions.MftEngine);
-        var notes = new ScanExportNotes(11, 12, 13, 14, 15);
-
-        FullScanExport.SaveFile(destination, root, options, "3.0.0", notes, null, CancellationToken.None);
-
-        using var document = JsonDocument.Parse(File.ReadAllText(destination));
-        var saved = document.RootElement;
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(saved.GetProperty("schema").GetInt32(), Is.EqualTo(2));
-            Assert.That(saved.GetProperty("scan").GetProperty("engine").GetString(), Is.EqualTo("mft"));
-            Assert.That(saved.GetProperty("totals").GetProperty("bytes").GetInt64(), Is.EqualTo(5850));
-            Assert.That(saved.GetProperty("files").EnumerateArray().Select(file => file.GetProperty("path").GetString()),
-                Does.Contain(Path.Combine("данные", "s.txt")));
-            Assert.That(saved.GetProperty("notes").EnumerateObject().ToDictionary(item => item.Name, item => item.Value.GetInt64()),
-                Is.EqualTo(new Dictionary<string, long>
-                {
-                    ["extraNameBytes"] = 11,
-                    ["droppedObjects"] = 12,
-                    ["droppedBytes"] = 13,
-                    ["unknownSizeFiles"] = 14,
-                    ["partialRecords"] = 15,
-                }));
-        }
-    }
-
-    [Test]
     public void FullExport_CancellationWhileWritingPreservesPreviousFile()
     {
         var root = new DiskSpaceCalculator().Calculate(new(_root));
@@ -233,9 +179,62 @@ public partial class ScanExportTests
         }
     }
 
-    private sealed class InlineProgress(Action<int> report) : IProgress<int>
+    [Test]
+    public void FullExport_SavesSchemaTwoTotalsAndMftNotes()
     {
-        public void Report(int value) => report(value);
+        var root = new DiskSpaceCalculator().Calculate(new(_root));
+        var destination = Path.Combine(_root, "full.json");
+        var options = new ScanExportOptions(2, true, 4, ScanExportOptions.MftEngine);
+        var notes = new ScanExportNotes(11, 12, 13, 14, 15);
+
+        FullScanExport.SaveFile(destination, root, options, "3.0.0", notes, null, CancellationToken.None);
+
+        using var document = JsonDocument.Parse(File.ReadAllText(destination));
+        var saved = document.RootElement;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(saved.GetProperty("schema").GetInt32(), Is.EqualTo(2));
+            Assert.That(saved.GetProperty("scan").GetProperty("engine").GetString(), Is.EqualTo("mft"));
+            Assert.That(saved.GetProperty("totals").GetProperty("bytes").GetInt64(), Is.EqualTo(5850));
+            Assert.That(
+                saved.GetProperty("files").EnumerateArray().Select(file => file.GetProperty("path").GetString()),
+                Does.Contain(Path.Combine("данные", "s.txt")));
+
+            Assert.That(
+                saved.GetProperty("notes").EnumerateObject().ToDictionary(item => item.Name, item => item.Value.GetInt64()),
+                Is.EqualTo(
+                    new Dictionary<string, long>
+                    {
+                        ["extraNameBytes"] = 11,
+                        ["droppedObjects"] = 12,
+                        ["droppedBytes"] = 13,
+                        ["unknownSizeFiles"] = 14,
+                        ["partialRecords"] = 15,
+                    }));
+        }
+    }
+
+    [Test]
+    public Task ToJson_MatchesContractSnapshot()
+    {
+        return Verify(Scrub(ScanExport.ToJson(Build(Options))), "json");
+    }
+
+    [Test]
+    public void ToJson_WritesGeneratedAtWithLocalOffset()
+    {
+        var stamp = JsonDocument.Parse(ScanExport.ToJson(Build(Options)))
+            .RootElement
+            .GetProperty("generatedAt")
+            .GetString();
+
+        var parsed = DateTimeOffset.TryParse(stamp, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var value);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(parsed, Is.True, stamp);
+            Assert.That(value.Offset, Is.EqualTo(DateTimeOffset.Now.Offset));
+        }
     }
 
     private static void Write(string path, int size)
@@ -264,5 +263,13 @@ public partial class ScanExportTests
         var root = new DiskSpaceCalculator().Calculate(new(_root), CancellationToken.None);
 
         return ScanExport.Build(root, _root, options, "{version}");
+    }
+
+    private sealed class InlineProgress(Action<int> report) : IProgress<int>
+    {
+        public void Report(int value)
+        {
+            report(value);
+        }
     }
 }

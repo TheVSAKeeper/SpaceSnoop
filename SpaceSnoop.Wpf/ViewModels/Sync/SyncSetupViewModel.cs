@@ -118,6 +118,8 @@ public sealed partial class SyncSetupViewModel : ObservableObject
 
     internal Task PendingRightCheck { get; private set; } = Task.CompletedTask;
 
+    private bool CanEditPlan { get; set; } = true;
+
     public SyncSetupViewModel(
         ISettingsStore settings,
         IDialogService dialogs,
@@ -260,7 +262,6 @@ public sealed partial class SyncSetupViewModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            return;
         }
     }
 
@@ -307,8 +308,6 @@ public sealed partial class SyncSetupViewModel : ObservableObject
         }
     }
 
-    private bool CanEditPlan { get; set; } = true;
-
     private bool CanRun()
     {
         return _canRun();
@@ -351,7 +350,7 @@ public sealed partial class SyncSetupViewModel : ObservableObject
     partial void OnLeftPathChanged(string value)
     {
         Persist(SettingsKeys.SyncLeft, value);
-        PendingLeftCheck = CheckPathAsync(value, isLeft: true);
+        PendingLeftCheck = CheckPathAsync(value, true);
         ActiveProfileId = null;
         Profiles.MarkCurrent();
         InputChanged?.Invoke();
@@ -360,7 +359,7 @@ public sealed partial class SyncSetupViewModel : ObservableObject
     partial void OnRightPathChanged(string value)
     {
         Persist(SettingsKeys.SyncRight, value);
-        PendingRightCheck = CheckPathAsync(value, isLeft: false);
+        PendingRightCheck = CheckPathAsync(value, false);
         ActiveProfileId = null;
         Profiles.MarkCurrent();
         InputChanged?.Invoke();

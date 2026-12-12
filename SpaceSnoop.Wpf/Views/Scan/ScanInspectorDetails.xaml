@@ -25,9 +25,9 @@
     <StackPanel>
         <StackPanel Orientation="Horizontal">
             <icons:VectorIcon Style="{StaticResource NodeIcon}"
-                                      Width="16"
-                                      Height="16"
-                                      Margin="0,0,8,0" />
+                              Width="16"
+                              Height="16"
+                              Margin="0,0,8,0" />
             <TextBlock Text="{Binding Title}"
                        Style="{StaticResource TextBlock.Heading}"
                        TextTrimming="CharacterEllipsis"
@@ -252,11 +252,11 @@
                 <StackPanel Grid.Column="0"
                             Orientation="Horizontal">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.Files}"
-                                              Width="14"
-                                              Height="14"
-                                              VerticalAlignment="Center"
-                                              Margin="0,0,7,0"
-                                              Foreground="{DynamicResource Fg.Muted}" />
+                                      Width="14"
+                                      Height="14"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,7,0"
+                                      Foreground="{DynamicResource Fg.Muted}" />
                     <StackPanel>
                         <TextBlock Text="{x:Static l:Strings.Scan_Common_FilesLabel}"
                                    Style="{StaticResource Caption}" />
@@ -267,11 +267,11 @@
                 <StackPanel Grid.Column="1"
                             Orientation="Horizontal">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.Folder}"
-                                              Width="14"
-                                              Height="14"
-                                              VerticalAlignment="Center"
-                                              Margin="0,0,7,0"
-                                              Foreground="{DynamicResource Fg.Muted}" />
+                                      Width="14"
+                                      Height="14"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,7,0"
+                                      Foreground="{DynamicResource Fg.Muted}" />
                     <StackPanel>
                         <TextBlock Text="{x:Static l:Strings.Scan_Common_FoldersLabel}"
                                    Style="{StaticResource Caption}" />
@@ -322,11 +322,11 @@
                     Margin="0,0,0,12" />
             <StackPanel Orientation="Horizontal">
                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.Flame}"
-                                          Width="13"
-                                          Height="13"
-                                          VerticalAlignment="Center"
-                                          Margin="0,0,7,0"
-                                          Foreground="{DynamicResource Accent.Text}" />
+                                  Width="13"
+                                  Height="13"
+                                  VerticalAlignment="Center"
+                                  Margin="0,0,7,0"
+                                  Foreground="{DynamicResource Accent.Text}" />
                 <TextBlock Text="{x:Static l:Strings.Scan_Inspector_Largest}"
                            Style="{StaticResource SectionTitle}" />
             </StackPanel>
@@ -379,8 +379,8 @@
                                 </Border>
 
                                 <icons:VectorIcon Grid.Column="1"
-                                                          Style="{StaticResource NodeIcon}"
-                                                          Margin="0,0,6,0" />
+                                                  Style="{StaticResource NodeIcon}"
+                                                  Margin="0,0,6,0" />
                                 <TextBlock Grid.Column="2"
                                            Text="{Binding Name}"
                                            VerticalAlignment="Center"

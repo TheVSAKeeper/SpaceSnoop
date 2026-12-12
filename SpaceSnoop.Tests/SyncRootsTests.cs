@@ -136,22 +136,6 @@ public class SyncRootsTests
         Assert.That(SyncRoots.StripLongPrefix(final), Is.EqualTo(expected));
     }
 
-    [TestCase(@"C:\A", @"C:\B", false)]
-    [TestCase(@"C:\A", @"C:\AB", false)]
-    [TestCase(@"C:\A", @"C:\A", true)]
-    [TestCase(@"C:\A\", @"C:\A", true)]
-    [TestCase(@"C:\A", @"c:\a", true)]
-    [TestCase(@"C:\A", @"C:\A\Sub", true)]
-    [TestCase(@"C:\A\Sub", @"C:\A", true)]
-    [TestCase(@"C:\", @"C:\A", true)]
-    [TestCase(@"C:\A\..\B", @"C:\B\Sub", true)]
-    [TestCase("", @"C:\A", false)]
-    [TestCase(@"\\server\share\A", @"\\SERVER\share\A\Sub", true)]
-    public void Совпадающие_и_вложенные_каталоги_распознаются(string left, string right, bool overlap)
-    {
-        Assert.That(SyncRoots.Overlap(left, right), Is.EqualTo(overlap));
-    }
-
     [TestCase(false, true, TestName = "Корни Foo и foo в обычном каталоге считаются перекрывающимися")]
     [TestCase(true, false, TestName = "Корни Foo и foo в регистрозависимом каталоге не считаются перекрывающимися")]
     public void Регистр_имени_корня_учитывает_регистрозависимость_родительского_каталога(bool caseSensitive, bool overlap)
@@ -176,6 +160,22 @@ public class SyncRootsTests
             Assert.That(SyncRoots.Overlap(upper, lower), Is.EqualTo(overlap));
             Assert.That(SyncRoots.Overlap(upper, Path.Combine(lower, "sub")), Is.EqualTo(overlap));
         }
+    }
+
+    [TestCase(@"C:\A", @"C:\B", false)]
+    [TestCase(@"C:\A", @"C:\AB", false)]
+    [TestCase(@"C:\A", @"C:\A", true)]
+    [TestCase(@"C:\A\", @"C:\A", true)]
+    [TestCase(@"C:\A", @"c:\a", true)]
+    [TestCase(@"C:\A", @"C:\A\Sub", true)]
+    [TestCase(@"C:\A\Sub", @"C:\A", true)]
+    [TestCase(@"C:\", @"C:\A", true)]
+    [TestCase(@"C:\A\..\B", @"C:\B\Sub", true)]
+    [TestCase("", @"C:\A", false)]
+    [TestCase(@"\\server\share\A", @"\\SERVER\share\A\Sub", true)]
+    public void Совпадающие_и_вложенные_каталоги_распознаются(string left, string right, bool overlap)
+    {
+        Assert.That(SyncRoots.Overlap(left, right), Is.EqualTo(overlap));
     }
 
     [Test]

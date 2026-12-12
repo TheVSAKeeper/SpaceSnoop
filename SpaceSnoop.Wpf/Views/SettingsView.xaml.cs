@@ -119,22 +119,24 @@ public partial class SettingsView : UserControl, IView<SettingsViewModel>
     {
         var version = ++_scrollVersion;
         var section = _sections?.Selected;
-        _ = Dispatcher.InvokeAsync(() =>
-        {
-            if (version != _scrollVersion || section is null || !ReferenceEquals(section, _sections?.Selected) || ActiveViewer is not { } cards)
+        _ = Dispatcher.InvokeAsync(
+            () =>
             {
-                return;
-            }
+                if (version != _scrollVersion || section is null || !ReferenceEquals(section, _sections?.Selected) || ActiveViewer is not { } cards)
+                {
+                    return;
+                }
 
-            if (child is null)
-            {
-                cards.ScrollToTop();
-            }
-            else if (Offset(child, cards) is { } offset)
-            {
-                cards.ScrollToVerticalOffset(offset);
-            }
-        }, DispatcherPriority.Loaded);
+                if (child is null)
+                {
+                    cards.ScrollToTop();
+                }
+                else if (Offset(child, cards) is { } offset)
+                {
+                    cards.ScrollToVerticalOffset(offset);
+                }
+            },
+            DispatcherPriority.Loaded);
     }
 
     private double? Offset(SettingsSubsection child, ScrollViewer cards)

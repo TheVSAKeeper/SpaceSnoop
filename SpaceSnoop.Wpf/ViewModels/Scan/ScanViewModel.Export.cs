@@ -71,7 +71,14 @@ public sealed partial class ScanViewModel
             });
 
             await Task.Run(
-                () => FullScanExport.SaveFile(path, root, options, AppInfo.Version, notes, progress, cancellationSource.Token,
+                () => FullScanExport.SaveFile(
+                    path,
+                    root,
+                    options,
+                    AppInfo.Version,
+                    notes,
+                    progress,
+                    cancellationSource.Token,
                     (exception, temporary) => _logger.ScanExportTemporaryFileCleanupFailed(exception, temporary)),
                 cancellationSource.Token);
 

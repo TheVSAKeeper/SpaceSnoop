@@ -1,8 +1,10 @@
 ﻿using KeepShell.Diagnostics;
-using KeepShell.Services;
 using KeepShell.Localization;
+using KeepShell.Services;
 using KeepShell.Updates;
+using KeepShell.Updates.Wpf;
 using Microsoft.Extensions.DependencyInjection;
+using SpaceSnoop.Wpf.Localization;
 using SpaceSnoop.Wpf.Views;
 using SpaceSnoop.Wpf.Views.Behaviors;
 using System.Diagnostics;
@@ -33,12 +35,6 @@ public partial class App : Application
     internal static bool ShouldLaunchFallbackRestart(bool restartRequested, bool updateApplied, bool skipUpdateApply)
     {
         return restartRequested && !updateApplied && !skipUpdateApply;
-    }
-
-    private static void ResetUpdateOnExit()
-    {
-        _skipUpdateApply = false;
-        _restartOnExit = false;
     }
 
     internal static ServiceProvider ConfigureServices(ISettingsStore settings, KeepShellLogging logging, GalleryFixture? gallery = null)
@@ -89,12 +85,14 @@ public partial class App : Application
             provider.GetRequiredService<IClipboardService>(),
             provider.GetRequiredService<ThemePackUpdateService>(),
             ThemeUpdateStartup.CreateRestartCallback(provider)));
+
         services.AddSingleton(static provider => new ThemeUpdateStartup(
             provider.GetRequiredService<ThemePackUpdateService>(),
             provider.GetRequiredService<ToastNotifier>(),
             provider.GetRequiredService<ThemePacksViewModel>(),
             ThemeUpdateStartup.CreateRestartCallback(provider),
             provider.GetRequiredService<ILogger<ThemeUpdateStartup>>()));
+
         services.AddSingleton<SystemTheme>();
 
         services.AddSingleton(
@@ -187,6 +185,7 @@ public partial class App : Application
         services.AddSingleton(provider => new ChatHistoryStore(
             provider.GetRequiredService<ILogger<ChatHistoryStore>>(),
             gallery is null ? null : Path.Combine(gallery.Root, ChatHistoryStore.FileName)));
+
         services.AddSingleton(provider => new AgentTranscriptStore(
             provider.GetRequiredService<AgentPreferences>(),
             provider.GetRequiredService<ILogger<AgentTranscriptStore>>()));
@@ -243,6 +242,7 @@ public partial class App : Application
                     FileNamePrefix = AppInfo.LogFilePrefix,
                     MinimumLevelOverrides = AppDefaults.LogLevelOverrides,
                 });
+
             _logger = _logging.CreateLogger<App>();
 
             if (galleryFixture is null)
@@ -258,9 +258,10 @@ public partial class App : Application
 
             LogTranslations.Register(static (culture, category, eventId) =>
                 category.StartsWith("SpaceSnoop.", StringComparison.Ordinal)
-                    ? Localization.CompiledLogTemplates.Find(culture, typeof(AppLog).FullName!, eventId)
-                      ?? Core.Localization.CompiledLogTemplates.Find(culture, typeof(CoreLog).FullName!, eventId)
+                    ? CompiledLogTemplates.Find(culture, typeof(AppLog).FullName!, eventId)
+                    ?? Core.Localization.CompiledLogTemplates.Find(culture, typeof(CoreLog).FullName!, eventId)
                     : null);
+
             AppResources.InstallInto(this);
             ToolTipOwnerWatch.Install();
             logsDirectory = candidate;
@@ -345,7 +346,7 @@ public partial class App : Application
             {
                 var window = _services.GetRequiredService<MainWindow>();
                 MainWindow = window;
-                KeepShell.Updates.Wpf.UpdateWindowFinalizer.OnFirstRender(window, _services.GetRequiredService<IUpdateEnvironment>(), _logger);
+                UpdateWindowFinalizer.OnFirstRender(window, _services.GetRequiredService<IUpdateEnvironment>(), _logger);
                 window.Show();
 
                 ShutdownMode = ShutdownMode.OnMainWindowClose;
@@ -407,6 +408,12 @@ public partial class App : Application
 
         _logging?.Dispose();
         base.OnExit(e);
+    }
+
+    private static void ResetUpdateOnExit()
+    {
+        _skipUpdateApply = false;
+        _restartOnExit = false;
     }
 
     private void StopBackgroundUpdates(ServiceProvider services)
@@ -473,6 +480,7 @@ public partial class App : Application
                 UseShellExecute = true,
                 WorkingDirectory = Path.GetDirectoryName(executablePath) ?? string.Empty,
             };
+
             using var process = Process.Start(startInfo);
         }
         catch (Exception ex)

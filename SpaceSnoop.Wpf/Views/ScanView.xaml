@@ -72,12 +72,12 @@
                         </Grid.ColumnDefinitions>
 
                         <icons:VectorIcon Grid.Column="0"
-                                                  Glyph="{x:Static icons:IconKind.OctagonAlert}"
-                                                  Width="16"
-                                                  Height="16"
-                                                  VerticalAlignment="Top"
-                                                  Margin="0,2,10,0"
-                                                  Foreground="{DynamicResource State.WarningText}" />
+                                          Glyph="{x:Static icons:IconKind.OctagonAlert}"
+                                          Width="16"
+                                          Height="16"
+                                          VerticalAlignment="Top"
+                                          Margin="0,2,10,0"
+                                          Foreground="{DynamicResource State.WarningText}" />
 
                         <StackPanel Grid.Column="1"
                                     VerticalAlignment="Center">
@@ -86,12 +86,11 @@
                                        TextTrimming="CharacterEllipsis"
                                        FontWeight="{DynamicResource Font.Weight.SemiBold}"
                                        Foreground="{DynamicResource Fg.Primary}" />
-                            <TextBlock
-                                Text="{x:Static l:Strings.Scan_View_CancelledReleasedBody}"
-                                Style="{StaticResource TextBlock.Subtle}"
-                                TextWrapping="Wrap"
-                                Margin="0,2,0,0"
-                                Visibility="{Binding CancelledReleasedPrevious, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
+                            <TextBlock Text="{x:Static l:Strings.Scan_View_CancelledReleasedBody}"
+                                       Style="{StaticResource TextBlock.Subtle}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,2,0,0"
+                                       Visibility="{Binding CancelledReleasedPrevious, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
                         </StackPanel>
 
                         <StackPanel Grid.Column="2"
@@ -110,10 +109,10 @@
                                 </Button.ToolTip>
                                 <StackPanel Orientation="Horizontal">
                                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.RotateCw}"
-                                                              Width="14"
-                                                              Height="14"
-                                                              VerticalAlignment="Center"
-                                                              Margin="0,0,6,0" />
+                                                      Width="14"
+                                                      Height="14"
+                                                      VerticalAlignment="Center"
+                                                      Margin="0,0,6,0" />
                                     <TextBlock Text="{x:Static l:Strings.Scan_View_RescanName}"
                                                VerticalAlignment="Center" />
                                 </StackPanel>
@@ -156,7 +155,8 @@
                                       MinWidth="280" />
                 </Grid.ColumnDefinitions>
 
-                <ContentPresenter Grid.Column="0" Content="{Binding}">
+                <ContentPresenter Grid.Column="0"
+                                  Content="{Binding}">
                     <ContentPresenter.ContentTemplate>
                         <DataTemplate>
                             <controls:ScanStructurePanel x:Name="Structure"
@@ -176,7 +176,8 @@
                               ToolTip="{x:Static l:Strings.Scan_View_SplitterTip}"
                               Visibility="{Binding Inspector.IsInspectorCollapsed, Converter={StaticResource InverseBoolToVisibility}}" />
 
-                <ContentPresenter Grid.Column="2" Content="{Binding Inspector}">
+                <ContentPresenter Grid.Column="2"
+                                  Content="{Binding Inspector}">
                     <ContentPresenter.ContentTemplate>
                         <DataTemplate>
                             <controls:ScanInspectorPanel />

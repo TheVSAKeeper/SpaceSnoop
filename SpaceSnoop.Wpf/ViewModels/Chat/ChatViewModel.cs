@@ -2,8 +2,8 @@
 using MahApps.Metro.IconPacks;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.IO;
 using System.Diagnostics;
+using System.IO;
 
 namespace SpaceSnoop.Wpf.ViewModels.Chat;
 

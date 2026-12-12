@@ -36,23 +36,25 @@ public partial class OverviewView : UserControl, IView<OverviewViewModel>
             return;
         }
 
-        if (vm.Rows.ScrollAnchor is not { } anchor ||
-            vm.Rows.Rows.FirstOrDefault(x => x.Profile.Id == anchor.Id) is not { } row ||
-            ProfileList.Items.IndexOf(row) is not (>= 0 and var index))
+        if (vm.Rows.ScrollAnchor is not { } anchor
+            || vm.Rows.Rows.FirstOrDefault(x => x.Profile.Id == anchor.Id) is not { } row
+            || ProfileList.Items.IndexOf(row) is not (>= 0 and var index))
         {
             viewer.ScrollToVerticalOffset(vm.Rows.ScrollOffset);
             return;
         }
 
         _panel.BringIndexIntoViewPublic(index);
-        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
-        {
-            if (IsLoaded && ProfileList.ItemContainerGenerator.ContainerFromItem(row) is FrameworkElement element)
+        Dispatcher.BeginInvoke(
+            DispatcherPriority.Loaded,
+            () =>
             {
-                var top = element.TranslatePoint(default, viewer).Y;
-                viewer.ScrollToVerticalOffset(viewer.VerticalOffset + top - anchor.Top);
-            }
-        });
+                if (IsLoaded && ProfileList.ItemContainerGenerator.ContainerFromItem(row) is FrameworkElement element)
+                {
+                    var top = element.TranslatePoint(default, viewer).Y;
+                    viewer.ScrollToVerticalOffset(viewer.VerticalOffset + top - anchor.Top);
+                }
+            });
     }
 
     private void OnScrollChanged(object sender, ScrollChangedEventArgs e)
@@ -77,7 +79,7 @@ public partial class OverviewView : UserControl, IView<OverviewViewModel>
             if (child is ContentPresenter { Content: OverviewRowViewModel row } item)
             {
                 var top = item.TranslatePoint(default, viewer).Y;
-                if (top <= 0 && top + item.ActualHeight > 0)
+                if (top <= 0 && (top + item.ActualHeight) > 0)
                 {
                     return (row.Profile.Id, top);
                 }

@@ -12,8 +12,6 @@ public sealed class ChatHistoryStore : IDisposable
 
     public const int TitleLength = 48;
 
-    public static string UntitledConversation => Strings.Chat_History_NewChat;
-
     private static readonly JsonSerializerOptions Options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -29,6 +27,8 @@ public sealed class ChatHistoryStore : IDisposable
     private readonly ConcurrentExclusiveSchedulerPair _queue = new(TaskScheduler.Default);
     private readonly TaskFactory _work;
     private Task _pending = Task.CompletedTask;
+
+    public static string UntitledConversation => Strings.Chat_History_NewChat;
 
     public string FilePath { get; }
 
@@ -79,13 +79,6 @@ public sealed class ChatHistoryStore : IDisposable
         return [.. conversations.Where(conversation => conversation.Messages.Count > 0).Take(AppDefaults.AgentHistoryLimit)];
     }
 
-    internal Task<List<ChatConversationRecord>> LoadAsync()
-    {
-        var read = _work.StartNew(Load, CancellationToken.None);
-        _pending = read;
-        return read;
-    }
-
     public List<ChatConversationRecord> Load()
     {
         if (!File.Exists(FilePath))
@@ -106,17 +99,22 @@ public sealed class ChatHistoryStore : IDisposable
         }
     }
 
-    private ChatHistoryDocument? ReadDocument()
+    public void Save(IEnumerable<ChatConversationRecord> conversations)
     {
-        using var reader = File.OpenText(FilePath);
-        _ = reader.Peek();
-        if (reader.CurrentEncoding is not UTF8Encoding)
-        {
-            return JsonSerializer.Deserialize<ChatHistoryDocument>(reader.ReadToEnd(), Options);
-        }
+        SaveAsync(conversations).GetAwaiter().GetResult();
+    }
 
-        reader.BaseStream.Position = 0;
-        return JsonSerializer.Deserialize<ChatHistoryDocument>(reader.BaseStream, Options);
+    public void Dispose()
+    {
+        _queue.Complete();
+        _queue.Completion.GetAwaiter().GetResult();
+    }
+
+    internal Task<List<ChatConversationRecord>> LoadAsync()
+    {
+        var read = _work.StartNew(Load, CancellationToken.None);
+        _pending = read;
+        return read;
     }
 
     internal Task SaveAsync(IEnumerable<ChatConversationRecord> conversations)
@@ -134,18 +132,29 @@ public sealed class ChatHistoryStore : IDisposable
         {
             operation = _pending;
             await operation;
-        }
-        while (!ReferenceEquals(operation, _pending));
+        } while (!ReferenceEquals(operation, _pending));
     }
 
-    public void Save(IEnumerable<ChatConversationRecord> conversations)
+    private ChatHistoryDocument? ReadDocument()
     {
-        SaveAsync(conversations).GetAwaiter().GetResult();
+        using var reader = File.OpenText(FilePath);
+        _ = reader.Peek();
+        if (reader.CurrentEncoding is not UTF8Encoding)
+        {
+            return JsonSerializer.Deserialize<ChatHistoryDocument>(reader.ReadToEnd(), Options);
+        }
+
+        reader.BaseStream.Position = 0;
+        return JsonSerializer.Deserialize<ChatHistoryDocument>(reader.BaseStream, Options);
     }
 
     private void Write(List<ChatConversationRecord> conversations)
     {
-        var document = new ChatHistoryDocument { Conversations = conversations };
+        var document = new ChatHistoryDocument
+        {
+            Conversations = conversations,
+        };
+
         try
         {
             if (document.Conversations.Count == 0 && !File.Exists(FilePath))
@@ -163,11 +172,5 @@ public sealed class ChatHistoryStore : IDisposable
         {
             _logger.ChatHistoryWriteFailed(exception, FilePath);
         }
-    }
-
-    public void Dispose()
-    {
-        _queue.Complete();
-        _queue.Completion.GetAwaiter().GetResult();
     }
 }

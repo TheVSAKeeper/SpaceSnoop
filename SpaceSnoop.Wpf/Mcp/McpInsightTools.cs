@@ -1,4 +1,5 @@
 ﻿using KeepShell.Diagnostics;
+using System.Globalization;
 using System.IO;
 
 namespace SpaceSnoop.Wpf.Mcp;
@@ -66,7 +67,7 @@ internal sealed class McpInsightTools(
     {
         logger.McpToolInvoked(
             "get_performance",
-            historySeconds > 0 ? string.Format(System.Globalization.CultureInfo.InvariantCulture, "history {0} s, max points {1}", historySeconds, historyPoints) : "-");
+            historySeconds > 0 ? string.Format(CultureInfo.InvariantCulture, "history {0} s, max points {1}", historySeconds, historyPoints) : "-");
 
         var snapshot = performance.Snapshot;
 
@@ -104,7 +105,7 @@ internal sealed class McpInsightTools(
     {
         entryLimit = McpGuards.ClampEntryLimit(entryLimit);
 
-        logger.McpToolInvoked("docker_usage", string.Format(System.Globalization.CultureInfo.InvariantCulture, "objects {0}, max entries {1}", includeObjects, entryLimit));
+        logger.McpToolInvoked("docker_usage", string.Format(CultureInfo.InvariantCulture, "objects {0}, max entries {1}", includeObjects, entryLimit));
 
         var snapshot = await docker.GetSnapshotAsync(cancellationToken).ConfigureAwait(false);
 

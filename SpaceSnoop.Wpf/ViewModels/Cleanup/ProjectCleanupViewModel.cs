@@ -107,7 +107,11 @@ public sealed partial class ProjectCleanupViewModel : ObservableObject
         _settings = settings;
         _logger = logger;
         _selection = new(NotifySelection);
-        _rows = new ListCollectionView(Artifacts) { IsDataInGroupOrder = true };
+        _rows = new(Artifacts)
+        {
+            IsDataInGroupOrder = true,
+        };
+
         RowsView.GroupDescriptions.Add(new ProjectGroupDescription());
         ApplySort();
         RowsView.Filter = item => item is ProjectArtifactViewModel row && row.Matches(_query);
@@ -165,14 +169,6 @@ public sealed partial class ProjectCleanupViewModel : ObservableObject
             var bytes = left.Bytes.CompareTo(right.Bytes);
             return bytes == 0 ? paths.Compare(left.Path, right.Path) : direction * bytes;
         });
-    }
-
-    private sealed class ProjectGroupDescription : GroupDescription
-    {
-        public override object GroupNameFromItem(object item, int level, CultureInfo culture)
-        {
-            return ((ProjectArtifactViewModel)item).ProjectDirectory;
-        }
     }
 
     private bool CanFind()
@@ -280,8 +276,7 @@ public sealed partial class ProjectCleanupViewModel : ObservableObject
             new ConfirmTextLine(Strings.Cleanup_Proj_StopLine, ConfirmTextTone.Strong),
             new ConfirmTextLine(Strings.Cleanup_Proj_InspectLine),
             new ConfirmTextLine(Strings.Cleanup_Proj_ScopeLine),
-            new ConfirmTextLine(
-                Strings.Cleanup_Proj_RestoreNote),
+            new ConfirmTextLine(Strings.Cleanup_Proj_RestoreNote),
             new ConfirmTextLine(Strings.Cleanup_Proj_ReportNote),
             new ConfirmTextLine(Strings.Cleanup_Proj_PackageNote),
         };
@@ -374,6 +369,7 @@ public sealed partial class ProjectCleanupViewModel : ObservableObject
         var visible = Artifacts.Where(row => row.CanSelect
             && row.Kind is ProjectArtifactKind.Bin or ProjectArtifactKind.Obj
             && row.Matches(_query));
+
         _selection.Apply(visible, static row => row.IsSelected = true);
     }
 
@@ -435,5 +431,13 @@ public sealed partial class ProjectCleanupViewModel : ObservableObject
         OnPropertyChanged(nameof(HasHiddenSelection));
         OnPropertyChanged(nameof(CanClean));
         CleanCommand.NotifyCanExecuteChanged();
+    }
+
+    private sealed class ProjectGroupDescription : GroupDescription
+    {
+        public override object GroupNameFromItem(object item, int level, CultureInfo culture)
+        {
+            return ((ProjectArtifactViewModel)item).ProjectDirectory;
+        }
     }
 }

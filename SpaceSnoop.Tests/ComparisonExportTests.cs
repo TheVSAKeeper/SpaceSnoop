@@ -80,32 +80,12 @@ public class ComparisonExportTests
             Assert.That(
                 model.Entries.Select(x => x.Path),
                 Is.EqualTo(
-                    new[]
-                    {
-                        "f3.bin", "f4.bin",
-                    }));
+                [
+                    "f3.bin", "f4.bin",
+                ]));
 
             Assert.That(model.OmittedEntries, Is.EqualTo(3));
         }
-    }
-
-    [TestCase(0, "")]
-    [TestCase(1, "z")]
-    [TestCase(2, "b,z")]
-    [TestCase(3, "a,b,z")]
-    [TestCase(4, "a,b,d,z")]
-    public void При_равных_размерах_отбираются_первые_по_обходу_и_выводятся_по_пути(int limit, string paths)
-    {
-        var root = new DirectoryComparison("root", string.Empty);
-        root.Files.Add(new("z", "z") { Status = ComparisonStatus.Modified, LeftSize = 1, RightSize = 10 });
-        root.Files.Add(new("b", "b") { Status = ComparisonStatus.LeftOnly, LeftSize = 10 });
-        root.Files.Add(new("a", "a") { Status = ComparisonStatus.RightOnly, RightSize = 10 });
-        root.SubDirectories.Add(new("d", "d") { Status = ComparisonStatus.LeftOnly });
-
-        var model = ComparisonExport.Build(new("L", "R", root), Options, entryLimit: limit);
-
-        Assert.That(string.Join(",", model.Entries.Select(x => x.Path)), Is.EqualTo(paths));
-        Assert.That(model.OmittedEntries, Is.EqualTo(4 - limit));
     }
 
     [Test]
@@ -134,10 +114,9 @@ public class ComparisonExportTests
             Assert.That(
                 model.Entries.Select(x => x.Path),
                 Is.EqualTo(
-                    new[]
-                    {
-                        "new.txt",
-                    }));
+                [
+                    "new.txt",
+                ]));
 
             Assert.That(model.Entries[0].Kind, Is.EqualTo(ComparisonEntryKind.File));
             Assert.That(model.Totals.Files["Identical"], Is.EqualTo(1));
@@ -187,10 +166,9 @@ public class ComparisonExportTests
             Assert.That(
                 directories.Select(x => x.Path),
                 Is.EqualTo(
-                    new[]
-                    {
-                        "big", "small", ".",
-                    }));
+                [
+                    "big", "small", ".",
+                ]));
 
             Assert.That(directories[0].DifferingBytes, Is.EqualTo(100));
             Assert.That(directories[0].RightOnly, Is.EqualTo(1));
@@ -220,6 +198,51 @@ public class ComparisonExportTests
             Assert.That(entry.GetProperty("path").GetString(), Is.EqualTo("отчёт.txt"));
             Assert.That(entry.GetProperty("status").GetString(), Is.EqualTo("LeftOnly"));
             Assert.That(json, Does.Contain("отчёт.txt"));
+        }
+    }
+
+    [TestCase(0, "")]
+    [TestCase(1, "z")]
+    [TestCase(2, "b,z")]
+    [TestCase(3, "a,b,z")]
+    [TestCase(4, "a,b,d,z")]
+    public void При_равных_размерах_отбираются_первые_по_обходу_и_выводятся_по_пути(int limit, string paths)
+    {
+        var root = new DirectoryComparison("root", string.Empty);
+        root.Files.Add(
+            new("z", "z")
+            {
+                Status = ComparisonStatus.Modified,
+                LeftSize = 1,
+                RightSize = 10,
+            });
+
+        root.Files.Add(
+            new("b", "b")
+            {
+                Status = ComparisonStatus.LeftOnly,
+                LeftSize = 10,
+            });
+
+        root.Files.Add(
+            new("a", "a")
+            {
+                Status = ComparisonStatus.RightOnly,
+                RightSize = 10,
+            });
+
+        root.SubDirectories.Add(
+            new("d", "d")
+            {
+                Status = ComparisonStatus.LeftOnly,
+            });
+
+        var model = ComparisonExport.Build(new("L", "R", root), Options, entryLimit: limit);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(string.Join(",", model.Entries.Select(x => x.Path)), Is.EqualTo(paths));
+            Assert.That(model.OmittedEntries, Is.EqualTo(4 - limit));
         }
     }
 }

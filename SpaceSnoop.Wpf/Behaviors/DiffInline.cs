@@ -6,9 +6,17 @@ namespace SpaceSnoop.Wpf.Behaviors;
 
 public static class DiffInline
 {
-    public static readonly DependencyProperty SpansProperty = DependencyProperty.RegisterAttached("Spans", typeof(IReadOnlyList<DiffSpan>), typeof(DiffInline), new(null, OnChanged));
+    public static readonly DependencyProperty SpansProperty = DependencyProperty.RegisterAttached(
+        "Spans",
+        typeof(IReadOnlyList<DiffSpan>),
+        typeof(DiffInline),
+        new(null, OnChanged));
 
-    public static readonly DependencyProperty ChangedBrushProperty = DependencyProperty.RegisterAttached("ChangedBrush", typeof(Brush), typeof(DiffInline), new(null, OnChanged));
+    public static readonly DependencyProperty ChangedBrushProperty = DependencyProperty.RegisterAttached(
+        "ChangedBrush",
+        typeof(Brush),
+        typeof(DiffInline),
+        new(null, OnChanged));
 
     public static IReadOnlyList<DiffSpan>? GetSpans(DependencyObject element)
     {

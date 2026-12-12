@@ -5,6 +5,11 @@ namespace SpaceSnoop.Wpf.ViewModels.Scan;
 
 public sealed partial class ScanViewModel
 {
+    internal static bool ShouldWaitForMftFrame(bool willUseMft, bool rawDisk, bool hasUsnCache)
+    {
+        return willUseMft && !rawDisk && !hasUsnCache;
+    }
+
     private async Task<bool> ScanAsync(string path, CancellationToken external = default)
     {
         path = path?.Trim() ?? string.Empty;
@@ -111,6 +116,7 @@ public sealed partial class ScanViewModel
 
                 var changed = !_suppressPersist
                     && !string.Equals(_settings.GetStringValue(SettingsKeys.ScanLastDrive), targetPath, StringComparison.Ordinal);
+
                 if (changed)
                 {
                     _settings.SetValue(SettingsKeys.ScanLastDrive, targetPath);
@@ -122,6 +128,7 @@ public sealed partial class ScanViewModel
 
             var willUseMft = Preferences.MftEnabled
                 && (!Preferences.MftRootOnly || ScanRunner.IsVolumeRoot(directory));
+
             var waitForMftFrame = ShouldWaitForMftFrame(
                 willUseMft,
                 Preferences.MftRawDisk,
@@ -131,10 +138,12 @@ public sealed partial class ScanViewModel
             var flushTask = lastDriveChanged
                 ? Task.Run(() => Persist(_settings.Flush), CancellationToken.None)
                 : Task.CompletedTask;
+
             var parallelismTask = Preferences.ResolveParallelismAsync(targetPath).WaitAsync(token);
             var estimateTask = willUseMft && customVolumeEstimate
                 ? ScanProgressViewModel.EstimateTotalBytesAsync(directory, token)
                 : Task.FromResult<long?>(null);
+
             var capacityTask = ReadCapacityAsync(directory.FullName, token);
             var frameTask = waitForMftFrame
                 ? _performance.WaitForRenderedFrameAsync(token)
@@ -161,8 +170,8 @@ public sealed partial class ScanViewModel
                 targetPath,
                 parallelism,
                 estimatedBytes,
-                deferTimer: willUseMft,
-                probeEstimate: customVolumeEstimate && !willUseMft);
+                willUseMft,
+                customVolumeEstimate && !willUseMft);
 
             if (parallelism == 1 && Preferences.UseMultithreading && Preferences.MaxParallelism > 1)
             {
@@ -182,6 +191,7 @@ public sealed partial class ScanViewModel
                 StringComparison.OrdinalIgnoreCase)
                 ? prefetchedCapacity
                 : await ReadCapacityAsync(outcome.Root.AbsolutePath, token);
+
             var applied = Stopwatch.StartNew();
 
             Progress.ReportPhase(Strings.Scan_Presentation_StageShowing, "Showing scan result");
@@ -234,6 +244,7 @@ public sealed partial class ScanViewModel
                 _notifier.Notify(Strings.Format_Scan_Presentation_FailedToast(message), StatusSeverity.Error);
                 _dialogs.Error(Strings.Scan_ErrorTitle, message);
             });
+
             return false;
         }
         finally
@@ -255,11 +266,6 @@ public sealed partial class ScanViewModel
 
             await measurement;
         }
-    }
-
-    internal static bool ShouldWaitForMftFrame(bool willUseMft, bool rawDisk, bool hasUsnCache)
-    {
-        return willUseMft && !rawDisk && !hasUsnCache;
     }
 
     private static async Task<DriveCapacity?> ReadCapacityAsync(string path, CancellationToken token)

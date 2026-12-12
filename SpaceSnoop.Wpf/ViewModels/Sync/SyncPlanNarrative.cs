@@ -130,20 +130,6 @@ internal static partial class SyncPlanNarrative
         return lines;
     }
 
-    private static string DescribeWholeDirs(int count, bool permanentNetwork)
-    {
-        if (permanentNetwork)
-        {
-            return count == 1
-                ? Strings.Sync_Plan_WholeDirPermOne
-                : Strings.Sync_Plan_WholeDirPermMany;
-        }
-
-        return count == 1
-            ? Strings.Sync_Plan_WholeDirBinOne
-            : Strings.Sync_Plan_WholeDirBinMany;
-    }
-
     internal static string DescribePlanVolume(PlannedActions planned, bool permanentNetwork = false)
     {
         var parts = new List<string>();
@@ -155,9 +141,10 @@ internal static partial class SyncPlanNarrative
 
         if (planned.DeleteBytes > 0)
         {
-            parts.Add(permanentNetwork
-                ? Strings.Format_Sync_Plan_VolumeDeletePerm(SizeFormatter.Format(planned.DeleteBytes))
-                : Strings.Format_Sync_Plan_VolumeDeleteBin(SizeFormatter.Format(planned.DeleteBytes)));
+            parts.Add(
+                permanentNetwork
+                    ? Strings.Format_Sync_Plan_VolumeDeletePerm(SizeFormatter.Format(planned.DeleteBytes))
+                    : Strings.Format_Sync_Plan_VolumeDeleteBin(SizeFormatter.Format(planned.DeleteBytes)));
         }
 
         return parts.Count > 0 ? string.Join(" · ", parts) : Strings.Format_Sync_Plan_ActionCount(planned.Total.ToString("N0"));
@@ -243,6 +230,20 @@ internal static partial class SyncPlanNarrative
         }
 
         return stats;
+    }
+
+    private static string DescribeWholeDirs(int count, bool permanentNetwork)
+    {
+        if (permanentNetwork)
+        {
+            return count == 1
+                ? Strings.Sync_Plan_WholeDirPermOne
+                : Strings.Sync_Plan_WholeDirPermMany;
+        }
+
+        return count == 1
+            ? Strings.Sync_Plan_WholeDirBinOne
+            : Strings.Sync_Plan_WholeDirBinMany;
     }
 
     private static void WalkRemaining(

@@ -6,6 +6,17 @@ namespace SpaceSnoop.Wpf.ViewModels.Sync;
 
 public sealed partial class SyncGitViewModel : ObservableObject
 {
+    private static readonly string[] ChangedProperties =
+    [
+        nameof(HasGit), nameof(LeftIsRepo), nameof(RightIsRepo),
+        nameof(LeftGitBranch), nameof(RightGitBranch), nameof(LeftGitHead), nameof(RightGitHead),
+        nameof(LeftGitDirty), nameof(RightGitDirty), nameof(LeftGitIsDirty), nameof(RightGitIsDirty),
+        nameof(LeftGitUpstream), nameof(RightGitUpstream), nameof(GitInSync), nameof(GitShowsNewer),
+        nameof(GitVerdictIconKind), nameof(GitVerdictText), nameof(GitTooltip),
+        nameof(LeftGitLog), nameof(RightGitLog), nameof(GitHistoryExpanded), nameof(GitHistoryIconKind),
+        nameof(LeftGitLogEmpty), nameof(RightGitLogEmpty), nameof(LeftGitLogEmptyText), nameof(RightGitLogEmptyText),
+    ];
+
     private readonly ISettingsStore _settings;
     private readonly IDialogService _dialogs;
     private readonly ILogger _logger;
@@ -445,17 +456,6 @@ public sealed partial class SyncGitViewModel : ObservableObject
         RightGitLog = [];
         _gitHistoryLoaded = false;
     }
-
-    private static readonly string[] ChangedProperties =
-    [
-        nameof(HasGit), nameof(LeftIsRepo), nameof(RightIsRepo),
-        nameof(LeftGitBranch), nameof(RightGitBranch), nameof(LeftGitHead), nameof(RightGitHead),
-        nameof(LeftGitDirty), nameof(RightGitDirty), nameof(LeftGitIsDirty), nameof(RightGitIsDirty),
-        nameof(LeftGitUpstream), nameof(RightGitUpstream), nameof(GitInSync), nameof(GitShowsNewer),
-        nameof(GitVerdictIconKind), nameof(GitVerdictText), nameof(GitTooltip),
-        nameof(LeftGitLog), nameof(RightGitLog), nameof(GitHistoryExpanded), nameof(GitHistoryIconKind),
-        nameof(LeftGitLogEmpty), nameof(RightGitLogEmpty), nameof(LeftGitLogEmptyText), nameof(RightGitLogEmptyText),
-    ];
 
     private void NotifyChanged()
     {

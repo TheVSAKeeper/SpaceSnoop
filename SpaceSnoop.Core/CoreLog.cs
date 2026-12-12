@@ -89,7 +89,10 @@ internal static partial class CoreLog
     [LoggerMessage(EventId = 1545, Level = LogLevel.Information, Message = "NuGet cleanup: started {Caches} categories")]
     public static partial void NuGetCleanupStarted(this ILogger logger, int caches);
 
-    [LoggerMessage(EventId = 1546, Level = LogLevel.Information, Message = "NuGet cleanup: deleted {DeletedFiles}, {FreedBytes} B, skipped {Skipped}, errors {Errors}, cancelled {Cancelled}")]
+    [LoggerMessage(
+        EventId = 1546,
+        Level = LogLevel.Information,
+        Message = "NuGet cleanup: deleted {DeletedFiles}, {FreedBytes} B, skipped {Skipped}, errors {Errors}, cancelled {Cancelled}")]
     public static partial void NuGetCleanupCompleted(this ILogger logger, int deletedFiles, long freedBytes, int skipped, int errors, bool cancelled);
 
     [LoggerMessage(EventId = 1547, Level = LogLevel.Warning, Message = "NuGet cleanup failed")]
@@ -98,7 +101,10 @@ internal static partial class CoreLog
     [LoggerMessage(EventId = 1548, Level = LogLevel.Warning, Message = "NuGet scan {Kind}: \"{Path}\", package excluded: {PackageExcluded}")]
     public static partial void NuGetCacheScanFailed(this ILogger logger, Exception exception, string kind, string path, bool packageExcluded);
 
-    [LoggerMessage(EventId = 1549, Level = LogLevel.Information, Message = "NuGet scan {Kind}: \"{Path}\", files {Files}, bytes {Bytes}, errors {Errors}, excluded packages {ExcludedPackages}")]
+    [LoggerMessage(
+        EventId = 1549,
+        Level = LogLevel.Information,
+        Message = "NuGet scan {Kind}: \"{Path}\", files {Files}, bytes {Bytes}, errors {Errors}, excluded packages {ExcludedPackages}")]
     public static partial void NuGetCacheScanCompleted(this ILogger logger, string kind, string path, int files, long bytes, int errors, int excludedPackages);
 
     [LoggerMessage(

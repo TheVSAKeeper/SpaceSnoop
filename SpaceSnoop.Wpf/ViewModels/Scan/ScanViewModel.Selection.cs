@@ -7,13 +7,13 @@ public sealed partial class ScanViewModel
     private ScanNodeViewModel? _selectionAnchor;
     private List<ScanNodeViewModel>? _selectionTargets;
 
-    private List<ScanNodeViewModel> SelectionTargets => _selectionTargets ??= ActiveTopLevelNodes();
-
     public IReadOnlyList<ScanNodeViewModel> SelectedNodes => _selectedNodes;
 
     public bool HasMultiSelection => _selectedNodes.Count > 1;
 
     public string SelectionSummaryText { get; private set; } = string.Empty;
+
+    private List<ScanNodeViewModel> SelectionTargets => _selectionTargets ??= ActiveTopLevelNodes();
 
     public void SelectSingle(ScanNodeViewModel? node)
     {

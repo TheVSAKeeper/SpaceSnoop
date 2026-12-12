@@ -170,10 +170,10 @@
                                 </Button.ToolTip>
                                 <StackPanel Orientation="Horizontal">
                                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.ArrowLeft}"
-                                                              Width="14"
-                                                              Height="14"
-                                                              VerticalAlignment="Center"
-                                                              Margin="0,0,6,0" />
+                                                      Width="14"
+                                                      Height="14"
+                                                      VerticalAlignment="Center"
+                                                      Margin="0,0,6,0" />
                                     <TextBlock Text="{Binding Summary.ReturnCaption}"
                                                MaxWidth="320"
                                                TextTrimming="CharacterEllipsis"
@@ -186,8 +186,8 @@
                                     ToolTip="{x:Static l:Strings.Scan_Picker_RefreshDrives}"
                                     AutomationProperties.Name="{x:Static l:Strings.Scan_Picker_RefreshDrives}">
                                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.RefreshCw}"
-                                                          Width="15"
-                                                          Height="15" />
+                                                  Width="15"
+                                                  Height="15" />
                             </Button>
                         </StackPanel>
                     </Grid>
@@ -219,12 +219,12 @@
                         </Grid.ColumnDefinitions>
 
                         <icons:VectorIcon Grid.Column="0"
-                                                  Glyph="{x:Static icons:IconKind.FolderSearch}"
-                                                  Width="15"
-                                                  Height="15"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,8,0"
-                                                  Foreground="{DynamicResource Fg.Secondary}" />
+                                          Glyph="{x:Static icons:IconKind.FolderSearch}"
+                                          Width="15"
+                                          Height="15"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,8,0"
+                                          Foreground="{DynamicResource Fg.Secondary}" />
 
                         <Grid Grid.Column="1">
                             <TextBox x:Name="TargetPathBox"
@@ -326,10 +326,10 @@
                             AutomationProperties.Name="{Binding StartCaption}">
                         <StackPanel Orientation="Horizontal">
                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.Play}"
-                                                      Width="15"
-                                                      Height="15"
-                                                      VerticalAlignment="Center"
-                                                      Margin="0,0,8,0" />
+                                              Width="15"
+                                              Height="15"
+                                              VerticalAlignment="Center"
+                                              Margin="0,0,8,0" />
                             <TextBlock Text="{Binding StartCaption}"
                                        VerticalAlignment="Center" />
                         </StackPanel>
@@ -343,12 +343,13 @@
                             Visibility="{Binding Marks.HasMarked, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
                         <StackPanel Orientation="Horizontal">
                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.Trash2}"
-                                                      Width="14"
-                                                      Height="14"
-                                                      VerticalAlignment="Center"
-                                                      Margin="0,0,6,0" />
-                            <TextBlock Text="{Binding Marks.MarkedCount, StringFormat={x:Static l:Strings.Scan_Toolbar_DeleteButtonFormat}}"
-                                       VerticalAlignment="Center" />
+                                              Width="14"
+                                              Height="14"
+                                              VerticalAlignment="Center"
+                                              Margin="0,0,6,0" />
+                            <TextBlock
+                                Text="{Binding Marks.MarkedCount, StringFormat={x:Static l:Strings.Scan_Toolbar_DeleteButtonFormat}}"
+                                VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
                 </StackPanel>

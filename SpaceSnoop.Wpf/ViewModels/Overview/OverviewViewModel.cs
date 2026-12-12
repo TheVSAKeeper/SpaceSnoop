@@ -36,7 +36,14 @@ public sealed partial class OverviewViewModel : ObservableObject, IPageHeader, I
 
     ICommand IPageRefresh.RefreshCommand => ReloadCommand;
 
-    public OverviewViewModel(ISettingsStore settings, IDialogService dialogs, ToastNotifier notifier, ILogger<OverviewViewModel> logger, CompareDirectoriesUseCase compare, ExecuteSyncUseCase sync, IAppNavigator navigator)
+    public OverviewViewModel(
+        ISettingsStore settings,
+        IDialogService dialogs,
+        ToastNotifier notifier,
+        ILogger<OverviewViewModel> logger,
+        CompareDirectoriesUseCase compare,
+        ExecuteSyncUseCase sync,
+        IAppNavigator navigator)
     {
         _settings = settings;
         _navigator = navigator;
@@ -145,8 +152,9 @@ public sealed partial class OverviewViewModel : ObservableObject, IPageHeader, I
 
     private void ReloadRows()
     {
-        Rows.Rows.ReplaceAll(SyncProfileStore.Load(_settings)
-            .Select(profile => new OverviewRowViewModel(profile, RaiseOpenInSync, PersistProfiles)));
+        Rows.Rows.ReplaceAll(
+            SyncProfileStore.Load(_settings)
+                .Select(profile => new OverviewRowViewModel(profile, RaiseOpenInSync, PersistProfiles)));
 
         Rows.NotifyRowsChanged();
         Batch.CompareAllCommand.NotifyCanExecuteChanged();

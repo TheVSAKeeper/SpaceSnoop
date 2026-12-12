@@ -12,6 +12,122 @@ namespace SpaceSnoop.Wpf.Tests;
 public class DriveItemTests
 {
     [Test]
+    public void Ёмкость_сетевой_шары_читается_через_шлюз_с_подъёмом_к_корню()
+    {
+        var previous = DriveCapacity.FreeSpaceReader;
+        var probed = new List<string>();
+
+        DriveCapacity.FreeSpaceReader = dir =>
+        {
+            probed.Add(dir);
+            return string.Equals(dir, @"\\nas\media\", StringComparison.OrdinalIgnoreCase)
+                ? (1_000_000UL, 250_000UL)
+                : null;
+        };
+
+        try
+        {
+            var capacity = DriveCapacity.TryRead(@"\\nas\media\2026\photos");
+            var incomplete = DriveCapacity.TryRead(@"\\nas");
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(capacity, Is.Not.Null);
+                Assert.That(capacity!.Value.Name, Is.EqualTo(@"\\nas\media"));
+                Assert.That(capacity.Value.TotalBytes, Is.EqualTo(1_000_000L));
+                Assert.That(capacity.Value.UsedBytes, Is.EqualTo(750_000L));
+                Assert.That(
+                    probed,
+                    Is.EqualTo(
+                        new[]
+                        {
+                            @"\\nas\media\2026\photos\", @"\\nas\media\2026\", @"\\nas\media\",
+                        }));
+
+                Assert.That(incomplete, Is.Null);
+            }
+        }
+        finally
+        {
+            DriveCapacity.FreeSpaceReader = previous;
+        }
+    }
+
+    [Test]
+    public async Task Асинхронное_обновление_меток_обновляет_известные_тома_при_null_от_перечисления()
+    {
+        var root = Path.GetPathRoot(Path.GetTempPath())!;
+        string[]? currentNames = [root];
+        var catalog = new DriveCatalog(NullLogger.Instance, null, () => currentNames);
+        var dispatcher = new FakeUiDispatcher();
+
+        await Task.WhenAll(catalog.Items.Select(static item => item.LoadAsync()));
+        var initialLoadTask = catalog.Volumes[0].LoadAsync();
+
+        currentNames = null;
+        await catalog.ReloadLabelsAsync(catalog.FallbackPath, dispatcher);
+        var reloadedTask = catalog.Volumes[0].LoadAsync();
+        await Task.WhenAll(catalog.Items.Select(static item => item.LoadAsync()));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(catalog.Volumes, Has.Count.EqualTo(1));
+            Assert.That(catalog.Volumes[0].Path, Is.EqualTo(root));
+            Assert.That(reloadedTask, Is.Not.SameAs(initialLoadTask));
+        }
+    }
+
+    [Test]
+    public async Task Асинхронное_обновление_меток_перечисляет_тома_вне_UI_потока_и_не_возвращается_в_контекст()
+    {
+        var callerThreadId = Environment.CurrentManagedThreadId;
+        var root = Path.GetPathRoot(Path.GetTempPath())!;
+        var observeReloadThread = false;
+        var enumerationThreadId = 0;
+
+        var catalog = new DriveCatalog(
+            NullLogger.Instance,
+            null,
+            () =>
+            {
+                if (observeReloadThread)
+                {
+                    Volatile.Write(ref enumerationThreadId, Environment.CurrentManagedThreadId);
+                }
+
+                return [root];
+            });
+
+        var dispatcher = new FakeUiDispatcher();
+        var context = new CountingSynchronizationContext();
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(context);
+
+        Task reloadTask;
+
+        try
+        {
+            observeReloadThread = true;
+            reloadTask = catalog.ReloadLabelsAsync(catalog.FallbackPath, dispatcher);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+
+        await reloadTask;
+
+        await Task.WhenAll(catalog.Items.Select(static item => item.LoadAsync()));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(catalog.Volumes, Is.Not.Empty);
+            Assert.That(enumerationThreadId, Is.GreaterThan(0).And.Not.EqualTo(callerThreadId));
+            Assert.That(context.Posts, Is.Zero);
+        }
+    }
+
+    [Test]
     public void Выбранная_цель_помечена_и_среди_томов_и_среди_недавних_включая_добавленные_позже()
     {
         var catalog = new DriveCatalog(NullLogger.Instance);
@@ -137,68 +253,6 @@ public class DriveItemTests
     }
 
     [Test]
-    public void Сетевая_шара_попадает_в_недавние_со_значком_сети_переживает_обновление_томов_и_сохраняется()
-    {
-        const string uncShare = @"\\nas\media";
-        var settings = new MemorySettings();
-        var catalog = new DriveCatalog(NullLogger.Instance, settings);
-
-        catalog.AddDrive(uncShare);
-        catalog.Select(uncShare);
-
-        var other = catalog.Volumes[0].Path;
-        catalog.Select(other);
-        catalog.ReloadLabels(other);
-
-        var restored = new DriveCatalog(NullLogger.Instance, settings);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(catalog.Volumes.Any(item => string.Equals(item.Path, uncShare, StringComparison.OrdinalIgnoreCase)), Is.False);
-            Assert.That(catalog.RecentDirectories.Select(item => item.Path), Does.Contain(uncShare));
-            Assert.That(catalog.RecentDirectories.Single(item => item.Path == uncShare).IconKind, Is.EqualTo(PackIconLucideKind.Network));
-            Assert.That(restored.RecentDirectories.Select(item => item.Path), Does.Contain(uncShare));
-            Assert.That(restored.RecentDirectories.Single(item => item.Path == uncShare).IconKind, Is.EqualTo(PackIconLucideKind.Network));
-            Assert.That(settings.GetStringValue(SettingsKeys.ScanRecentTargets), Does.Contain("media"));
-        }
-    }
-
-    [Test]
-    public void Ёмкость_сетевой_шары_читается_через_шлюз_с_подъёмом_к_корню()
-    {
-        var previous = DriveCapacity.FreeSpaceReader;
-        var probed = new List<string>();
-
-        DriveCapacity.FreeSpaceReader = dir =>
-        {
-            probed.Add(dir);
-            return string.Equals(dir, @"\\nas\media\", StringComparison.OrdinalIgnoreCase)
-                ? (1_000_000UL, 250_000UL)
-                : null;
-        };
-
-        try
-        {
-            var capacity = DriveCapacity.TryRead(@"\\nas\media\2026\photos");
-            var incomplete = DriveCapacity.TryRead(@"\\nas");
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(capacity, Is.Not.Null);
-                Assert.That(capacity!.Value.Name, Is.EqualTo(@"\\nas\media"));
-                Assert.That(capacity.Value.TotalBytes, Is.EqualTo(1_000_000L));
-                Assert.That(capacity.Value.UsedBytes, Is.EqualTo(750_000L));
-                Assert.That(probed, Is.EqualTo(new[] { @"\\nas\media\2026\photos\", @"\\nas\media\2026\", @"\\nas\media\" }));
-                Assert.That(incomplete, Is.Null);
-            }
-        }
-        finally
-        {
-            DriveCapacity.FreeSpaceReader = previous;
-        }
-    }
-
-    [Test]
     public void Обновление_подключённого_тома_добавляет_новую_букву_и_не_дублирует_существующую()
     {
         var catalog = new DriveCatalog(NullLogger.Instance);
@@ -250,79 +304,6 @@ public class DriveItemTests
     }
 
     [Test]
-    public async Task Асинхронное_обновление_меток_перечисляет_тома_вне_UI_потока_и_не_возвращается_в_контекст()
-    {
-        var callerThreadId = Environment.CurrentManagedThreadId;
-        var root = Path.GetPathRoot(Path.GetTempPath())!;
-        var observeReloadThread = false;
-        var enumerationThreadId = 0;
-
-        var catalog = new DriveCatalog(
-            NullLogger.Instance,
-            settings: null,
-            readDriveNames: () =>
-            {
-                if (observeReloadThread)
-                {
-                    Volatile.Write(ref enumerationThreadId, Environment.CurrentManagedThreadId);
-                }
-
-                return [root];
-            });
-        var dispatcher = new FakeUiDispatcher();
-        var context = new CountingSynchronizationContext();
-        var previous = SynchronizationContext.Current;
-        SynchronizationContext.SetSynchronizationContext(context);
-
-        Task reloadTask;
-
-        try
-        {
-            observeReloadThread = true;
-            reloadTask = catalog.ReloadLabelsAsync(catalog.FallbackPath, dispatcher);
-        }
-        finally
-        {
-            SynchronizationContext.SetSynchronizationContext(previous);
-        }
-
-        await reloadTask;
-
-        await Task.WhenAll(catalog.Items.Select(static item => item.LoadAsync()));
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(catalog.Volumes, Is.Not.Empty);
-            Assert.That(enumerationThreadId, Is.GreaterThan(0).And.Not.EqualTo(callerThreadId));
-            Assert.That(context.Posts, Is.Zero);
-        }
-    }
-
-    [Test]
-    public async Task Асинхронное_обновление_меток_обновляет_известные_тома_при_null_от_перечисления()
-    {
-        var root = Path.GetPathRoot(Path.GetTempPath())!;
-        string[]? currentNames = [root];
-        var catalog = new DriveCatalog(NullLogger.Instance, settings: null, readDriveNames: () => currentNames);
-        var dispatcher = new FakeUiDispatcher();
-
-        await Task.WhenAll(catalog.Items.Select(static item => item.LoadAsync()));
-        var initialLoadTask = catalog.Volumes[0].LoadAsync();
-
-        currentNames = null;
-        await catalog.ReloadLabelsAsync(catalog.FallbackPath, dispatcher);
-        var reloadedTask = catalog.Volumes[0].LoadAsync();
-        await Task.WhenAll(catalog.Items.Select(static item => item.LoadAsync()));
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(catalog.Volumes, Has.Count.EqualTo(1));
-            Assert.That(catalog.Volumes[0].Path, Is.EqualTo(root));
-            Assert.That(reloadedTask, Is.Not.SameAs(initialLoadTask));
-        }
-    }
-
-    [Test]
     public void Повторное_добавление_недавнего_поднимает_его_наверх_без_дубликата()
     {
         var catalog = new DriveCatalog(NullLogger.Instance);
@@ -345,6 +326,33 @@ public class DriveItemTests
 
             Assert.That(catalog.Items.Count(item => string.Equals(item.Path, first, StringComparison.OrdinalIgnoreCase)), Is.EqualTo(1));
         });
+    }
+
+    [Test]
+    public void Сетевая_шара_попадает_в_недавние_со_значком_сети_переживает_обновление_томов_и_сохраняется()
+    {
+        const string uncShare = @"\\nas\media";
+        var settings = new MemorySettings();
+        var catalog = new DriveCatalog(NullLogger.Instance, settings);
+
+        catalog.AddDrive(uncShare);
+        catalog.Select(uncShare);
+
+        var other = catalog.Volumes[0].Path;
+        catalog.Select(other);
+        catalog.ReloadLabels(other);
+
+        var restored = new DriveCatalog(NullLogger.Instance, settings);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(catalog.Volumes.Any(item => string.Equals(item.Path, uncShare, StringComparison.OrdinalIgnoreCase)), Is.False);
+            Assert.That(catalog.RecentDirectories.Select(item => item.Path), Does.Contain(uncShare));
+            Assert.That(catalog.RecentDirectories.Single(item => item.Path == uncShare).IconKind, Is.EqualTo(PackIconLucideKind.Network));
+            Assert.That(restored.RecentDirectories.Select(item => item.Path), Does.Contain(uncShare));
+            Assert.That(restored.RecentDirectories.Single(item => item.Path == uncShare).IconKind, Is.EqualTo(PackIconLucideKind.Network));
+            Assert.That(settings.GetStringValue(SettingsKeys.ScanRecentTargets), Does.Contain("media"));
+        }
     }
 
     [Test]

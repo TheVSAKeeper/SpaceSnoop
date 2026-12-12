@@ -170,27 +170,6 @@ internal static partial class ScanTreeEditor
         return FilterTopLevel(candidates, static item => item.Scope);
     }
 
-    private static List<T> FilterTopLevel<T>(IEnumerable<T> items, Func<T, SpaceBase?> spaceOf)
-    {
-        items.TryGetNonEnumeratedCount(out var count);
-        var selected = new HashSet<SpaceBase>(count, ReferenceEqualityComparer.Instance);
-        var unique = new List<T>(count);
-        foreach (var item in items)
-        {
-            if (spaceOf(item) is { } space && selected.Add(space))
-            {
-                unique.Add(item);
-            }
-        }
-
-        if (unique.Count > 1)
-        {
-            unique.RemoveAll(item => HasAncestorInSet(spaceOf(item)!, selected));
-        }
-
-        return unique;
-    }
-
     internal static bool IsSelfOrDescendantOfAny(SpaceBase space, IReadOnlySet<SpaceBase> targets)
     {
         return targets.Contains(space) || HasAncestorInSet(space, targets);
@@ -365,6 +344,27 @@ internal static partial class ScanTreeEditor
         var normalized = NormalizePath(path);
 
         return roots.Any(root => IsRootOf(root, normalized) && !KeepsMarks(root, marksPresent));
+    }
+
+    private static List<T> FilterTopLevel<T>(IEnumerable<T> items, Func<T, SpaceBase?> spaceOf)
+    {
+        items.TryGetNonEnumeratedCount(out var count);
+        var selected = new HashSet<SpaceBase>(count, ReferenceEqualityComparer.Instance);
+        var unique = new List<T>(count);
+        foreach (var item in items)
+        {
+            if (spaceOf(item) is { } space && selected.Add(space))
+            {
+                unique.Add(item);
+            }
+        }
+
+        if (unique.Count > 1)
+        {
+            unique.RemoveAll(item => HasAncestorInSet(spaceOf(item)!, selected));
+        }
+
+        return unique;
     }
 
     private static bool HasAncestorInSet(SpaceBase space, IReadOnlySet<SpaceBase> set)

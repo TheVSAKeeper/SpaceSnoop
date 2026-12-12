@@ -20,9 +20,12 @@ public class MftLayoutTests
     [Test]
     public void Дата_вне_диапазона_даёт_пустое_значение()
     {
-        Assert.That(MftLayout.ToDateTime(0), Is.EqualTo(default(DateTime)));
-        Assert.That(MftLayout.ToDateTime(-1), Is.EqualTo(default(DateTime)));
-        Assert.That(MftLayout.ToDateTime(long.MaxValue), Is.EqualTo(default(DateTime)));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(MftLayout.ToDateTime(0), Is.EqualTo(default(DateTime)));
+            Assert.That(MftLayout.ToDateTime(-1), Is.EqualTo(default(DateTime)));
+            Assert.That(MftLayout.ToDateTime(long.MaxValue), Is.EqualTo(default(DateTime)));
+        }
     }
 
     [Test]
@@ -105,11 +108,14 @@ public class MftLayoutTests
     {
         var record = BuildRecord(out var expectedFirst, out var expectedSecond);
 
-        Assert.That(MftLayout.ApplyFixup(record, 512), Is.True);
-        Assert.That(record[510], Is.EqualTo(expectedFirst[0]));
-        Assert.That(record[511], Is.EqualTo(expectedFirst[1]));
-        Assert.That(record[1022], Is.EqualTo(expectedSecond[0]));
-        Assert.That(record[1023], Is.EqualTo(expectedSecond[1]));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(MftLayout.ApplyFixup(record, 512), Is.True);
+            Assert.That(record[510], Is.EqualTo(expectedFirst[0]));
+            Assert.That(record[511], Is.EqualTo(expectedFirst[1]));
+            Assert.That(record[1022], Is.EqualTo(expectedSecond[0]));
+            Assert.That(record[1023], Is.EqualTo(expectedSecond[1]));
+        }
     }
 
     [Test]
@@ -117,21 +123,24 @@ public class MftLayoutTests
     {
         var runs = MftLayout.DecodeRuns([0x11, 0x10, 0x40, 0x01, 0x08, 0x11, 0x04, 0x10, 0x00], out _);
 
-        Assert.That(
-            runs.Select(static run => run.Cluster),
-            Is.EqualTo(
-                new long[]
-                {
-                    0x40, 0x50,
-                }));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                runs.Select(static run => run.Cluster),
+                Is.EqualTo(
+                    new long[]
+                    {
+                        0x40, 0x50,
+                    }));
 
-        Assert.That(
-            runs.Select(static run => run.Count),
-            Is.EqualTo(
-                new long[]
-                {
-                    0x10, 0x04,
-                }));
+            Assert.That(
+                runs.Select(static run => run.Count),
+                Is.EqualTo(
+                    new long[]
+                    {
+                        0x10, 0x04,
+                    }));
+        }
     }
 
     [Test]
@@ -139,23 +148,26 @@ public class MftLayoutTests
     {
         var runs = MftLayout.DecodeRuns([0x11, 0x10, 0x20, 0x11, 0x08, 0x10, 0x00], out var truncated);
 
-        Assert.That(truncated, Is.False);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(truncated, Is.False);
 
-        Assert.That(
-            runs.Select(static run => run.Cluster),
-            Is.EqualTo(
-                new long[]
-                {
-                    0x20, 0x30,
-                }));
+            Assert.That(
+                runs.Select(static run => run.Cluster),
+                Is.EqualTo(
+                    new long[]
+                    {
+                        0x20, 0x30,
+                    }));
 
-        Assert.That(
-            runs.Select(static run => run.Count),
-            Is.EqualTo(
-                new long[]
-                {
-                    0x10, 0x08,
-                }));
+            Assert.That(
+                runs.Select(static run => run.Count),
+                Is.EqualTo(
+                    new long[]
+                    {
+                        0x10, 0x08,
+                    }));
+        }
     }
 
     [TestCase((ushort)1, TestName = "Массив короче числа секторов отвергается")]

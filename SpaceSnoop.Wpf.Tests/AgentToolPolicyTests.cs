@@ -47,8 +47,11 @@ public class AgentToolPolicyTests
         var tools = ToolNames(typeof(SpaceSnoopTools));
         var duplicateTools = ToolNames(typeof(SpaceSnoopDuplicateTools));
 
-        Assert.That(tools, Is.Not.Empty);
-        Assert.That(duplicateTools, Is.Not.Empty);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(tools, Is.Not.Empty);
+            Assert.That(duplicateTools, Is.Not.Empty);
+        }
 
         using (Assert.EnterMultipleScope())
         {

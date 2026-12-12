@@ -1,4 +1,5 @@
 ﻿using KeepShell.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Security;
 using System.Text.Encodings.Web;
@@ -40,8 +41,11 @@ internal static class McpFormat
             return "no samples yet";
         }
 
-        var sampleCount = $"{snapshot.SampleCount.ToString(System.Globalization.CultureInfo.InvariantCulture)} {(snapshot.SampleCount == 1 ? "sample" : "samples")}";
-        return string.Format(System.Globalization.CultureInfo.InvariantCulture, "last {0} s ({1}), full history is available via historySeconds", snapshot.ObservedSpanSeconds.ToString("N1", System.Globalization.CultureInfo.InvariantCulture),
+        var sampleCount = $"{snapshot.SampleCount.ToString(CultureInfo.InvariantCulture)} {(snapshot.SampleCount == 1 ? "sample" : "samples")}";
+        return string.Format(
+            CultureInfo.InvariantCulture,
+            "last {0} s ({1}), full history is available via historySeconds",
+            snapshot.ObservedSpanSeconds.ToString("N1", CultureInfo.InvariantCulture),
             sampleCount);
     }
 
@@ -85,7 +89,11 @@ internal static class McpFormat
 
         var name = operation.EnglishName ?? operation.Name;
         var remaining = operation.Remaining();
-        var summary = new List<string>(3) { name };
+        var summary = new List<string>(3)
+        {
+            name,
+        };
+
         if (DescribeRate(operation) is { } rate)
         {
             summary.Add(rate);
@@ -226,6 +234,8 @@ internal static class McpFormat
 
     public static string? DescribeDeferredNavigation(bool deferred)
     {
-        return deferred ? "The page is prepared but not yet shown while a chat turn is active. The user can switch via the ribbon button – still describe the path in text." : null;
+        return deferred
+            ? "The page is prepared but not yet shown while a chat turn is active. The user can switch via the ribbon button – still describe the path in text."
+            : null;
     }
 }

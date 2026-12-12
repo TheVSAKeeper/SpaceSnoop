@@ -73,7 +73,7 @@ public sealed class ScanRunner(
 
             if (scan.FallbackReason is not null)
             {
-                AppLog.MftRawDiskFallback(logger, directory.FullName, scan.FallbackReason);
+                logger.MftRawDiskFallback(directory.FullName, scan.FallbackReason);
             }
 
             if (!scan.IsComplete)

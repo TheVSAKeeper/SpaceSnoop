@@ -8,8 +8,6 @@ namespace SpaceSnoop.Core.Docker;
 public sealed class DockerService
 {
     private const string DockerExecutable = "docker";
-    private static string CancelledDetail => Strings.Docker_Cancelled;
-    private static string WaitStep => Strings.Docker_Step_WaitFree;
 
     private readonly IDockerProcessRunner _processRunner;
     private readonly IDockerFileSystem _fileSystem;
@@ -19,6 +17,8 @@ public sealed class DockerService
     private readonly Func<bool> _administratorCheck;
 
     public bool IsElevated => _administratorCheck();
+    private static string CancelledDetail => Strings.Docker_Cancelled;
+    private static string WaitStep => Strings.Docker_Step_WaitFree;
 
     public DockerService(
         IDockerProcessRunner? processRunner = null,
@@ -330,7 +330,12 @@ public sealed class DockerService
             return await HandleFallbackAsync(vhdx, distributions, false, steps, cancel);
         }
 
-        steps.Add(new(Strings.Docker_Step_StopDesktop, true, Strings.Docker_Detail_CommandDone) { StopsDocker = true });
+        steps.Add(
+            new(Strings.Docker_Step_StopDesktop, true, Strings.Docker_Detail_CommandDone)
+            {
+                StopsDocker = true,
+            });
+
         var wait = await WaitForDockerReleaseAsync(vhdx, cancel);
         if (wait.WasCanceled)
         {
@@ -388,7 +393,12 @@ public sealed class DockerService
             return DockerStopResult.FailedResult;
         }
 
-        steps.Add(new(Strings.Docker_Step_StopWsl, true, Strings.Docker_Detail_WslFallbackDone) { StopsDocker = true });
+        steps.Add(
+            new(Strings.Docker_Step_StopWsl, true, Strings.Docker_Detail_WslFallbackDone)
+            {
+                StopsDocker = true,
+            });
+
         var wait = await WaitForFileReleaseAsync(vhdx, cancel);
         if (wait.WasCanceled)
         {

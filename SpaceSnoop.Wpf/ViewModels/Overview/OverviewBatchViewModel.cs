@@ -16,8 +16,6 @@ public sealed partial class OverviewBatchViewModel : ObservableObject
     private CancellationTokenSource? _cts;
     private CancellationTokenSource? _rowCts;
 
-    internal static Action<SyncLogOrigin, string?, SyncReport, SyncVerifyState, ILogger> AppendLog { get; set; } = SyncLog.AppendSafe;
-
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowStop))]
     [NotifyCanExecuteChangedFor(nameof(CompareAllCommand), nameof(SyncRowCommand), nameof(SyncAllCommand))]
@@ -40,6 +38,8 @@ public sealed partial class OverviewBatchViewModel : ObservableObject
     private double _progressMax;
 
     public bool ShowStop => IsBusy && (!IsPreparing || IsIndeterminate);
+
+    internal static Action<SyncLogOrigin, string?, SyncReport, SyncVerifyState, ILogger> AppendLog { get; set; } = SyncLog.AppendSafe;
 
     internal OverviewBatchViewModel(
         ISettingsStore settings,
@@ -117,7 +117,7 @@ public sealed partial class OverviewBatchViewModel : ObservableObject
             return;
         }
 
-        var accepted = await ConfirmSyncAsync([row], batch: false);
+        var accepted = await ConfirmSyncAsync([row], false);
 
         if (accepted is null)
         {
@@ -149,7 +149,7 @@ public sealed partial class OverviewBatchViewModel : ObservableObject
     {
         var targets = BatchTargets();
         var excluded = _rows.Rows.Count - targets.Count;
-        var accepted = await ConfirmSyncAsync(targets, batch: true);
+        var accepted = await ConfirmSyncAsync(targets, true);
 
         if (accepted is null)
         {
@@ -278,11 +278,13 @@ public sealed partial class OverviewBatchViewModel : ObservableObject
             async rowToken =>
             {
                 var request = BuildCompareRequest(row.Profile);
-                var (result, summary, links) = await Task.Run(() =>
-                {
-                    var comparison = _compare.Execute(request, rowToken);
-                    return (comparison, SyncComparisonSummary.Capture(comparison), comparison.SkippedLinks());
-                }, rowToken);
+                var (result, summary, links) = await Task.Run(
+                    () =>
+                    {
+                        var comparison = _compare.Execute(request, rowToken);
+                        return (comparison, SyncComparisonSummary.Capture(comparison), comparison.SkippedLinks());
+                    },
+                    rowToken);
 
                 stopwatch.Stop();
 
@@ -344,6 +346,7 @@ public sealed partial class OverviewBatchViewModel : ObservableObject
                         var applied = _sync.Execute(
                             new(result, SyncConflictPolicy.SkipUnresolved, SyncDeleteUi.Silent, verify, recycleOverwritten, allowPermanentNetworkDelete),
                             rowToken);
+
                         var verifyState = SyncPlanNarrative.ResolveVerify(verify, applied);
                         AppendLog(SyncLogOrigin.Overview, profile.Name, applied, verifyState, _logger);
                         return (

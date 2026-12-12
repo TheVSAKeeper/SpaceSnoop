@@ -1,6 +1,6 @@
 ﻿using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using SpaceSnoop.Core.Domain;
+using System.Globalization;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 
@@ -39,7 +39,7 @@ public sealed class MftScanner
     private readonly List<CachedUsnSession> _usnCache = new(MaxCachedUsnVolumes);
 
     public MftScanner(ILogger<MftScanner>? logger = null)
-        : this(logger, TryOpenNativeUsnSource, MftUsnVolumeIndex.DefaultMaxDeltaRecords)
+        : this(logger, TryOpenNativeUsnSource)
     {
     }
 
@@ -150,7 +150,7 @@ public sealed class MftScanner
                     var attempt = directAttempt;
                     directAttempt = default;
                     return CalculateWithFallback(
-                        volume: null,
+                        null,
                         directBoot,
                         directory,
                         letter,
@@ -161,8 +161,8 @@ public sealed class MftScanner
                         _rawDiskOpener,
                         MftUsnLostMarksMode.Consume,
                         cancel,
-                        prefetchedAttempt: attempt,
-                        fallbackVolumeFactory: () => OpenFallbackVolume(letter));
+                        attempt,
+                        () => OpenFallbackVolume(letter));
                 }
             }
             finally
@@ -174,7 +174,7 @@ public sealed class MftScanner
         using var volume = OpenFallbackVolume(letter);
         return CalculateWithFallback(
             volume,
-            prefetchedBoot: null,
+            null,
             directory,
             letter,
             MftReader.ResolveThreads(letter),
@@ -227,7 +227,7 @@ public sealed class MftScanner
                     var attempt = directAttempt;
                     directAttempt = default;
                     return CalculateWithFallback(
-                        volume: null,
+                        null,
                         directBoot,
                         directory,
                         letter,
@@ -238,8 +238,8 @@ public sealed class MftScanner
                         _rawDiskOpener,
                         lostMarksMode,
                         cancel,
-                        prefetchedAttempt: attempt,
-                        fallbackVolumeFactory: () => OpenFallbackVolume(letter));
+                        attempt,
+                        () => OpenFallbackVolume(letter));
                 }
             }
             finally
@@ -284,7 +284,17 @@ public sealed class MftScanner
         CancellationToken cancel = default,
         MftUsnLostMarksMode lostMarksMode = MftUsnLostMarksMode.Consume)
     {
-        return Calculate(volume, directory, letter, threads, blockBytes, progress, MftReadMode.Volume, rawDiskOpener: null, cancel, lostMarksMode);
+        return Calculate(
+            volume,
+            directory,
+            letter,
+            threads,
+            blockBytes,
+            progress,
+            MftReadMode.Volume,
+            null,
+            cancel,
+            lostMarksMode);
     }
 
     internal MftScanResult Calculate(
@@ -299,7 +309,18 @@ public sealed class MftScanner
         CancellationToken cancel = default,
         MftUsnLostMarksMode lostMarksMode = MftUsnLostMarksMode.Consume)
     {
-        return CalculateWithFallback(volume, prefetchedBoot: null, directory, letter, threads, blockBytes, progress, mode, rawDiskOpener, lostMarksMode, cancel);
+        return CalculateWithFallback(
+            volume,
+            null,
+            directory,
+            letter,
+            threads,
+            blockBytes,
+            progress,
+            mode,
+            rawDiskOpener,
+            lostMarksMode,
+            cancel);
     }
 
     internal void CacheUsnSession(char upperLetter, MftUsnVolumeIndex index, MftScanResult baseResult)
@@ -313,7 +334,7 @@ public sealed class MftScanner
                 _usnCache.RemoveAt(_usnCache.Count - 1);
             }
 
-            _usnCache.Insert(0, new CachedUsnSession(upperLetter, index, baseResult));
+            _usnCache.Insert(0, new(upperLetter, index, baseResult));
         }
     }
 
@@ -326,19 +347,30 @@ public sealed class MftScanner
 
     internal static string FormatReport(MftStatistics statistics, long unknownSizeFiles)
     {
-        var report = string.Format(System.Globalization.CultureInfo.InvariantCulture, "records {0:N0}, in use {1:N0}, extensions {2:N0}, multi-name {3:N0}, skipped links {4:N0}, nameless {5:N0}, detached {6:N0}, damaged {7:N0}, partial {8:N0}, unknown size {9:N0}, stale parents {10:N0}, rehomed {11:N0}",
-            statistics.RecordsScanned, statistics.RecordsInUse, statistics.Extensions,
-            statistics.HardLinkedFiles, statistics.SkippedLinks, statistics.Nameless, statistics.Detached,
-            statistics.Damaged, statistics.Partial, unknownSizeFiles, statistics.StaleParents, statistics.Rehomed);
+        var report = string.Format(
+            CultureInfo.InvariantCulture,
+            "records {0:N0}, in use {1:N0}, extensions {2:N0}, multi-name {3:N0}, skipped links {4:N0}, nameless {5:N0}, detached {6:N0}, damaged {7:N0}, partial {8:N0}, unknown size {9:N0}, stale parents {10:N0}, rehomed {11:N0}",
+            statistics.RecordsScanned,
+            statistics.RecordsInUse,
+            statistics.Extensions,
+            statistics.HardLinkedFiles,
+            statistics.SkippedLinks,
+            statistics.Nameless,
+            statistics.Detached,
+            statistics.Damaged,
+            statistics.Partial,
+            unknownSizeFiles,
+            statistics.StaleParents,
+            statistics.Rehomed);
 
         if (statistics.Detached > 0 || statistics.MissingParents > 0 || statistics.Unreachable > 0)
         {
-            report += string.Format(System.Globalization.CultureInfo.InvariantCulture, ", missing parents {0:N0}, unreachable branches {1:N0}", statistics.MissingParents, statistics.Unreachable);
+            report += string.Format(CultureInfo.InvariantCulture, ", missing parents {0:N0}, unreachable branches {1:N0}", statistics.MissingParents, statistics.Unreachable);
         }
 
         if (statistics.DetachedSamples.Count > 0)
         {
-            report += string.Format(System.Globalization.CultureInfo.InvariantCulture, " (samples: {0})", string.Join(", ", statistics.DetachedSamples.Select(static x => x.Text)));
+            report += string.Format(CultureInfo.InvariantCulture, " (samples: {0})", string.Join(", ", statistics.DetachedSamples.Select(static x => x.Text)));
         }
 
         return report;
@@ -432,7 +464,7 @@ public sealed class MftScanner
         var firstChild = links.FirstChild;
         var nextSibling = links.NextSibling;
         var reuseStore = start == MftLayout.RootRecord;
-        var store = reuseStore ? table.Store : new ScanTreeStore(16, singleWriter: false);
+        var store = reuseStore ? table.Store : new(16);
         var rootNameId = store.Names.Intern(directory.Name);
 
         if (reuseStore)
@@ -454,6 +486,7 @@ public sealed class MftScanner
             State = SpaceState.Added,
             Flags = FileEntry.UtcFileTimeFlag,
         };
+
         store.SetDirectoryIdentity(rootIndex, MftLayout.MakeFrn(start, entries[start].Sequence));
 
         if (usnCapture is not null)
@@ -534,6 +567,7 @@ public sealed class MftScanner
                             State = SpaceState.Added,
                             Flags = FileEntry.UtcFileTimeFlag,
                         };
+
                         store.SetDirectoryIdentity(childIdx, MftLayout.MakeFrn(child, e.Sequence));
 
                         if (firstSub < 0)
@@ -735,6 +769,7 @@ public sealed class MftScanner
                                         State = SpaceState.Added,
                                         Flags = FileEntry.UtcFileTimeFlag,
                                     };
+
                                     store.SetDirectoryIdentity(childIdx, MftLayout.MakeFrn(child, e.Sequence));
 
                                     if (firstSub < 0)
@@ -977,7 +1012,7 @@ public sealed class MftScanner
         MftUsnLostMarksMode lostMarksMode = MftUsnLostMarksMode.Consume)
     {
         return CalculateWithFallback(
-            volume: null,
+            null,
             prefetchedBoot,
             directory,
             letter,
@@ -985,11 +1020,11 @@ public sealed class MftScanner
             blockBytes,
             progress,
             MftReadMode.RawDisk,
-            rawDiskOpener: null,
+            null,
             lostMarksMode,
             cancel,
-            prefetchedAttempt: prefetchedAttempt,
-            fallbackVolumeFactory: fallbackVolumeFactory);
+            prefetchedAttempt,
+            fallbackVolumeFactory);
     }
 
     private MftScanResult CalculateWithFallback(
@@ -1127,12 +1162,12 @@ public sealed class MftScanner
             {
                 if (volume is not null)
                 {
-                    table = MftReader.Read(volume, letter, threads, blockBytes, progress, prefetchedBoot, partitionExtentLength: null, cancel);
+                    table = MftReader.Read(volume, letter, threads, blockBytes, progress, prefetchedBoot, null, cancel);
                 }
                 else
                 {
                     using var fallbackVolume = fallbackVolumeFactory!();
-                    table = MftReader.Read(fallbackVolume, letter, threads, blockBytes, progress, prefetchedBoot, partitionExtentLength: null, cancel);
+                    table = MftReader.Read(fallbackVolume, letter, threads, blockBytes, progress, prefetchedBoot, null, cancel);
                 }
             }
 
@@ -1167,7 +1202,16 @@ public sealed class MftScanner
             var usnCapture = captureUsn ? new MftUsnMaterializeCapture(table.Entries.Length) : null;
 
             var totals = new MftSubtreeTotals();
-            var root = Materialize(table, links, start, directory, totals, reachable, progress, cancel, usnCapture);
+            var root = Materialize(
+                table,
+                links,
+                start,
+                directory,
+                totals,
+                reachable,
+                progress,
+                cancel,
+                usnCapture);
 
             if (reachable is not null)
             {
@@ -1210,6 +1254,7 @@ public sealed class MftScanner
                         ExtraNames = usnIndex.ExtraNames,
                         ExtraNameBytes = usnIndex.ExtraNameBytes,
                     };
+
                     CacheUsnSession(char.ToUpperInvariant(letter), usnIndex, result);
                 }
                 else
@@ -1366,10 +1411,12 @@ public sealed class MftScanner
                 case MftUsnLostMarksMode.None:
                     lostMarks = 0;
                     break;
+
                 case MftUsnLostMarksMode.Peek:
                     lostMarks = session.Index.PeekLostMarksForRoot(dirIndex, out var slotGeneration, out var watermark);
                     receipt = new(session.Index, dirIndex, slotGeneration, watermark);
                     break;
+
                 default:
                     lostMarks = session.Index.ConsumeLostMarksForRoot(dirIndex);
                     break;
@@ -1386,6 +1433,7 @@ public sealed class MftScanner
                 UsnLostMarks = lostMarks,
                 UsnLostMarksReceipt = receipt,
             };
+
             return true;
         }
     }
@@ -1462,7 +1510,7 @@ public sealed class MftScanner
                 continue;
             }
 
-            if (curOffset + fc > ScanTreeStore.ChunkSize)
+            if ((curOffset + fc) > ScanTreeStore.ChunkSize)
             {
                 curChunk++;
                 curOffset = 0;
@@ -1551,6 +1599,7 @@ public sealed class MftScanner
                 State = SpaceState.Added,
                 Flags = FileEntry.UtcFileTimeFlag,
             };
+
             store.SetFileIdentity(d.FileStart, slotIndex, MftLayout.MakeFrn(child, entry.Sequence));
             ownSize += entry.Size;
 

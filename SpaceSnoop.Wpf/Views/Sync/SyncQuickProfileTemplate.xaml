@@ -54,8 +54,8 @@
                             ToolTip="{x:Static l:Strings.Sync_Profile_UpdateTip}"
                             AutomationProperties.Name="{x:Static l:Strings.Sync_Profile_UpdateTip}">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Save}"
-                                                  Width="13"
-                                                  Height="13" />
+                                          Width="13"
+                                          Height="13" />
                     </Button>
                     <Button Style="{StaticResource Button.Ghost}"
                             Command="{Binding RequestRenameCommand}"
@@ -64,8 +64,8 @@
                             ToolTip="{x:Static l:Strings.Sync_Profile_RenameTip}"
                             AutomationProperties.Name="{x:Static l:Strings.Sync_Profile_RenameTip}">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Pencil}"
-                                                  Width="13"
-                                                  Height="13" />
+                                          Width="13"
+                                          Height="13" />
                     </Button>
                     <Button Style="{StaticResource Button.Ghost}"
                             Command="{Binding RequestDeleteCommand}"
@@ -74,8 +74,8 @@
                             ToolTip="{x:Static l:Strings.Sync_Profile_DeleteTip}"
                             AutomationProperties.Name="{x:Static l:Strings.Sync_Profile_DeleteTip}">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Trash2}"
-                                                  Width="13"
-                                                  Height="13" />
+                                          Width="13"
+                                          Height="13" />
                     </Button>
                 </StackPanel>
 
@@ -88,8 +88,8 @@
                             ToolTip="{x:Static l:Strings.Sync_Profile_ConfirmUpdate}"
                             AutomationProperties.Name="{x:Static l:Strings.Sync_Profile_ConfirmUpdate}">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Check}"
-                                                  Width="13"
-                                                  Height="13" />
+                                          Width="13"
+                                          Height="13" />
                     </Button>
                     <Button Style="{StaticResource Button.Ghost}"
                             Command="{Binding CancelUpdateCommand}"
@@ -98,8 +98,8 @@
                             ToolTip="{x:Static l:Strings.Sync_Profile_CancelUpdate}"
                             AutomationProperties.Name="{x:Static l:Strings.Sync_Profile_CancelUpdate}">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.X}"
-                                                  Width="13"
-                                                  Height="13" />
+                                          Width="13"
+                                          Height="13" />
                     </Button>
                 </StackPanel>
 
@@ -112,8 +112,8 @@
                             ToolTip="{x:Static l:Strings.Sync_Profile_SaveName}"
                             AutomationProperties.Name="{x:Static l:Strings.Sync_Profile_SaveName}">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Check}"
-                                                  Width="13"
-                                                  Height="13" />
+                                          Width="13"
+                                          Height="13" />
                     </Button>
                     <Button Style="{StaticResource Button.Ghost}"
                             Command="{Binding CancelRenameCommand}"
@@ -122,8 +122,8 @@
                             ToolTip="{x:Static l:Strings.Sync_Profile_CancelRename}"
                             AutomationProperties.Name="{x:Static l:Strings.Sync_Profile_CancelRename}">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.X}"
-                                                  Width="13"
-                                                  Height="13" />
+                                          Width="13"
+                                          Height="13" />
                     </Button>
                 </StackPanel>
 
@@ -136,8 +136,8 @@
                             ToolTip="{x:Static l:Strings.Sync_Profile_ConfirmDelete}"
                             AutomationProperties.Name="{x:Static l:Strings.Sync_Profile_ConfirmDelete}">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Check}"
-                                                  Width="13"
-                                                  Height="13" />
+                                          Width="13"
+                                          Height="13" />
                     </Button>
                     <Button Style="{StaticResource Button.Ghost}"
                             Command="{Binding CancelDeleteCommand}"
@@ -146,8 +146,8 @@
                             ToolTip="{x:Static l:Strings.Sync_Profile_CancelDelete}"
                             AutomationProperties.Name="{x:Static l:Strings.Sync_Profile_CancelDelete}">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.X}"
-                                                  Width="13"
-                                                  Height="13" />
+                                          Width="13"
+                                          Height="13" />
                     </Button>
                 </StackPanel>
             </StackPanel>

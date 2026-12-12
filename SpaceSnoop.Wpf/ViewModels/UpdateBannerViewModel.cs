@@ -15,6 +15,25 @@ public sealed partial class UpdateBannerViewModel : UpdateBannerViewModelBase
 
     private bool _skipNextConfirm;
 
+    public bool IsPillVisible => Stage is UpdateStage.Available or UpdateStage.Downloading or UpdateStage.ReadyToApply;
+
+    public string PillText => Stage switch
+    {
+        UpdateStage.Downloading => Strings.Format_UpdateBanner_Downloading(Progress),
+        UpdateStage.ReadyToApply => Strings.UpdateBanner_ReadyToApply,
+        UpdateStage.Available when Coordinator.Candidate is { } candidate => Strings.Format_UpdateBanner_Available(UpdateVersioning.FormatForDisplay(candidate.Version)),
+        _ => string.Empty,
+    };
+
+    public string PillTooltip => Stage switch
+    {
+        UpdateStage.Downloading => Strings.UpdateBanner_Tooltip_Downloading,
+        UpdateStage.ReadyToApply => Strings.UpdateBanner_Tooltip_ReadyToApply,
+        _ => Strings.UpdateBanner_Tooltip_Default,
+    };
+
+    protected override bool SupportsApplyNow => true;
+
     public UpdateBannerViewModel(
         IUpdateCoordinator coordinator,
         IUpdateEnvironment environment,
@@ -37,25 +56,6 @@ public sealed partial class UpdateBannerViewModel : UpdateBannerViewModelBase
         _lifetime = lifetime;
         _logger = logger;
     }
-
-    public bool IsPillVisible => Stage is UpdateStage.Available or UpdateStage.Downloading or UpdateStage.ReadyToApply;
-
-    public string PillText => Stage switch
-    {
-        UpdateStage.Downloading => Strings.Format_UpdateBanner_Downloading(Progress),
-        UpdateStage.ReadyToApply => Strings.UpdateBanner_ReadyToApply,
-        UpdateStage.Available when Coordinator.Candidate is { } candidate => Strings.Format_UpdateBanner_Available(UpdateVersioning.FormatForDisplay(candidate.Version)),
-        _ => string.Empty,
-    };
-
-    public string PillTooltip => Stage switch
-    {
-        UpdateStage.Downloading => Strings.UpdateBanner_Tooltip_Downloading,
-        UpdateStage.ReadyToApply => Strings.UpdateBanner_Tooltip_ReadyToApply,
-        _ => Strings.UpdateBanner_Tooltip_Default,
-    };
-
-    protected override bool SupportsApplyNow => true;
 
     public async Task CancelInstallAsync(CancellationToken cancellationToken = default)
     {

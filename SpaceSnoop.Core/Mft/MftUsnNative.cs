@@ -103,7 +103,7 @@ internal sealed class MftUsnNativeSource : IMftUsnSource
             return false;
         }
 
-        source = new MftUsnNativeSource(volumeHandle, rootHandle);
+        source = new(volumeHandle, rootHandle);
         error = MftUsnErrorKind.None;
         win32Error = 0;
         return true;
@@ -114,14 +114,14 @@ internal sealed class MftUsnNativeSource : IMftUsnSource
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         if (!DeviceIoControlQueryJournal(
-                _volumeHandle,
-                FsctlQueryUsnJournal,
-                IntPtr.Zero,
-                0,
-                out var data,
-                Marshal.SizeOf<UsnJournalDataV0>(),
-                out _,
-                IntPtr.Zero))
+            _volumeHandle,
+            FsctlQueryUsnJournal,
+            IntPtr.Zero,
+            0,
+            out var data,
+            Marshal.SizeOf<UsnJournalDataV0>(),
+            out _,
+            IntPtr.Zero))
         {
             win32Error = Marshal.GetLastWin32Error();
             error = ClassifyWin32Error(win32Error);
@@ -137,12 +137,13 @@ internal sealed class MftUsnNativeSource : IMftUsnSource
             return false;
         }
 
-        info = new MftUsnJournalInfo(
+        info = new(
             data.UsnJournalID,
             data.FirstUsn,
             data.NextUsn,
             data.LowestValidUsn,
             fileInfo.VolumeSerialNumber);
+
         error = MftUsnErrorKind.None;
         win32Error = 0;
         return true;
@@ -178,14 +179,14 @@ internal sealed class MftUsnNativeSource : IMftUsnSource
             input.StartUsn = cursorUsn;
 
             if (!DeviceIoControlReadUsn(
-                    _volumeHandle,
-                    FsctlReadUsnJournal,
-                    ref input,
-                    Marshal.SizeOf<ReadUsnJournalDataV0>(),
-                    _usnBuffer,
-                    _usnBuffer.Length,
-                    out var returned,
-                    IntPtr.Zero))
+                _volumeHandle,
+                FsctlReadUsnJournal,
+                ref input,
+                Marshal.SizeOf<ReadUsnJournalDataV0>(),
+                _usnBuffer,
+                _usnBuffer.Length,
+                out var returned,
+                IntPtr.Zero))
             {
                 win32Error = Marshal.GetLastWin32Error();
                 error = ClassifyWin32Error(win32Error);
@@ -247,14 +248,14 @@ internal sealed class MftUsnNativeSource : IMftUsnSource
         var input = (long)recordNumber;
 
         if (!DeviceIoControlFileRecord(
-                _volumeHandle,
-                FsctlGetNtfsFileRecord,
-                ref input,
-                sizeof(long),
-                _recordBuffer,
-                _recordBuffer.Length,
-                out var returned,
-                IntPtr.Zero))
+            _volumeHandle,
+            FsctlGetNtfsFileRecord,
+            ref input,
+            sizeof(long),
+            _recordBuffer,
+            _recordBuffer.Length,
+            out var returned,
+            IntPtr.Zero))
         {
             win32Error = Marshal.GetLastWin32Error();
             error = ClassifyWin32Error(win32Error);
@@ -321,10 +322,10 @@ internal sealed class MftUsnNativeSource : IMftUsnSource
         }
 
         if (!GetFileInformationByHandleEx(
-                fileHandle,
-                FileStandardInfoClass,
-                out var info,
-                Marshal.SizeOf<FileStandardInfo>()))
+            fileHandle,
+            FileStandardInfoClass,
+            out var info,
+            Marshal.SizeOf<FileStandardInfo>()))
         {
             return false;
         }
@@ -390,7 +391,7 @@ internal sealed class MftUsnNativeSource : IMftUsnSource
         var initialCount = destination.Count;
         var offset = 8;
 
-        while (offset <= buffer.Length - UsnRecordV2MinBytes)
+        while (offset <= (buffer.Length - UsnRecordV2MinBytes))
         {
             var recLen = BinaryPrimitives.ReadUInt32LittleEndian(buffer[offset..]);
 
@@ -412,7 +413,7 @@ internal sealed class MftUsnNativeSource : IMftUsnSource
 
             var frn = BinaryPrimitives.ReadUInt64LittleEndian(buffer[(offset + 8)..]);
             var reason = BinaryPrimitives.ReadUInt32LittleEndian(buffer[(offset + 40)..]);
-            destination.Add(new MftUsnEvent(frn, reason));
+            destination.Add(new(frn, reason));
             offset += (int)recLen;
         }
 
@@ -445,7 +446,12 @@ internal sealed class MftUsnNativeSource : IMftUsnSource
 
         if (!TryExtractRecordSlice(outputBuffer, requestedRecordNumber, out var rec, out var corrupt))
         {
-            return corrupt ? new MftUsnRecord { IsIncomplete = true } : default;
+            return corrupt
+                ? new MftUsnRecord
+                {
+                    IsIncomplete = true,
+                }
+                : default;
         }
 
         var flags = BinaryPrimitives.ReadUInt16LittleEndian(rec[0x16..]);
@@ -466,7 +472,10 @@ internal sealed class MftUsnNativeSource : IMftUsnSource
 
         if (attrOffset < MftLayout.UpdateSequenceMinOffset || attrOffset > rec.Length)
         {
-            return new MftUsnRecord { IsIncomplete = true };
+            return new()
+            {
+                IsIncomplete = true,
+            };
         }
 
         var seq = BinaryPrimitives.ReadUInt16LittleEndian(rec[MftLayout.RecordSequenceOffset..]);
@@ -508,14 +517,14 @@ internal sealed class MftUsnNativeSource : IMftUsnSource
         var input = (long)recordNumber;
 
         if (!DeviceIoControlFileRecord(
-                _volumeHandle,
-                FsctlGetNtfsFileRecord,
-                ref input,
-                sizeof(long),
-                _extensionBuffer,
-                _extensionBuffer.Length,
-                out var returned,
-                IntPtr.Zero))
+            _volumeHandle,
+            FsctlGetNtfsFileRecord,
+            ref input,
+            sizeof(long),
+            _extensionBuffer,
+            _extensionBuffer.Length,
+            out var returned,
+            IntPtr.Zero))
         {
             var win32 = Marshal.GetLastWin32Error();
             _extensionState.Set(ClassifyWin32Error(win32), win32);
@@ -542,14 +551,14 @@ internal sealed class MftUsnNativeSource : IMftUsnSource
     {
         record = default;
 
-        if (outputBuffer.Length < FileRecordOutputHeaderBytes + MftRecordMinHeaderBytes)
+        if (outputBuffer.Length < (FileRecordOutputHeaderBytes + MftRecordMinHeaderBytes))
         {
             corrupt = true;
             return false;
         }
 
         var returnedFrn = BinaryPrimitives.ReadUInt64LittleEndian(outputBuffer);
-        var returnedRec = (long)(returnedFrn & (ulong)MftLayout.ReferenceMask);
+        var returnedRec = (long)(returnedFrn & MftLayout.ReferenceMask);
 
         if (returnedRec != expectedRecordNumber)
         {
@@ -586,7 +595,7 @@ internal sealed class MftUsnNativeSource : IMftUsnSource
     {
         var pos = attrOffset;
 
-        while (pos <= rec.Length - 8)
+        while (pos <= (rec.Length - 8))
         {
             var type = BinaryPrimitives.ReadUInt32LittleEndian(rec[pos..]);
 
@@ -666,12 +675,12 @@ internal sealed class MftUsnNativeSource : IMftUsnSource
         HashSet<int>? fetched = null;
         var pos = 0;
 
-        while (pos <= attrListBytes.Length - AttributeListEntryBytes)
+        while (pos <= (attrListBytes.Length - AttributeListEntryBytes))
         {
             var entryType = BinaryPrimitives.ReadUInt32LittleEndian(attrListBytes[pos..]);
             var entryLen = BinaryPrimitives.ReadUInt16LittleEndian(attrListBytes[(pos + 4)..]);
 
-            if (entryLen < AttributeListEntryBytes || entryLen > attrListBytes.Length - pos)
+            if (entryLen < AttributeListEntryBytes || entryLen > (attrListBytes.Length - pos))
             {
                 state.IsIncomplete = true;
                 break;
@@ -680,7 +689,7 @@ internal sealed class MftUsnNativeSource : IMftUsnSource
             var entryNameLen = attrListBytes[pos + 6];
             var startVcn = BinaryPrimitives.ReadInt64LittleEndian(attrListBytes[(pos + 8)..]);
             var segRef = BinaryPrimitives.ReadUInt64LittleEndian(attrListBytes[(pos + 16)..]);
-            var targetRecLong = (long)(segRef & (ulong)MftLayout.ReferenceMask);
+            var targetRecLong = (long)(segRef & MftLayout.ReferenceMask);
             var targetSeq = (ushort)(segRef >> MftLayout.ReferenceMaskBits);
 
             var relevant = entryType == MftLayout.AttributeFileName
@@ -758,7 +767,7 @@ internal sealed class MftUsnNativeSource : IMftUsnSource
             return;
         }
 
-        var extBaseRec = (long)(extBaseRef & (ulong)MftLayout.ReferenceMask);
+        var extBaseRec = (long)(extBaseRef & MftLayout.ReferenceMask);
         var extBaseSeq = (ushort)(extBaseRef >> MftLayout.ReferenceMaskBits);
 
         if (extBaseRec != baseRecordNumber || !MftLayout.SameGeneration(baseSequence, extBaseSeq))
@@ -791,7 +800,7 @@ internal sealed class MftUsnNativeSource : IMftUsnSource
         var valLen = BinaryPrimitives.ReadUInt32LittleEndian(attr[0x10..]);
         var valOff = BinaryPrimitives.ReadUInt16LittleEndian(attr[0x14..]);
 
-        if (valOff > (uint)attr.Length || valLen > (uint)attr.Length - valOff)
+        if (valOff > (uint)attr.Length || valLen > ((uint)attr.Length - valOff))
         {
             return false;
         }
@@ -819,7 +828,7 @@ internal sealed class MftUsnNativeSource : IMftUsnSource
         }
 
         var parentRef = BinaryPrimitives.ReadUInt64LittleEndian(fnValue);
-        var parentLong = (long)(parentRef & (ulong)MftLayout.ReferenceMask);
+        var parentLong = (long)(parentRef & MftLayout.ReferenceMask);
 
         if (parentLong > int.MaxValue)
         {
@@ -838,7 +847,7 @@ internal sealed class MftUsnNativeSource : IMftUsnSource
             state.HasFileNameTimes = true;
         }
 
-        state.AddName(new MftUsnNameEntry(parent, parentSeq, name, ns));
+        state.AddName(new(parent, parentSeq, name, ns));
     }
 
     private static void ReadDataSize(ReadOnlySpan<byte> attr, bool nonResident, ref ParsedRecordState state)
@@ -871,7 +880,7 @@ internal sealed class MftUsnNativeSource : IMftUsnSource
             var valLen = BinaryPrimitives.ReadUInt32LittleEndian(attr[0x10..]);
             var valOff = BinaryPrimitives.ReadUInt16LittleEndian(attr[0x14..]);
 
-            if (valOff > (uint)attr.Length || valLen > (uint)attr.Length - valOff)
+            if (valOff > (uint)attr.Length || valLen > ((uint)attr.Length - valOff))
             {
                 state.IsIncomplete = true;
                 return;
@@ -1060,7 +1069,10 @@ internal sealed class MftUsnNativeSource : IMftUsnSource
         {
             if (!_hasPrimary && !_hasDosFallback)
             {
-                return new MftUsnRecord { IsIncomplete = true };
+                return new()
+                {
+                    IsIncomplete = true,
+                };
             }
 
             var chosen = _hasPrimary ? _primary : _dosFallback;
@@ -1070,7 +1082,7 @@ internal sealed class MftUsnNativeSource : IMftUsnSource
             var lastAccess = HasStandardTimes ? LastAccessFileTime : FallbackLastAccessFileTime;
             var isLink = IsReparseLink || (IsDirectory && ReparseUnknown);
 
-            return new MftUsnRecord
+            return new()
             {
                 Exists = true,
                 IsDirectory = IsDirectory,

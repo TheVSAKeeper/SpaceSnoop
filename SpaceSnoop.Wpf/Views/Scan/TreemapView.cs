@@ -180,6 +180,36 @@ public sealed class TreemapView : FrameworkElement
         ClearTooltip();
     }
 
+    internal void OpenNodeMenu(ScanNodeViewModel node)
+    {
+        if (NodeContextMenu is not { } menu)
+        {
+            return;
+        }
+
+        ClearMenu();
+        _openMenu = menu;
+        _menuHost.DataContext = node;
+        menu.Closed += OnMenuClosed;
+        menu.PlacementTarget = _menuHost;
+        menu.Placement = PlacementMode.MousePoint;
+        menu.IsOpen = true;
+    }
+
+    internal bool ShouldRepositionTooltip(Point point)
+    {
+        var dx = point.X - _tooltipCursor.X;
+        var dy = point.Y - _tooltipCursor.Y;
+
+        if (((dx * dx) + (dy * dy)) < TooltipRepositionThresholdSq)
+        {
+            return false;
+        }
+
+        _tooltipCursor = point;
+        return true;
+    }
+
     protected override AutomationPeer OnCreateAutomationPeer()
     {
         return new TreemapAutomationPeer(this);
@@ -282,20 +312,29 @@ public sealed class TreemapView : FrameworkElement
         e.Handled = true;
     }
 
-    internal void OpenNodeMenu(ScanNodeViewModel node)
+    protected override void OnMouseMove(MouseEventArgs e)
     {
-        if (NodeContextMenu is not { } menu)
+        var point = e.GetPosition(this);
+        var node = HitTest(point);
+        _cursor = point;
+
+        if (!ReferenceEquals(node, _hover))
         {
+            _hover = node;
+            _tooltipCursor = point;
+            ShowTooltip(node);
             return;
         }
 
-        ClearMenu();
-        _openMenu = menu;
-        _menuHost.DataContext = node;
-        menu.Closed += OnMenuClosed;
-        menu.PlacementTarget = _menuHost;
-        menu.Placement = PlacementMode.MousePoint;
-        menu.IsOpen = true;
+        if (node is not null && _toolTip.IsOpen && ShouldRepositionTooltip(point))
+        {
+            Reposition();
+        }
+    }
+
+    protected override void OnMouseLeave(MouseEventArgs e)
+    {
+        ClearTooltip();
     }
 
     private void OnMenuClosed(object sender, RoutedEventArgs e)
@@ -319,45 +358,6 @@ public sealed class TreemapView : FrameworkElement
         }
 
         _menuHost.DataContext = null;
-    }
-
-    protected override void OnMouseMove(MouseEventArgs e)
-    {
-        var point = e.GetPosition(this);
-        var node = HitTest(point);
-        _cursor = point;
-
-        if (!ReferenceEquals(node, _hover))
-        {
-            _hover = node;
-            _tooltipCursor = point;
-            ShowTooltip(node);
-            return;
-        }
-
-        if (node is not null && _toolTip.IsOpen && ShouldRepositionTooltip(point))
-        {
-            Reposition();
-        }
-    }
-
-    internal bool ShouldRepositionTooltip(Point point)
-    {
-        var dx = point.X - _tooltipCursor.X;
-        var dy = point.Y - _tooltipCursor.Y;
-
-        if (((dx * dx) + (dy * dy)) < TooltipRepositionThresholdSq)
-        {
-            return false;
-        }
-
-        _tooltipCursor = point;
-        return true;
-    }
-
-    protected override void OnMouseLeave(MouseEventArgs e)
-    {
-        ClearTooltip();
     }
 
     private void ClearTooltip()
@@ -950,6 +950,12 @@ public sealed class TreemapView : FrameworkElement
 
     private sealed class TreemapAutomationPeer(TreemapView owner) : FrameworkElementAutomationPeer(owner)
     {
+        public void ResetTiles()
+        {
+            ResetChildrenCache();
+            InvalidatePeer();
+        }
+
         protected override string GetNameCore()
         {
             var name = base.GetNameCore();
@@ -972,12 +978,6 @@ public sealed class TreemapView : FrameworkElement
             return string.IsNullOrEmpty(help) ? owner.DescribeTopTilesForAutomation() : help;
         }
 
-        public void ResetTiles()
-        {
-            ResetChildrenCache();
-            InvalidatePeer();
-        }
-
         protected override List<AutomationPeer> GetChildrenCore()
         {
             return owner.Nodes()
@@ -988,7 +988,7 @@ public sealed class TreemapView : FrameworkElement
         }
     }
 
-    private sealed class TreemapTileAutomationPeer(ScanNodeViewModel node) : UIElementAutomationPeer(new UIElement())
+    private sealed class TreemapTileAutomationPeer(ScanNodeViewModel node) : UIElementAutomationPeer(new())
     {
         protected override string GetNameCore()
         {

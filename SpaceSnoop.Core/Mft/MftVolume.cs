@@ -1,4 +1,5 @@
 ﻿using Microsoft.Win32.SafeHandles;
+using System.Globalization;
 using System.Numerics;
 using System.Runtime.InteropServices;
 
@@ -48,6 +49,8 @@ internal sealed class MftFileVolume : IMftVolume
     private SafeFileHandle? _buffered;
     private volatile int _sectorAlignment = Alignment;
 
+    internal bool IsBuffered => Volatile.Read(ref _buffered) is not null;
+
     private MftFileVolume(SafeFileHandle unbuffered, string path, string name, bool suppressFlush = false)
     {
         _unbuffered = unbuffered;
@@ -55,8 +58,6 @@ internal sealed class MftFileVolume : IMftVolume
         _name = name;
         _suppressFlush = suppressFlush;
     }
-
-    internal bool IsBuffered => Volatile.Read(ref _buffered) is not null;
 
     public static MftFileVolume Open(char letter)
     {
@@ -143,7 +144,7 @@ internal sealed class MftFileVolume : IMftVolume
         handle.Dispose();
 
         throw error == ErrorAccessDenied
-            ? new UnauthorizedAccessException(string.Format(System.Globalization.CultureInfo.InvariantCulture, "Reading $MFT of volume {0}: requires administrator rights", name))
+            ? new UnauthorizedAccessException(string.Format(CultureInfo.InvariantCulture, "Reading $MFT of volume {0}: requires administrator rights", name))
             : new IOException(Strings.Format_Mft_Error_OpenFailedCode(name, error));
     }
 
@@ -161,6 +162,7 @@ internal sealed class MftFileVolume : IMftVolume
                 pinned.AddrOfPinnedObject(),
                 buffer.Length,
                 out var returned);
+
             bytesReturned = ok ? (int)returned : 0;
             return ok;
         }
@@ -194,7 +196,7 @@ internal sealed class MftFileVolume : IMftVolume
             return null;
         }
 
-        return new(handle, path, $"{letter}:", suppressFlush: true);
+        return new(handle, path, $"{letter}:", true);
     }
 
     internal static SafeFileHandle OpenHandle(string path, uint flags)
@@ -342,7 +344,7 @@ internal sealed class MftFileVolume : IMftVolume
             }
         }
 
-        return GC.AllocateUninitializedArray<byte>(minimumBytes, pinned: true);
+        return GC.AllocateUninitializedArray<byte>(minimumBytes, true);
     }
 
     private void ReturnBounce(byte[] bounce)
@@ -430,18 +432,18 @@ internal sealed class MftFileVolume : IMftVolume
         {
             var overlapped = new NativeOverlapped
             {
-                EventHandle = (IntPtr)((nint)eventHandle | 1),
+                EventHandle = eventHandle | 1,
             };
 
             if (DeviceIoControl(
-                    handle,
-                    ioControlCode,
-                    inBuffer,
-                    inBufferSize,
-                    outBuffer,
-                    outBufferSize,
-                    out bytesReturned,
-                    ref overlapped))
+                handle,
+                ioControlCode,
+                inBuffer,
+                inBufferSize,
+                outBuffer,
+                outBufferSize,
+                out bytesReturned,
+                ref overlapped))
             {
                 return true;
             }

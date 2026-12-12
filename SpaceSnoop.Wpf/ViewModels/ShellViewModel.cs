@@ -18,7 +18,6 @@ public sealed partial class ShellViewModel : ShellViewModelBase, IAppNavigator
 
     private readonly NavigationItem _settingsItem;
 
-
     private readonly AgentPreferences _agent;
 
     private readonly NavigationItem _chatItem;
@@ -238,7 +237,10 @@ public sealed partial class ShellViewModel : ShellViewModelBase, IAppNavigator
         Selected = _settingsItem;
     }
 
-    protected override IEnumerable<NavigationItem> GetExtraNavigationItems() => [_settingsItem];
+    protected override IEnumerable<NavigationItem> GetExtraNavigationItems()
+    {
+        return [_settingsItem];
+    }
 
     private void OnScanPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {

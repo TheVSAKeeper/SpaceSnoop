@@ -1,5 +1,4 @@
 ﻿using MahApps.Metro.IconPacks;
-
 using SyncPlanFreshnessText = SpaceSnoop.Core.Localization.SyncPlanFreshnessText;
 
 namespace SpaceSnoop.Wpf.ViewModels.Sync;
@@ -103,14 +102,29 @@ public sealed class SyncLedgerViewModel : ObservableObject
     };
 
     public string NewerBadgeTooltip => GitDecidesNewer
-        ? Strings.Format_Sync_Ledger_NewerGitTooltip(SyncGitViewModel.FormatStamp(_git.LeftState?.CommittedAt?.LocalDateTime), SyncGitViewModel.FormatStamp(_git.RightState?.CommittedAt?.LocalDateTime))
-        : Strings.Format_Sync_Ledger_NewerFilesTooltip(SyncGitViewModel.FormatStamp(_freshness.LeftChangedMax), SyncGitViewModel.FormatStamp(_freshness.RightChangedMax), Environment.NewLine,
-            _freshness.LeftNewer.ToString("N0"), _freshness.RightNewer.ToString("N0"));
+        ? Strings.Format_Sync_Ledger_NewerGitTooltip(
+            SyncGitViewModel.FormatStamp(_git.LeftState?.CommittedAt?.LocalDateTime),
+            SyncGitViewModel.FormatStamp(_git.RightState?.CommittedAt?.LocalDateTime))
+        : Strings.Format_Sync_Ledger_NewerFilesTooltip(
+            SyncGitViewModel.FormatStamp(_freshness.LeftChangedMax),
+            SyncGitViewModel.FormatStamp(_freshness.RightChangedMax),
+            Environment.NewLine,
+            _freshness.LeftNewer.ToString("N0"),
+            _freshness.RightNewer.ToString("N0"));
 
     public string CompositionHint =>
-        Strings.Format_Sync_Ledger_CompositionHint(DifferingTotal.ToString("N0"), LeftOnlyCount.ToString("N0"), RightOnlyCount.ToString("N0"),
-            ModifiedCount.ToString("N0"), ConflictCount.ToString("N0"), Environment.NewLine, LeftOnlyDirCount.ToString("N0"),
-            RightOnlyDirCount.ToString("N0"), ModifiedDirCount.ToString("N0"), IdenticalDirCount.ToString("N0"), IdenticalCount.ToString("N0"));
+        Strings.Format_Sync_Ledger_CompositionHint(
+            DifferingTotal.ToString("N0"),
+            LeftOnlyCount.ToString("N0"),
+            RightOnlyCount.ToString("N0"),
+            ModifiedCount.ToString("N0"),
+            ConflictCount.ToString("N0"),
+            Environment.NewLine,
+            LeftOnlyDirCount.ToString("N0"),
+            RightOnlyDirCount.ToString("N0"),
+            ModifiedDirCount.ToString("N0"),
+            IdenticalDirCount.ToString("N0"),
+            IdenticalCount.ToString("N0"));
 
     internal int Total { get; private set; }
 
@@ -205,6 +219,7 @@ public sealed class SyncLedgerViewModel : ObservableObject
         var permanentNetworkTask = Task.Run(
             () => SyncPlanNarrative.HasNetworkDeleteOrOverwrite(current, recycleOverwritten, CancellationToken.None),
             CancellationToken.None);
+
         await Task.WhenAll(freeTask, permanentNetworkTask);
 
         var free = freeTask.Result;
@@ -327,7 +342,7 @@ public sealed class SyncLedgerViewModel : ObservableObject
         bool permanent;
         try
         {
-            permanent = await Task.Run(() => SyncPlanNarrative.HasNetworkDeleteOrOverwrite(result, false, token, forHint: true), token);
+            permanent = await Task.Run(() => SyncPlanNarrative.HasNetworkDeleteOrOverwrite(result, false, token, true), token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -386,10 +401,11 @@ public sealed class SyncLedgerViewModel : ObservableObject
         if (SyncIsDestructive)
         {
             lines.Add(new ConfirmGapLine());
-            lines.Add(new ConfirmTextLine(
-                permanentNetwork
-                    ? Strings.Sync_Ledger_PermOverwrites
-                    : Strings.Sync_Ledger_BinOverwrites));
+            lines.Add(
+                new ConfirmTextLine(
+                    permanentNetwork
+                        ? Strings.Sync_Ledger_PermOverwrites
+                        : Strings.Sync_Ledger_BinOverwrites));
         }
 
         return ConfirmDialogViewModel.AsText(lines);

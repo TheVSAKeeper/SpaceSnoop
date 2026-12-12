@@ -118,11 +118,11 @@
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Center">
                             <icons:VectorIcon Glyph="{x:Static icons:IconKind.FolderOpen}"
-                                                      Width="15"
-                                                      Height="15"
-                                                      VerticalAlignment="Center"
-                                                      Margin="0,0,8,0"
-                                                      Foreground="{DynamicResource Fg.Secondary}" />
+                                              Width="15"
+                                              Height="15"
+                                              VerticalAlignment="Center"
+                                              Margin="0,0,8,0"
+                                              Foreground="{DynamicResource Fg.Secondary}" />
                             <TextBlock x:Name="Caption"
                                        Text="{x:Static l:Strings.Scan_Picker_OtherFolderTile}"
                                        VerticalAlignment="Center"
@@ -236,12 +236,12 @@
                     </Grid.ColumnDefinitions>
 
                     <icons:VectorIcon Grid.Column="0"
-                                              Kind="{Binding IconKind}"
-                                              Width="15"
-                                              Height="15"
-                                              VerticalAlignment="Center"
-                                              Margin="0,0,7,0"
-                                              Foreground="{DynamicResource Fg.Secondary}" />
+                                      Kind="{Binding IconKind}"
+                                      Width="15"
+                                      Height="15"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,7,0"
+                                      Foreground="{DynamicResource Fg.Secondary}" />
 
                     <TextBlock Grid.Column="1"
                                Text="{Binding Title}"
@@ -287,13 +287,13 @@
                                  Value="{Binding UsedRatio, Mode=OneWay}" />
 
                     <icons:VectorIcon Grid.Column="1"
-                                              Style="{StaticResource TargetTile.CriticalMark}"
-                                              Glyph="{x:Static icons:IconKind.TriangleAlert}"
-                                              Width="13"
-                                              Height="13"
-                                              VerticalAlignment="Center"
-                                              Margin="10,0,0,0"
-                                              Foreground="{DynamicResource State.ErrorText}" />
+                                      Style="{StaticResource TargetTile.CriticalMark}"
+                                      Glyph="{x:Static icons:IconKind.TriangleAlert}"
+                                      Width="13"
+                                      Height="13"
+                                      VerticalAlignment="Center"
+                                      Margin="10,0,0,0"
+                                      Foreground="{DynamicResource State.ErrorText}" />
 
                     <TextBlock Grid.Column="2"
                                Style="{StaticResource TargetTile.Ratio}"
@@ -413,11 +413,11 @@
                 <views:CommandRadioButton Style="{StaticResource RecentChip.Select}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Kind="{Binding IconKind}"
-                                                  Width="13"
-                                                  Height="13"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,7,0"
-                                                  Foreground="{DynamicResource Fg.Secondary}" />
+                                          Width="13"
+                                          Height="13"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,7,0"
+                                          Foreground="{DynamicResource Fg.Secondary}" />
                         <TextBlock Text="{Binding Title}"
                                    VerticalAlignment="Center"
                                    MaxWidth="260"
@@ -433,9 +433,9 @@
                         ToolTip="{x:Static l:Strings.Scan_Picker_RemoveRecentTip}"
                         AutomationProperties.Name="{Binding Title, StringFormat={x:Static l:Strings.Scan_Picker_RemoveRecentNameFormat}}">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.X}"
-                                              Width="11"
-                                              Height="11"
-                                              VerticalAlignment="Center" />
+                                      Width="11"
+                                      Height="11"
+                                      VerticalAlignment="Center" />
                 </Button>
             </StackPanel>
         </Border>

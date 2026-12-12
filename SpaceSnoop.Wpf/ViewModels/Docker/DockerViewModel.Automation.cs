@@ -8,6 +8,7 @@ public sealed partial class DockerViewModel
         {
             _refreshCts = new();
         }
+
         IsBusy = true;
         StatusText = PollingStatus;
     }
@@ -19,6 +20,7 @@ public sealed partial class DockerViewModel
             _refreshCts?.Dispose();
             _refreshCts = null;
         }
+
         IsBusy = false;
         NotifyCancelChanged();
     }

@@ -6,6 +6,12 @@ namespace SpaceSnoop.Wpf.Tests;
 [TestFixture]
 public class PluralTests
 {
+    [Test]
+    public void Без_непрочитанных_каталогов_заметка_скана_скрыта()
+    {
+        Assert.That(ScanUnreadNote.Describe(0), Is.Null);
+    }
+
     [TestCase(1)]
     [TestCase(2)]
     [TestCase(4)]
@@ -18,11 +24,5 @@ public class PluralTests
     public void Заметка_скана_берёт_форму_по_числу_непрочитанных_каталогов(int count)
     {
         Assert.That(ScanUnreadNote.Describe(count), Is.EqualTo(Strings.Format_ScanNote_Unread_Dir(count)));
-    }
-
-    [Test]
-    public void Без_непрочитанных_каталогов_заметка_скана_скрыта()
-    {
-        Assert.That(ScanUnreadNote.Describe(0), Is.Null);
     }
 }

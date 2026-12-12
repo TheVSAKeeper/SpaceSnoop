@@ -12,8 +12,7 @@ public partial class BindingSmokeTests
     [Test]
     public void Полоса_хода_архивации_показывает_долю_упакованных_файлов()
     {
-        ArchiveRequest request = new(
-            _fixture.Left, Path.Combine(_fixture.Root, "progress.zip"), 4, 800, false, CompressionLevel.Optimal, false);
+        ArchiveRequest request = new(_fixture.Left, Path.Combine(_fixture.Root, "progress.zip"), 4, 800, false, CompressionLevel.Optimal, false);
         var dialog = new ArchiveProgressDialogViewModel(request, new(), new FakeUiDispatcher(), NullLogger.Instance);
 
         try

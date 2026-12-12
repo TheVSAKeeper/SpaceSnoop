@@ -160,8 +160,8 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <icons:VectorIcon Style="{StaticResource Mcp.NoticeIcon}"
-                                              Glyph="{x:Static icons:IconKind.ShieldAlert}"
-                                              Foreground="{DynamicResource State.ErrorText}" />
+                                      Glyph="{x:Static icons:IconKind.ShieldAlert}"
+                                      Foreground="{DynamicResource State.ErrorText}" />
                     <TextBlock Grid.Column="1"
                                Style="{StaticResource Mcp.NoticeText}"
                                Text="{x:Static l:Strings.Settings_Mcp_NoToken}" />
@@ -216,8 +216,8 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <icons:VectorIcon Style="{StaticResource Mcp.NoticeIcon}"
-                                                  Glyph="{x:Static icons:IconKind.TriangleAlert}"
-                                                  Foreground="{DynamicResource State.WarningText}" />
+                                          Glyph="{x:Static icons:IconKind.TriangleAlert}"
+                                          Foreground="{DynamicResource State.WarningText}" />
                         <TextBlock Grid.Column="1"
                                    Style="{StaticResource Mcp.NoticeText}"
                                    Text="{x:Static l:Strings.Settings_Mcp_AdminNotice}" />

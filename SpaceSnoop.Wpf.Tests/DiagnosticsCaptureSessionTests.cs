@@ -63,8 +63,12 @@ public sealed class DiagnosticsCaptureSessionTests
         var captures = Create(source);
         var prepared = captures.Prepare(rawPaths);
 
-        Assert.That(Directory.Exists(Path.Combine(_root, "diagnostics")), Is.False);
-        Assert.That(prepared.Contents, Does.Contain("sample.txt"));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Directory.Exists(Path.Combine(_root, "diagnostics")), Is.False);
+            Assert.That(prepared.Contents, Does.Contain("sample.txt"));
+        }
+
         source.Text = "изменено после подготовки";
 
         var saved = captures.Save(prepared.CaptureId);

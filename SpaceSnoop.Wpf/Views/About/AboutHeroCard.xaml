@@ -61,10 +61,10 @@
                         Visibility="{Binding Updater.HasAction, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Download}"
-                                                  Width="15"
-                                                  Height="15"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,8,0" />
+                                          Width="15"
+                                          Height="15"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,8,0" />
                         <TextBlock Text="{Binding Updater.ActionText}"
                                    VerticalAlignment="Center" />
                     </StackPanel>
@@ -77,10 +77,10 @@
                         ToolTip="{x:Static l:Strings.About_CheckUpdatesTip}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.RefreshCw}"
-                                                  Width="15"
-                                                  Height="15"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,8,0" />
+                                          Width="15"
+                                          Height="15"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,8,0" />
                         <TextBlock Text="{x:Static l:Strings.About_CheckUpdates}"
                                    VerticalAlignment="Center" />
                     </StackPanel>
@@ -92,10 +92,10 @@
                         ToolTip="{x:Static l:Strings.About_OpenRepoTip}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Github}"
-                                                  Width="15"
-                                                  Height="15"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,8,0" />
+                                          Width="15"
+                                          Height="15"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,8,0" />
                         <TextBlock Text="{x:Static l:Strings.About_Repo}"
                                    VerticalAlignment="Center" />
                     </StackPanel>
@@ -107,10 +107,10 @@
                         ToolTip="{x:Static l:Strings.About_ReleasesTip}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Tag}"
-                                                  Width="15"
-                                                  Height="15"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,8,0" />
+                                          Width="15"
+                                          Height="15"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,8,0" />
                         <TextBlock Text="{x:Static l:Strings.About_Releases}"
                                    VerticalAlignment="Center" />
                     </StackPanel>
@@ -122,10 +122,10 @@
                         ToolTip="{x:Static l:Strings.About_BugTip}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Bug}"
-                                                  Width="15"
-                                                  Height="15"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,8,0" />
+                                          Width="15"
+                                          Height="15"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,8,0" />
                         <TextBlock Text="{x:Static l:Strings.About_Bug}"
                                    VerticalAlignment="Center" />
                     </StackPanel>

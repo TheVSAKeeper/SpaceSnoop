@@ -99,8 +99,11 @@ public class ScanReleaseTests
 
             try
             {
-                Assert.That(queued.Task.Wait(TimeSpan.FromSeconds(5)), Is.True);
-                Assert.That(queued.Task.Result.IsCompleted, Is.False);
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(queued.Task.Wait(TimeSpan.FromSeconds(5)), Is.True);
+                    Assert.That(queued.Task.Result.IsCompleted, Is.False);
+                }
             }
             finally
             {
@@ -109,34 +112,6 @@ public class ScanReleaseTests
             }
 
             Assert.That(operations.Current, Is.Null);
-        }
-        finally
-        {
-            app.MainWindow = previousWindow;
-        }
-    }
-
-    [Test]
-    public async Task Ожидание_кадра_не_ждёт_свёрнутое_главное_окно()
-    {
-        var operations = _services.GetRequiredService<PerformanceOperations>();
-        var app = Application.Current;
-        var previousWindow = app.MainWindow;
-        using var host = VisualTestHost.Show(new(), 800, 600);
-        host.Window.WindowState = WindowState.Minimized;
-        app.MainWindow = host.Window;
-
-        try
-        {
-            var stopwatch = Stopwatch.StartNew();
-            var waited = await operations.WaitForRenderedFrameAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
-            stopwatch.Stop();
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(waited, Is.False);
-                Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromMilliseconds(500)));
-            }
         }
         finally
         {
@@ -154,15 +129,22 @@ public class ScanReleaseTests
             child.IgnoreCommand.Execute(null);
         }
 
-        Assert.That(root.Weight, Is.Zero);
-        Assert.That(_scan.Treemap.HasTreemapTiles, Is.False);
-        Assert.That(root.Children, Has.Count.EqualTo(2));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(root.Weight, Is.Zero);
+            Assert.That(_scan.Treemap.HasTreemapTiles, Is.False);
+            Assert.That(root.Children, Has.Count.EqualTo(2));
+        }
+
         Assert.That(root.Children.All(static child => child.IsIgnored), Is.True);
         root.IgnoreCommand.Execute(null);
         Assert.That(_scan.Roots, Has.Count.EqualTo(1));
         _scan.ResetIgnoredCommand.Execute(null);
-        Assert.That(_scan.Treemap.HasTreemapTiles, Is.True);
-        Assert.That(root.Weight, Is.EqualTo(1200));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_scan.Treemap.HasTreemapTiles, Is.True);
+            Assert.That(root.Weight, Is.EqualTo(1200));
+        }
     }
 
     [TestCase(false)]
@@ -207,11 +189,18 @@ public class ScanReleaseTests
         changed.EnsureLoaded();
         changed.Children[0].IgnoreCommand.Execute(null);
 
-        Assert.That(events, Is.Zero);
-        Assert.That(_scan.Inspector.ShareOfRoot, otherRoot ? Is.EqualTo(beforeRootShare) : Is.GreaterThan(beforeRootShare));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(events, Is.Zero);
+            Assert.That(_scan.Inspector.ShareOfRoot, otherRoot ? Is.EqualTo(beforeRootShare) : Is.GreaterThan(beforeRootShare));
+        }
+
         _scan.ResetIgnoredCommand.Execute(null);
-        Assert.That(events, Is.Zero);
-        Assert.That(_scan.Inspector.ShareOfRoot, Is.EqualTo(beforeRootShare));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(events, Is.Zero);
+            Assert.That(_scan.Inspector.ShareOfRoot, Is.EqualTo(beforeRootShare));
+        }
     }
 
     [TestCase(ScanSortField.Size, true)]
@@ -245,11 +234,18 @@ public class ScanReleaseTests
 
         var large = branch.Children.Single(static child => child.Name == "large.bin");
         large.IgnoreCommand.Execute(null);
-        Assert.That(root.Children, Is.EqualTo(beforeFolders));
-        Assert.That(branch.Children, Is.EqualTo(beforeFiles));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(root.Children, Is.EqualTo(beforeFolders));
+            Assert.That(branch.Children, Is.EqualTo(beforeFiles));
+        }
+
         large.UnignoreCommand.Execute(null);
-        Assert.That(root.Children, Is.EqualTo(beforeFolders));
-        Assert.That(branch.Children, Is.EqualTo(beforeFiles));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(root.Children, Is.EqualTo(beforeFolders));
+            Assert.That(branch.Children, Is.EqualTo(beforeFiles));
+        }
     }
 
     [Test]
@@ -274,10 +270,13 @@ public class ScanReleaseTests
         }
 
         _scan.ResetIgnoredCommand.Execute(null);
-        Assert.That(root.Weight, Is.EqualTo(1200));
-        Assert.That(root.Children, Has.Count.EqualTo(2));
-        Assert.That(_scan.HasIgnoredItems, Is.False);
-        Assert.That(branch.Children.All(static child => !child.IsIgnored), Is.True);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(root.Weight, Is.EqualTo(1200));
+            Assert.That(root.Children, Has.Count.EqualTo(2));
+            Assert.That(_scan.HasIgnoredItems, Is.False);
+            Assert.That(branch.Children.All(static child => !child.IsIgnored), Is.True);
+        }
     }
 
     [Test]
@@ -292,8 +291,12 @@ public class ScanReleaseTests
         Assert.That(_scan.MarkedCount, Is.EqualTo(1));
         _scan.Marks.ApplyDeletionResult([branch.Space!]);
 
-        Assert.That(_scan.HasIgnoredItems, Is.False);
-        Assert.That(root.Weight, Is.EqualTo(200));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_scan.HasIgnoredItems, Is.False);
+            Assert.That(root.Weight, Is.EqualTo(200));
+        }
+
         _scan.ResetIgnoredCommand.Execute(null);
         Assert.That(
             root.Children.Select(static node => node.Name),
@@ -302,73 +305,6 @@ public class ScanReleaseTests
                 {
                     "other.bin",
                 }));
-    }
-
-    [Test]
-    public void Команды_выделения_учитывают_замену_набора_родительскую_папку_и_смену_состояния()
-    {
-        var root = ArrangeDisplayTree();
-        var branch = root.Children.Single(child => child.IsDirectory);
-        branch.IsExpanded = true;
-        var file = branch.Children[0];
-        var other = root.Children.Single(child => !child.IsDirectory);
-        _scan.SelectSingle(file);
-        _scan.ToggleSelection(branch);
-        _scan.ToggleSelection(other);
-        Assert.That(file.CanIgnoreSelection, Is.True);
-        Assert.That(file.CanUnignoreSelection, Is.False);
-        Assert.That(ScanTreeEditor.FilterTopLevelNodes([file, branch, other, branch, file]), Is.EqualTo(new[] { branch, other }));
-        Assert.That(_scan.ActiveTopLevelNodes(), Is.EqualTo(new[] { branch, other }));
-
-        _scan.ToggleSelection(root);
-        Assert.That(file.CanIgnoreSelection, Is.False);
-        _scan.ToggleSelection(root);
-        Assert.That(file.CanIgnoreSelection, Is.True);
-        file.IgnoreCommand.Execute(null);
-        Assert.That(file.CanIgnoreSelection, Is.False);
-        Assert.That(file.CanUnignoreSelection, Is.True);
-        _scan.ResetIgnoredCommand.Execute(null);
-        Assert.That(file.CanUnignoreSelection, Is.False);
-
-        _scan.Marks.ApplyDeletionResult([branch.Space!]);
-        Assert.That(_scan.SelectedNodes, Is.EqualTo(new[] { other }));
-        Assert.That(other.CanIgnoreSelection, Is.True);
-        _scan.Roots.Clear();
-        Assert.That(_scan.ActiveTopLevelNodes(), Is.Empty);
-    }
-
-    [Test]
-    public void Пометка_содержимого_обновляет_команды_файлов_один_раз_и_доступность_у_родителя()
-    {
-        var root = ArrangeDisplayTree();
-        var branch = root.Children.Single(static child => child.IsDirectory);
-        branch.EnsureLoaded();
-        var file = branch.Children[0];
-        var changes = new List<string?>();
-        file.PropertyChanged += (_, args) => changes.Add(args.PropertyName);
-        foreach (var marked in new[] { true, false })
-        {
-            changes.Clear();
-            if (marked)
-            {
-                branch.MarkContentsDeletedCommand.Execute(null);
-            }
-            else
-            {
-                branch.UnmarkContentsCommand.Execute(null);
-            }
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(changes.Count(name => name == nameof(file.CanMarkDeletedSelection)), Is.EqualTo(1));
-                Assert.That(changes.Count(name => name == nameof(file.CanUnmarkDeletedSelection)), Is.EqualTo(1));
-                Assert.That(file.IsMarkedDeleted, Is.EqualTo(marked));
-                Assert.That(file.CanMarkDeletedSelection, Is.EqualTo(!marked));
-                Assert.That(file.CanUnmarkDeletedSelection, Is.EqualTo(marked));
-                Assert.That(branch.CanShowUnmarkContents, Is.EqualTo(marked));
-                Assert.That(root.CanShowUnmarkContents, Is.EqualTo(marked));
-            }
-        }
     }
 
     [Test]
@@ -428,6 +364,70 @@ public class ScanReleaseTests
         }
     }
 
+    [Test]
+    public void Команды_выделения_учитывают_замену_набора_родительскую_папку_и_смену_состояния()
+    {
+        var root = ArrangeDisplayTree();
+        var branch = root.Children.Single(child => child.IsDirectory);
+        branch.IsExpanded = true;
+        var file = branch.Children[0];
+        var other = root.Children.Single(child => !child.IsDirectory);
+        _scan.SelectSingle(file);
+        _scan.ToggleSelection(branch);
+        _scan.ToggleSelection(other);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(file.CanIgnoreSelection, Is.True);
+            Assert.That(file.CanUnignoreSelection, Is.False);
+            Assert.That(
+                ScanTreeEditor.FilterTopLevelNodes([file, branch, other, branch, file]),
+                Is.EqualTo(
+                    new[]
+                    {
+                        branch, other,
+                    }));
+
+            Assert.That(
+                _scan.ActiveTopLevelNodes(),
+                Is.EqualTo(
+                    new[]
+                    {
+                        branch, other,
+                    }));
+        }
+
+        _scan.ToggleSelection(root);
+        Assert.That(file.CanIgnoreSelection, Is.False);
+        _scan.ToggleSelection(root);
+        Assert.That(file.CanIgnoreSelection, Is.True);
+        file.IgnoreCommand.Execute(null);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(file.CanIgnoreSelection, Is.False);
+            Assert.That(file.CanUnignoreSelection, Is.True);
+        }
+
+        _scan.ResetIgnoredCommand.Execute(null);
+        Assert.That(file.CanUnignoreSelection, Is.False);
+
+        _scan.Marks.ApplyDeletionResult([branch.Space!]);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                _scan.SelectedNodes,
+                Is.EqualTo(
+                    new[]
+                    {
+                        other,
+                    }));
+
+            Assert.That(other.CanIgnoreSelection, Is.True);
+        }
+
+        _scan.Roots.Clear();
+        Assert.That(_scan.ActiveTopLevelNodes(), Is.Empty);
+    }
+
     [TestCase(false, true, TestName = "Повторный скан папки с другим регистром имени снимает прежний корень в обычном каталоге")]
     [TestCase(true, false, TestName = "Повторный скан папки с другим регистром имени не трогает соседний корень в регистрозависимом каталоге")]
     public void Корень_с_другим_регистром_имени(bool caseSensitive, bool sameRoot)
@@ -471,6 +471,129 @@ public class ScanReleaseTests
             Assert.That(_scan.Marks.MarkedSizeText, Is.Empty);
             Assert.That(_scan.Marks.HasMarked, Is.False);
             Assert.That(fresh.SubDirectories.Single().IsDeleted, Is.False);
+        }
+    }
+
+    [TestCase(true, false, false, true)]
+    [TestCase(true, false, true, false)]
+    [TestCase(true, true, false, false)]
+    [TestCase(true, true, true, false)]
+    [TestCase(false, false, false, false)]
+    [TestCase(false, false, true, false)]
+    public void Ожидание_кадра_для_MFT_пропускается_при_USN_кэше_и_RawDisk(
+        bool willUseMft,
+        bool rawDisk,
+        bool hasUsnCache,
+        bool expected)
+    {
+        Assert.That(ScanViewModel.ShouldWaitForMftFrame(willUseMft, rawDisk, hasUsnCache), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public async Task Ожидание_кадра_не_ждёт_свёрнутое_главное_окно()
+    {
+        var operations = _services.GetRequiredService<PerformanceOperations>();
+        var app = Application.Current;
+        var previousWindow = app.MainWindow;
+        using var host = VisualTestHost.Show(new(), 800, 600);
+        host.Window.WindowState = WindowState.Minimized;
+        app.MainWindow = host.Window;
+
+        try
+        {
+            var stopwatch = Stopwatch.StartNew();
+            var waited = await operations.WaitForRenderedFrameAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
+            stopwatch.Stop();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(waited, Is.False);
+                Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromMilliseconds(500)));
+            }
+        }
+        finally
+        {
+            app.MainWindow = previousWindow;
+        }
+    }
+
+    [Test]
+    public void Освобождение_малого_дерева_перед_сканом_не_вызывает_сборку_мусора()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ScanViewModel.ShouldCollectBeforeScan(AppDefaults.ScanMemoryReturnMinNodes - 1, false), Is.False);
+            Assert.That(ScanViewModel.ShouldCollectBeforeScan(AppDefaults.ScanMemoryReturnMinNodes, false), Is.True);
+            Assert.That(ScanViewModel.ShouldCollectBeforeScan(AppDefaults.ScanMemoryReturnMinNodes, true), Is.False);
+        }
+
+        var target = Arrange("target");
+        _scan.Preferences.ReleaseBeforeRescan = true;
+
+        ((IScanAutomation)_scan).ReleaseBeforeScan(target.AbsolutePath);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_scan.Roots, Is.Empty);
+            Assert.That(_scan.HasResult, Is.False);
+        }
+    }
+
+    [Test]
+    public async Task Отложенный_возврат_памяти_отменяется_повторным_планированием_результатом_и_новым_сканом()
+    {
+        var large = new DirectorySpace(Path.Combine(_root, "target"), null, DateTime.Today, DateTime.Today);
+        large.SetAggregatedTotals(1_000_000, (int)AppDefaults.ScanMemoryReturnMinNodes, 1);
+
+        _scan.Preferences.ReturnMemoryAfterScan = true;
+        var first = _scan.ScheduleReturnScanMemory(large, true);
+        Assert.That(first.IsCompleted, Is.False);
+
+        var second = _scan.ScheduleReturnScanMemory(large, true);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(second.IsCompleted, Is.False);
+            Assert.That(await first.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo(ScanMemoryReturnOutcome.Cancelled));
+        }
+
+        _scan.ApplyScanResult(Tree(Path.Combine(_root, "other"), "branch"), TimeSpan.FromSeconds(1), null, ScanNotes.ForTraversal(1));
+        Assert.That(await second.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo(ScanMemoryReturnOutcome.Cancelled));
+
+        var stale = _scan.ScheduleReturnScanMemory(large, true, -1);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(stale.IsCompleted, Is.True);
+            Assert.That(await stale, Is.EqualTo(ScanMemoryReturnOutcome.Cancelled));
+        }
+
+        var third = _scan.ScheduleReturnScanMemory(large, true);
+        Assert.That(third.IsCompleted, Is.False);
+
+        var scanningTransitions = new List<bool>();
+        _scan.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ScanViewModel.IsScanning))
+            {
+                scanningTransitions.Add(_scan.IsScanning);
+            }
+        };
+
+        var otherDir = Path.Combine(_root, "other");
+        await File.WriteAllBytesAsync(Path.Combine(otherDir, "sample.bin"), new byte[128]);
+        await _scan.ScanFromAutomationAsync(otherDir, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await third.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo(ScanMemoryReturnOutcome.Cancelled));
+            Assert.That(_scan.IsScanning, Is.False);
+            Assert.That(_scan.HasResult, Is.True);
+            Assert.That(
+                scanningTransitions,
+                Is.EqualTo(
+                    new[]
+                    {
+                        true, false,
+                    }));
         }
     }
 
@@ -611,8 +734,11 @@ public class ScanReleaseTests
         root.Children[0].IgnoreCommand.Execute(null);
         var fresh = new DiskSpaceCalculator().Calculate(new(root.AbsolutePath));
         _scan.ApplyScanResult(fresh, TimeSpan.FromSeconds(1), null, ScanNotes.ForTraversal(1));
-        Assert.That(_scan.HasIgnoredItems, Is.False);
-        Assert.That(_scan.Roots[0].Weight, Is.EqualTo(1200));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_scan.HasIgnoredItems, Is.False);
+            Assert.That(_scan.Roots[0].Weight, Is.EqualTo(1200));
+        }
     }
 
     [TestCase(false, true, TestName = "Пометка переходит на узел, переименованный только регистром, в обычном каталоге")]
@@ -634,6 +760,61 @@ public class ScanReleaseTests
         {
             Assert.That(fresh.SubDirectories.Single().IsDeleted, Is.EqualTo(transferred));
             Assert.That(_scan.Marks.MarkedCount, Is.EqualTo(transferred ? 1 : 0));
+        }
+    }
+
+    [Test]
+    public void Пометка_содержимого_обновляет_команды_файлов_один_раз_и_доступность_у_родителя()
+    {
+        var root = ArrangeDisplayTree();
+        var branch = root.Children.Single(static child => child.IsDirectory);
+        branch.EnsureLoaded();
+        var file = branch.Children[0];
+        var changes = new List<string?>();
+        file.PropertyChanged += (_, args) => changes.Add(args.PropertyName);
+        foreach (var marked in new[]
+        {
+            true, false,
+        })
+        {
+            changes.Clear();
+            if (marked)
+            {
+                branch.MarkContentsDeletedCommand.Execute(null);
+            }
+            else
+            {
+                branch.UnmarkContentsCommand.Execute(null);
+            }
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(changes.Count(name => name == nameof(file.CanMarkDeletedSelection)), Is.EqualTo(1));
+                Assert.That(changes.Count(name => name == nameof(file.CanUnmarkDeletedSelection)), Is.EqualTo(1));
+                Assert.That(file.IsMarkedDeleted, Is.EqualTo(marked));
+                Assert.That(file.CanMarkDeletedSelection, Is.EqualTo(!marked));
+                Assert.That(file.CanUnmarkDeletedSelection, Is.EqualTo(marked));
+                Assert.That(branch.CanShowUnmarkContents, Is.EqualTo(marked));
+                Assert.That(root.CanShowUnmarkContents, Is.EqualTo(marked));
+            }
+        }
+    }
+
+    [Test]
+    public async Task Применение_результата_скана_откладывает_обновление_томов_и_сохраняет_выбор()
+    {
+        var target = Arrange("target");
+        _scan.SelectedDrive = target.AbsolutePath;
+        var fresh = Tree(target.AbsolutePath, "branch");
+
+        _scan.ApplyScanResult(fresh, TimeSpan.FromSeconds(1), null, ScanNotes.ForTraversal(1));
+        await SettleDriveLabelsAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_scan.HasResult, Is.True);
+            Assert.That(_scan.SelectedDrive, Is.EqualTo(target.AbsolutePath));
+            Assert.That(_scan.Drives.Volumes, Is.Not.Empty);
         }
     }
 
@@ -668,117 +849,23 @@ public class ScanReleaseTests
         _scan.SelectedNode = large;
         branch.IgnoreCommand.Execute(null);
 
-        Assert.That(large.IsIgnored, Is.True);
-        Assert.That(large.CanIgnore, Is.False);
-        Assert.That(large.UnignoreCaption, Is.EqualTo("Снять игнорирование папки «branch»"));
-        Assert.That(_scan.SelectedNode, Is.SameAs(large));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(large.IsIgnored, Is.True);
+            Assert.That(large.CanIgnore, Is.False);
+            Assert.That(large.UnignoreCaption, Is.EqualTo("Снять игнорирование папки «branch»"));
+            Assert.That(_scan.SelectedNode, Is.SameAs(large));
+        }
+
         large.UnignoreCommand.Execute(null);
 
-        Assert.That(branch.IsIgnored, Is.False);
-        Assert.That(large.IsIgnored, Is.False);
-        Assert.That(branch.Children.Single(static child => child.Name == "large.bin"), Is.SameAs(large));
-        Assert.That(root.Weight, Is.EqualTo(1200));
-        Assert.That(_scan.HasIgnoredItems, Is.False);
-    }
-
-    [Test]
-    public async Task Отложенный_возврат_памяти_отменяется_повторным_планированием_результатом_и_новым_сканом()
-    {
-        var large = new DirectorySpace(Path.Combine(_root, "target"), null, DateTime.Today, DateTime.Today);
-        large.SetAggregatedTotals(1_000_000, (int)AppDefaults.ScanMemoryReturnMinNodes, 1);
-
-        _scan.Preferences.ReturnMemoryAfterScan = true;
-        var first = _scan.ScheduleReturnScanMemory(large, usedMft: true);
-        Assert.That(first.IsCompleted, Is.False);
-
-        var second = _scan.ScheduleReturnScanMemory(large, usedMft: true);
-        Assert.That(second.IsCompleted, Is.False);
-        Assert.That(await first.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo(ScanMemoryReturnOutcome.Cancelled));
-
-        _scan.ApplyScanResult(Tree(Path.Combine(_root, "other"), "branch"), TimeSpan.FromSeconds(1), null, ScanNotes.ForTraversal(1));
-        Assert.That(await second.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo(ScanMemoryReturnOutcome.Cancelled));
-
-        var stale = _scan.ScheduleReturnScanMemory(large, usedMft: true, expectedVersion: -1);
-        Assert.That(stale.IsCompleted, Is.True);
-        Assert.That(await stale, Is.EqualTo(ScanMemoryReturnOutcome.Cancelled));
-
-        var third = _scan.ScheduleReturnScanMemory(large, usedMft: true);
-        Assert.That(third.IsCompleted, Is.False);
-
-        var scanningTransitions = new List<bool>();
-        _scan.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(ScanViewModel.IsScanning))
-            {
-                scanningTransitions.Add(_scan.IsScanning);
-            }
-        };
-
-        var otherDir = Path.Combine(_root, "other");
-        await File.WriteAllBytesAsync(Path.Combine(otherDir, "sample.bin"), new byte[128]);
-        await _scan.ScanFromAutomationAsync(otherDir, CancellationToken.None);
-
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(await third.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo(ScanMemoryReturnOutcome.Cancelled));
-            Assert.That(_scan.IsScanning, Is.False);
-            Assert.That(_scan.HasResult, Is.True);
-            Assert.That(scanningTransitions, Is.EqualTo(new[] { true, false }));
-        }
-    }
-
-    [TestCase(true, false, false, true)]
-    [TestCase(true, false, true, false)]
-    [TestCase(true, true, false, false)]
-    [TestCase(true, true, true, false)]
-    [TestCase(false, false, false, false)]
-    [TestCase(false, false, true, false)]
-    public void Ожидание_кадра_для_MFT_пропускается_при_USN_кэше_и_RawDisk(
-        bool willUseMft,
-        bool rawDisk,
-        bool hasUsnCache,
-        bool expected)
-    {
-        Assert.That(ScanViewModel.ShouldWaitForMftFrame(willUseMft, rawDisk, hasUsnCache), Is.EqualTo(expected));
-    }
-
-    [Test]
-    public void Освобождение_малого_дерева_перед_сканом_не_вызывает_сборку_мусора()
-    {
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(ScanViewModel.ShouldCollectBeforeScan(AppDefaults.ScanMemoryReturnMinNodes - 1, hasUsnCache: false), Is.False);
-            Assert.That(ScanViewModel.ShouldCollectBeforeScan(AppDefaults.ScanMemoryReturnMinNodes, hasUsnCache: false), Is.True);
-            Assert.That(ScanViewModel.ShouldCollectBeforeScan(AppDefaults.ScanMemoryReturnMinNodes, hasUsnCache: true), Is.False);
-        }
-
-        var target = Arrange("target");
-        _scan.Preferences.ReleaseBeforeRescan = true;
-
-        ((IScanAutomation)_scan).ReleaseBeforeScan(target.AbsolutePath);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(_scan.Roots, Is.Empty);
-            Assert.That(_scan.HasResult, Is.False);
-        }
-    }
-
-    [Test]
-    public async Task Применение_результата_скана_откладывает_обновление_томов_и_сохраняет_выбор()
-    {
-        var target = Arrange("target");
-        _scan.SelectedDrive = target.AbsolutePath;
-        var fresh = Tree(target.AbsolutePath, "branch");
-
-        _scan.ApplyScanResult(fresh, TimeSpan.FromSeconds(1), null, ScanNotes.ForTraversal(1));
-        await SettleDriveLabelsAsync();
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(_scan.HasResult, Is.True);
-            Assert.That(_scan.SelectedDrive, Is.EqualTo(target.AbsolutePath));
-            Assert.That(_scan.Drives.Volumes, Is.Not.Empty);
+            Assert.That(branch.IsIgnored, Is.False);
+            Assert.That(large.IsIgnored, Is.False);
+            Assert.That(branch.Children.Single(static child => child.Name == "large.bin"), Is.SameAs(large));
+            Assert.That(root.Weight, Is.EqualTo(1200));
+            Assert.That(_scan.HasIgnoredItems, Is.False);
         }
     }
 

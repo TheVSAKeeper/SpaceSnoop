@@ -32,6 +32,7 @@ public partial class ChatTranscript : UserControl
         var height = count > 0 && Conversation.ItemContainerGenerator.ContainerFromIndex(count - 1) is FrameworkElement last
             ? last.ActualHeight
             : 0;
+
         var changed = count != _messageCount || (height > 0 && Math.Abs(height - _lastHeight) > 0.01);
         _messageCount = count;
         _lastHeight = height;

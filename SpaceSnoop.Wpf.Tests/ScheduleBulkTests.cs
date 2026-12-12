@@ -363,6 +363,57 @@ public class ScheduleBulkTests
     }
 
     [Test]
+    public async Task Ручное_выключение_во_время_записи_имеет_приоритет_над_пакетным_включением()
+    {
+        using var dirs = new TempProfileDirectories();
+        var settings = dirs.SeedProfiles(true);
+        using var release = new ManualResetEventSlim();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var scheduler = new FakeScheduleRunner
+        {
+            OnCall = call =>
+            {
+                if (call == 1)
+                {
+                    started.SetResult();
+                    release.Wait();
+                }
+            },
+        };
+
+        var vm = Create(settings, scheduler);
+        var profile = vm.Profiles[0];
+        profile.IsSelected = true;
+        var bulk = vm.Bulk.EnableCommand.ExecuteAsync(null);
+
+        try
+        {
+            await started.Task;
+            profile.Enabled = false;
+            Assert.That(profile.PendingEnable.IsCompleted, Is.False);
+        }
+        finally
+        {
+            release.Set();
+        }
+
+        await Task.WhenAll(bulk, profile.PendingEnable);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                scheduler.Applied.Select(x => x.Enabled),
+                Is.EqualTo(
+                    new[]
+                    {
+                        true, false,
+                    }));
+
+            Assert.That(profile.Enabled, Is.False);
+            Assert.That(SyncProfileStore.Load(settings)[0].Enabled, Is.False);
+        }
+    }
+
+    [Test]
     public async Task Ручное_выключение_во_время_проверки_не_перекрывается_пакетным_включением()
     {
         using var dirs = new TempProfileDirectories();
@@ -393,117 +444,6 @@ public class ScheduleBulkTests
                     {
                         false,
                     }));
-        }
-    }
-
-    [Test]
-    public async Task Ручное_выключение_во_время_записи_имеет_приоритет_над_пакетным_включением()
-    {
-        using var dirs = new TempProfileDirectories();
-        var settings = dirs.SeedProfiles(true);
-        using var release = new ManualResetEventSlim();
-        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var scheduler = new FakeScheduleRunner
-        {
-            OnCall = call =>
-            {
-                if (call == 1)
-                {
-                    started.SetResult();
-                    release.Wait();
-                }
-            },
-        };
-        var vm = Create(settings, scheduler);
-        var profile = vm.Profiles[0];
-        profile.IsSelected = true;
-        var bulk = vm.Bulk.EnableCommand.ExecuteAsync(null);
-
-        try
-        {
-            await started.Task;
-            profile.Enabled = false;
-            Assert.That(profile.PendingEnable.IsCompleted, Is.False);
-        }
-        finally
-        {
-            release.Set();
-        }
-
-        await Task.WhenAll(bulk, profile.PendingEnable);
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(scheduler.Applied.Select(x => x.Enabled), Is.EqualTo(new[] { true, false }));
-            Assert.That(profile.Enabled, Is.False);
-            Assert.That(SyncProfileStore.Load(settings)[0].Enabled, Is.False);
-        }
-    }
-
-    [Test]
-    public void Снятие_выделения_сбрасывает_панель()
-    {
-        var settings = Seed();
-        var vm = Create(settings);
-        var totals = new List<int>();
-        vm.Bulk.PropertyChanged += (_, args) =>
-        {
-            if (args.PropertyName == nameof(vm.Bulk.SelectedCount))
-            {
-                totals.Add(vm.Bulk.SelectedCount);
-            }
-        };
-
-        vm.Bulk.SelectAllCommand.Execute(null);
-        vm.Bulk.ModeIndex = 2;
-        vm.Bulk.SelectAllCommand.Execute(null);
-        Assert.That(vm.Bulk.ModeIndex, Is.EqualTo(2));
-        vm.Bulk.ClearSelectionCommand.Execute(null);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(totals, Is.EqualTo(new[] { 3, 0 }));
-            Assert.That(vm.Bulk.HasSelection, Is.False);
-            Assert.That(vm.Bulk.ModeIndex, Is.EqualTo(-1));
-            Assert.That(vm.Bulk.Message, Is.Empty);
-        }
-    }
-
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task Сохранение_прерванное_отменой_или_удалением_не_применяет_расписание(bool remove)
-    {
-        using var dirs = new TempProfileDirectories();
-        var settings = dirs.SeedProfiles(true);
-        var scheduler = new FakeScheduleRunner();
-        var vm = Create(settings, scheduler);
-        var profile = vm.Profiles[0];
-
-        profile.EditCommand.Execute(null);
-        profile.Name = "Правка";
-
-        using (var roots = new BlockingRootsCheck())
-        {
-            var save = profile.SaveCommand.ExecuteAsync(null);
-            roots.WaitEntered();
-
-            if (remove)
-            {
-                vm.RemoveProfile(profile);
-            }
-            else
-            {
-                profile.CancelCommand.Execute(null);
-            }
-
-            roots.Release();
-            await save;
-        }
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(scheduler.Applied, Is.Empty);
-            Assert.That(profile.IsEditing, Is.EqualTo(remove));
-            Assert.That(SyncProfileStore.Load(settings).Select(model => model.Name), Does.Not.Contain("Правка"));
         }
     }
 
@@ -547,6 +487,81 @@ public class ScheduleBulkTests
             Assert.That(profileChanged, Does.Contain(nameof(SyncProfileViewModel.SelectedIntervalIndex)));
             Assert.That(vm.Bulk.IntervalIndex, Is.EqualTo(2));
             Assert.That(bulkChanged, Does.Contain(nameof(ScheduleBulkViewModel.IntervalIndex)));
+        }
+    }
+
+    [Test]
+    public void Снятие_выделения_сбрасывает_панель()
+    {
+        var settings = Seed();
+        var vm = Create(settings);
+        var totals = new List<int>();
+        vm.Bulk.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(vm.Bulk.SelectedCount))
+            {
+                totals.Add(vm.Bulk.SelectedCount);
+            }
+        };
+
+        vm.Bulk.SelectAllCommand.Execute(null);
+        vm.Bulk.ModeIndex = 2;
+        vm.Bulk.SelectAllCommand.Execute(null);
+        Assert.That(vm.Bulk.ModeIndex, Is.EqualTo(2));
+        vm.Bulk.ClearSelectionCommand.Execute(null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                totals,
+                Is.EqualTo(
+                    new[]
+                    {
+                        3, 0,
+                    }));
+
+            Assert.That(vm.Bulk.HasSelection, Is.False);
+            Assert.That(vm.Bulk.ModeIndex, Is.EqualTo(-1));
+            Assert.That(vm.Bulk.Message, Is.Empty);
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Сохранение_прерванное_отменой_или_удалением_не_применяет_расписание(bool remove)
+    {
+        using var dirs = new TempProfileDirectories();
+        var settings = dirs.SeedProfiles(true);
+        var scheduler = new FakeScheduleRunner();
+        var vm = Create(settings, scheduler);
+        var profile = vm.Profiles[0];
+
+        profile.EditCommand.Execute(null);
+        profile.Name = "Правка";
+
+        using (var roots = new BlockingRootsCheck())
+        {
+            var save = profile.SaveCommand.ExecuteAsync(null);
+            roots.WaitEntered();
+
+            if (remove)
+            {
+                vm.RemoveProfile(profile);
+            }
+            else
+            {
+                profile.CancelCommand.Execute(null);
+            }
+
+            roots.Release();
+            await save;
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(scheduler.Applied, Is.Empty);
+            Assert.That(profile.IsEditing, Is.EqualTo(remove));
+            Assert.That(SyncProfileStore.Load(settings).Select(model => model.Name), Does.Not.Contain("Правка"));
         }
     }
 

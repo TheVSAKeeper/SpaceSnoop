@@ -186,10 +186,8 @@ public sealed class SpaceSnoopTools
         "Compares two folders and returns a machine-readable diff summary (totals, folder breakdown, and file list with diff reasons). Does not touch the UI and neither copies nor deletes anything.")]
     public static Task<string> CompareDirectoriesAsync(
         McpBridge bridge,
-        [Description("Left folder path")]
-        string left,
-        [Description("Right folder path")]
-        string right,
+        [Description("Left folder path")] string left,
+        [Description("Right folder path")] string right,
         [Description("Direction: LeftToRight, RightToLeft, or Bidirectional")]
         SyncMode mode = SyncMode.LeftToRight,
         [Description("Winner in bidirectional mode: Newest, Left, or Right")]

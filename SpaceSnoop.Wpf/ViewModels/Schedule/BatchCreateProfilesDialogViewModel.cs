@@ -165,6 +165,11 @@ public sealed partial class BatchCreateProfilesDialogViewModel : ObservableObjec
         Rebuild();
     }
 
+    public void Dispose()
+    {
+        CancelPendingRebuild();
+    }
+
     private void OnRowChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName != nameof(BatchPairRow.Include))
@@ -244,11 +249,6 @@ public sealed partial class BatchCreateProfilesDialogViewModel : ObservableObjec
     {
         CancelPendingRebuild();
         RequestClose?.Invoke(this, false);
-    }
-
-    public void Dispose()
-    {
-        CancelPendingRebuild();
     }
 
     [RelayCommand]

@@ -9,8 +9,11 @@ public class MarkdownParserTests
     {
         var blocks = MarkdownParser.Parse("Команда:\n```\ndocker system prune\nwsl --shutdown\n```");
 
-        Assert.That(blocks[1].Kind, Is.EqualTo(MarkdownBlockKind.Code));
-        Assert.That(blocks[1].Text, Is.EqualTo("docker system prune\nwsl --shutdown"));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(blocks[1].Kind, Is.EqualTo(MarkdownBlockKind.Code));
+            Assert.That(blocks[1].Text, Is.EqualTo("docker system prune\nwsl --shutdown"));
+        }
     }
 
     [Test]
@@ -18,9 +21,12 @@ public class MarkdownParserTests
     {
         var blocks = MarkdownParser.Parse("## Итог");
 
-        Assert.That(blocks[0].Kind, Is.EqualTo(MarkdownBlockKind.Heading));
-        Assert.That(blocks[0].Level, Is.EqualTo(2));
-        Assert.That(blocks[0].Text, Is.EqualTo("Итог"));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(blocks[0].Kind, Is.EqualTo(MarkdownBlockKind.Heading));
+            Assert.That(blocks[0].Level, Is.EqualTo(2));
+            Assert.That(blocks[0].Text, Is.EqualTo("Итог"));
+        }
     }
 
     [Test]
@@ -28,16 +34,19 @@ public class MarkdownParserTests
     {
         var spans = MarkdownParser.Parse("**у всех `mirror: true` в двустороннем**")[0].Spans;
 
-        Assert.That(
-            spans.Select(span => span.Text),
-            Is.EqualTo(
-                new[]
-                {
-                    "у всех ", "mirror: true", " в двустороннем",
-                }));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                spans.Select(span => span.Text),
+                Is.EqualTo(
+                    new[]
+                    {
+                        "у всех ", "mirror: true", " в двустороннем",
+                    }));
 
-        Assert.That(spans[0].Style, Is.EqualTo(MarkdownSpanStyle.Bold));
-        Assert.That(spans[1].Style, Is.EqualTo(MarkdownSpanStyle.Bold | MarkdownSpanStyle.Code));
+            Assert.That(spans[0].Style, Is.EqualTo(MarkdownSpanStyle.Bold));
+            Assert.That(spans[1].Style, Is.EqualTo(MarkdownSpanStyle.Bold | MarkdownSpanStyle.Code));
+        }
     }
 
     [TestCase("2 * 3 = 6")]
@@ -48,8 +57,11 @@ public class MarkdownParserTests
         var spans = MarkdownParser.Parse(source)[0].Spans;
 
         Assert.That(spans, Has.Count.EqualTo(1));
-        Assert.That(spans[0].Style, Is.EqualTo(MarkdownSpanStyle.None));
-        Assert.That(spans[0].Text, Is.EqualTo(source));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(spans[0].Style, Is.EqualTo(MarkdownSpanStyle.None));
+            Assert.That(spans[0].Text, Is.EqualTo(source));
+        }
     }
 
     [Test]
@@ -57,9 +69,12 @@ public class MarkdownParserTests
     {
         var blocks = MarkdownParser.Parse("2) Почистить корзину");
 
-        Assert.That(blocks[0].Kind, Is.EqualTo(MarkdownBlockKind.Ordered));
-        Assert.That(blocks[0].Marker, Is.EqualTo("2"));
-        Assert.That(blocks[0].Text, Is.EqualTo("Почистить корзину"));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(blocks[0].Kind, Is.EqualTo(MarkdownBlockKind.Ordered));
+            Assert.That(blocks[0].Marker, Is.EqualTo("2"));
+            Assert.That(blocks[0].Text, Is.EqualTo("Почистить корзину"));
+        }
     }
 
     [Test]
@@ -67,8 +82,11 @@ public class MarkdownParserTests
     {
         var blocks = MarkdownParser.Parse("- Верхний\n  - Вложенный");
 
-        Assert.That(blocks[0].Level, Is.EqualTo(0));
-        Assert.That(blocks[1].Level, Is.EqualTo(1));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(blocks[0].Level, Is.EqualTo(0));
+            Assert.That(blocks[1].Level, Is.EqualTo(1));
+        }
     }
 
     [Test]
@@ -76,15 +94,18 @@ public class MarkdownParserTests
     {
         var spans = MarkdownParser.Parse("Виновник – **Docker**, 91 ГБ")[0].Spans;
 
-        Assert.That(
-            spans.Select(span => span.Text),
-            Is.EqualTo(
-                new[]
-                {
-                    "Виновник – ", "Docker", ", 91 ГБ",
-                }));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                spans.Select(span => span.Text),
+                Is.EqualTo(
+                    new[]
+                    {
+                        "Виновник – ", "Docker", ", 91 ГБ",
+                    }));
 
-        Assert.That(spans[1].Style, Is.EqualTo(MarkdownSpanStyle.Bold));
+            Assert.That(spans[1].Style, Is.EqualTo(MarkdownSpanStyle.Bold));
+        }
     }
 
     [TestCase("**91 ГБ**", MarkdownSpanStyle.Bold, "91 ГБ")]
@@ -95,8 +116,11 @@ public class MarkdownParserTests
         var spans = MarkdownParser.Parse(source)[0].Spans;
 
         Assert.That(spans, Has.Count.EqualTo(1));
-        Assert.That(spans[0].Style, Is.EqualTo(style));
-        Assert.That(spans[0].Text, Is.EqualTo(expected));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(spans[0].Style, Is.EqualTo(style));
+            Assert.That(spans[0].Text, Is.EqualTo(expected));
+        }
     }
 
     [Test]
@@ -124,8 +148,11 @@ public class MarkdownParserTests
     {
         var blocks = MarkdownParser.Parse("#4 в списке");
 
-        Assert.That(blocks[0].Kind, Is.EqualTo(MarkdownBlockKind.Paragraph));
-        Assert.That(blocks[0].Text, Is.EqualTo("#4 в списке"));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(blocks[0].Kind, Is.EqualTo(MarkdownBlockKind.Paragraph));
+            Assert.That(blocks[0].Text, Is.EqualTo("#4 в списке"));
+        }
     }
 
     [Test]
@@ -134,8 +161,11 @@ public class MarkdownParserTests
         var blocks = MarkdownParser.Parse("Нашёл главного:\nэто раздутый диск Docker.");
 
         Assert.That(blocks, Has.Count.EqualTo(1));
-        Assert.That(blocks[0].Kind, Is.EqualTo(MarkdownBlockKind.Paragraph));
-        Assert.That(blocks[0].Text, Is.EqualTo("Нашёл главного: это раздутый диск Docker."));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(blocks[0].Kind, Is.EqualTo(MarkdownBlockKind.Paragraph));
+            Assert.That(blocks[0].Text, Is.EqualTo("Нашёл главного: это раздутый диск Docker."));
+        }
     }
 
     [Test]
@@ -159,7 +189,10 @@ public class MarkdownParserTests
     {
         var blocks = MarkdownParser.Parse(line);
 
-        Assert.That(blocks[0].Kind, Is.EqualTo(MarkdownBlockKind.Bullet));
-        Assert.That(blocks[0].Text, Is.EqualTo("Корзина 41 ГБ"));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(blocks[0].Kind, Is.EqualTo(MarkdownBlockKind.Bullet));
+            Assert.That(blocks[0].Text, Is.EqualTo("Корзина 41 ГБ"));
+        }
     }
 }

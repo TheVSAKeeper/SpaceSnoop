@@ -43,222 +43,6 @@ public class Wave2CoreOptimizationTests
     }
 
     [Test]
-    public void DuplicateFinder_UniqueSizesAndSingleDuplicatePair_SkipsSingletonsWithoutLosingGroup()
-    {
-        for (var i = 0; i < 40; i++)
-        {
-            WriteBytes($"unique_{i}.bin", 100 + i, (byte)(i + 1));
-        }
-
-        var payload = new byte[4096];
-        Array.Fill(payload, (byte)'d');
-        File.WriteAllBytes(Path.Combine(_tempDir, "dup1.bin"), payload);
-        File.WriteAllBytes(Path.Combine(_tempDir, "dup2.bin"), payload);
-
-        var tree = BuildTree();
-        var bySize = new Dictionary<long, List<FileSpace>>();
-        var unreadable = DuplicateFinder.Collect(tree, 1, bySize, CancellationToken.None);
-        var report = new DuplicateFinder().Find(tree, DuplicateOptions.Default, null, CancellationToken.None);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(unreadable, Is.Zero);
-            Assert.That(bySize, Has.Count.EqualTo(41));
-            Assert.That(bySize[4096], Has.Count.EqualTo(2));
-            Assert.That(report.Groups, Has.Count.EqualTo(1));
-            Assert.That(report.Groups[0].Members, Has.Count.EqualTo(2));
-            Assert.That(report.ReclaimableBytes, Is.EqualTo(4096));
-            Assert.That(report.Examined, Is.EqualTo(2));
-        }
-    }
-
-    [TestCase(3)]
-    [TestCase(5)]
-    [TestCase(8)]
-    public void DuplicateFinder_MediumBucket_SamePrefixDifferentTail_RequiresFullByteComparison(int count)
-    {
-        const int prefixBytes = 70 * 1024;
-        var prefix = new byte[prefixBytes];
-        Array.Fill(prefix, (byte)'p');
-
-        for (var i = 0; i < count; i++)
-        {
-            var data = new byte[prefixBytes + 512];
-            prefix.CopyTo(data, 0);
-            Array.Fill(data, (byte)('a' + i), prefixBytes, 512);
-            File.WriteAllBytes(Path.Combine(_tempDir, $"same_head_{i}.bin"), data);
-        }
-
-        var reports = new List<OperationProgress>();
-        var report = new DuplicateFinder().Find(BuildTree(), DuplicateOptions.Default, new InlineProgress(reports.Add), CancellationToken.None);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(report.Groups, Is.Empty);
-            Assert.That(report.Examined, Is.EqualTo(count));
-            Assert.That(reports, Is.Not.Empty);
-            Assert.That(reports[^1].Completed, Is.EqualTo(count));
-        }
-    }
-
-    [TestCase(3)]
-    [TestCase(8)]
-    public void DuplicateFinder_MediumBucket_MixedPrefixesAndRealCopies_GroupsOnlyTrueMatches(int totalInBucket)
-    {
-        const int size = 16 * 1024;
-        var dupPayload = new byte[size];
-        Array.Fill(dupPayload, (byte)'x');
-
-        File.WriteAllBytes(Path.Combine(_tempDir, "match_a.bin"), dupPayload);
-        File.WriteAllBytes(Path.Combine(_tempDir, "match_b.bin"), dupPayload);
-
-        for (var i = 2; i < totalInBucket; i++)
-        {
-            WriteBytes($"distinct_{i}.bin", size, (byte)(10 + i));
-        }
-
-        var report = new DuplicateFinder().Find(BuildTree(), DuplicateOptions.Default, null, CancellationToken.None);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(report.Groups, Has.Count.EqualTo(1));
-            Assert.That(report.Groups[0].Members, Has.Count.EqualTo(2));
-            Assert.That(report.Groups[0].DistinctFiles, Is.EqualTo(2));
-            Assert.That(report.ReclaimableBytes, Is.EqualTo(size));
-            Assert.That(report.Examined, Is.EqualTo(totalInBucket));
-        }
-    }
-
-    [Test]
-    public void ReparsePoint_Win32FindData_HasExactLayoutAndReadsTags()
-    {
-        var normalFile = Path.Combine(_tempDir, "normal.txt");
-        File.WriteAllText(normalFile, "payload");
-
-        var target = Directory.CreateDirectory(Path.Combine(_tempDir, "target")).FullName;
-        var junction = Path.Combine(_tempDir, "junction");
-        var created = TryCreateJunction(junction, target);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(Marshal.SizeOf<ReparsePoint.Win32FindData>(), Is.EqualTo(592));
-            Assert.That(Marshal.OffsetOf<ReparsePoint.Win32FindData>(nameof(ReparsePoint.Win32FindData.dwFileAttributes)).ToInt32(), Is.Zero);
-            Assert.That(Marshal.OffsetOf<ReparsePoint.Win32FindData>(nameof(ReparsePoint.Win32FindData.dwReserved0)).ToInt32(), Is.EqualTo(36));
-            Assert.That(ReparsePoint.TryGetTag(normalFile, out var fileTag), Is.False);
-            Assert.That(fileTag, Is.Zero);
-        }
-
-        if (!created)
-        {
-            Assert.Ignore("Не удалось создать junction в тестовой среде.");
-        }
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(ReparsePoint.TryGetTag(junction, out var junctionTag), Is.True);
-            Assert.That(junctionTag, Is.EqualTo(0xA000_0003u));
-            Assert.That(ReparsePoint.IsLink(junction), Is.True);
-        }
-    }
-
-    [Test]
-    public void FullScanExport_NestedDirectoriesAndUnicodeNames_WritesExactRelativePathsAndTotals()
-    {
-        var alpha = Directory.CreateDirectory(Path.Combine(_tempDir, "alpha")).FullName;
-        var nested = Directory.CreateDirectory(Path.Combine(alpha, "вложенная")).FullName;
-        var leaf = Directory.CreateDirectory(Path.Combine(nested, "leaf")).FullName;
-        var empty = Directory.CreateDirectory(Path.Combine(_tempDir, "empty")).FullName;
-        _ = empty;
-
-        File.WriteAllBytes(Path.Combine(_tempDir, "root.bin"), new byte[120]);
-        File.WriteAllBytes(Path.Combine(alpha, "a.bin"), new byte[300]);
-        File.WriteAllBytes(Path.Combine(leaf, "deep.bin"), new byte[580]);
-
-        var tree = BuildTree();
-        using var stream = new MemoryStream();
-        var progressValues = new List<int>();
-        FullScanExport.WriteJson(
-            stream,
-            tree,
-            _tempDir,
-            new(ScanExport.DefaultDepth, true, 4),
-            "2.8.90",
-            null,
-            new InlineIntProgress(progressValues.Add),
-            CancellationToken.None);
-
-        using var doc = JsonDocument.Parse(Encoding.UTF8.GetString(stream.ToArray()));
-        var root = doc.RootElement;
-        var dirs = root.GetProperty("directories").EnumerateArray().ToArray();
-        var files = root.GetProperty("files").EnumerateArray().ToArray();
-        var totals = root.GetProperty("totals");
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(
-                dirs.Select(static x => (x.GetProperty("path").GetString()!, x.GetProperty("depth").GetInt32())),
-                Is.EqualTo(
-                    new[]
-                    {
-                        ("alpha", 1),
-                        (Path.Combine("alpha", "вложенная"), 2),
-                        (Path.Combine("alpha", "вложенная", "leaf"), 3),
-                        ("empty", 1),
-                    }));
-
-            Assert.That(
-                files.Select(static x => (x.GetProperty("path").GetString()!, x.GetProperty("bytes").GetInt64())),
-                Is.EquivalentTo(
-                    new[]
-                    {
-                        ("root.bin", 120L),
-                        (Path.Combine("alpha", "a.bin"), 300L),
-                        (Path.Combine("alpha", "вложенная", "leaf", "deep.bin"), 580L),
-                    }));
-
-            Assert.That(totals.GetProperty("bytes").GetInt64(), Is.EqualTo(1000L));
-            Assert.That(totals.GetProperty("files").GetInt32(), Is.EqualTo(3));
-            Assert.That(totals.GetProperty("directories").GetInt32(), Is.EqualTo(4));
-            Assert.That(totals.GetProperty("errors").GetInt32(), Is.Zero);
-            Assert.That(progressValues[^1], Is.EqualTo(7));
-        }
-
-        var now = DateTime.UtcNow;
-        var rFile = Path.Combine(_tempDir, "r.bin");
-        var nFile = Path.Combine(_tempDir, "n.bin");
-        File.WriteAllBytes(rFile, new byte[10]);
-        File.WriteAllBytes(nFile, new byte[20]);
-        var syntheticRoot = new DirectorySpace("root", null, now, now);
-        var alphaNode = new DirectorySpace("alpha", syntheticRoot, now, now);
-        var rooted = new DirectorySpace(@"C:\other", alphaNode, now, now);
-        rooted.AddFile(new(rFile));
-        var normal = new DirectorySpace("normal", alphaNode, now, now);
-        normal.AddFile(new(nFile));
-        alphaNode.Add(rooted);
-        alphaNode.Add(normal);
-        syntheticRoot.Add(alphaNode);
-        syntheticRoot.AggregateTotals();
-
-        using var syntheticStream = new MemoryStream();
-        FullScanExport.WriteJson(syntheticStream, syntheticRoot, "root", new(ScanExport.DefaultDepth, true, 4), "2.8.90", null, null, CancellationToken.None);
-        using var syntheticDoc = JsonDocument.Parse(Encoding.UTF8.GetString(syntheticStream.ToArray()));
-        var syntheticDirs = syntheticDoc.RootElement.GetProperty("directories").EnumerateArray().Select(static x => x.GetProperty("path").GetString()!).ToArray();
-        var syntheticFiles = syntheticDoc.RootElement.GetProperty("files").EnumerateArray().Select(static x => x.GetProperty("path").GetString()!).ToArray();
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(syntheticDirs, Is.EqualTo(new[] { "alpha", @"C:\other", @"alpha\normal" }));
-            Assert.That(syntheticFiles, Is.EqualTo(new[] { @"C:\other\r.bin", @"alpha\normal\n.bin" }));
-        }
-
-        var emptyRoot = new DirectorySpace("empty", null, now, now);
-        using var cancelled = new CancellationTokenSource();
-        cancelled.Cancel();
-        using var cancelStream = new MemoryStream();
-        Assert.Throws<OperationCanceledException>(() => FullScanExport.WriteJson(cancelStream, emptyRoot, "empty", new(ScanExport.DefaultDepth, true, 4), "2.8.90", null, null, cancelled.Token));
-    }
-
-    [Test]
     public void DirectoryComparer_PreservesHiddenSystemFilesAndContinuesAfterAccessError()
     {
         var left = Directory.CreateDirectory(Path.Combine(_tempDir, "left")).FullName;
@@ -278,9 +62,9 @@ public class Wave2CoreOptimizationTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(basic.Root.Files.Select(static f => f.Name), Is.EqualTo(new[] { "secret.sys" }));
-            Assert.That(basic.Root.SubDirectories.Select(static d => d.Name), Is.EqualTo(new[] { ".hiddenDir" }));
-            Assert.That(basic.Root.SubDirectories[0].Files.Select(static f => f.Name), Is.EqualTo(new[] { "inside.txt" }));
+            Assert.That(basic.Root.Files.Select(static f => f.Name), Is.EqualTo(["secret.sys"]));
+            Assert.That(basic.Root.SubDirectories.Select(static d => d.Name), Is.EqualTo([".hiddenDir"]));
+            Assert.That(basic.Root.SubDirectories[0].Files.Select(static f => f.Name), Is.EqualTo(["inside.txt"]));
         }
 
         var locked = Directory.CreateDirectory(Path.Combine(left, "locked")).FullName;
@@ -299,7 +83,7 @@ public class Wave2CoreOptimizationTests
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(lockedNode.LeftIncomplete, Is.True);
-                Assert.That(withError.Root.Files.Select(static f => f.Name), Is.EqualTo(new[] { "secret.sys" }));
+                Assert.That(withError.Root.Files.Select(static f => f.Name), Is.EqualTo(["secret.sys"]));
             }
         }
         finally
@@ -342,10 +126,232 @@ public class Wave2CoreOptimizationTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(linkResult.SkippedLinks(), Is.EquivalentTo(new[] { "shared-name", "solo-link" }));
+            Assert.That(linkResult.SkippedLinks(), Is.EquivalentTo(["shared-name", "solo-link"]));
             Assert.That(conflictRow.Status, Is.EqualTo(ComparisonStatus.Conflict));
             Assert.That(conflictRow.TypeConflict, Is.EqualTo(FileTypeConflict.LeftLinkRightObject));
             Assert.That(linkResult.Root.SubDirectories, Is.Empty);
+        }
+    }
+
+    [TestCase(3)]
+    [TestCase(8)]
+    public void DuplicateFinder_MediumBucket_MixedPrefixesAndRealCopies_GroupsOnlyTrueMatches(int totalInBucket)
+    {
+        const int size = 16 * 1024;
+        var dupPayload = new byte[size];
+        Array.Fill(dupPayload, (byte)'x');
+
+        File.WriteAllBytes(Path.Combine(_tempDir, "match_a.bin"), dupPayload);
+        File.WriteAllBytes(Path.Combine(_tempDir, "match_b.bin"), dupPayload);
+
+        for (var i = 2; i < totalInBucket; i++)
+        {
+            WriteBytes($"distinct_{i}.bin", size, (byte)(10 + i));
+        }
+
+        var report = new DuplicateFinder().Find(BuildTree(), DuplicateOptions.Default, null, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(report.Groups, Has.Count.EqualTo(1));
+            Assert.That(report.Groups[0].Members, Has.Count.EqualTo(2));
+            Assert.That(report.Groups[0].DistinctFiles, Is.EqualTo(2));
+            Assert.That(report.ReclaimableBytes, Is.EqualTo(size));
+            Assert.That(report.Examined, Is.EqualTo(totalInBucket));
+        }
+    }
+
+    [TestCase(3)]
+    [TestCase(5)]
+    [TestCase(8)]
+    public void DuplicateFinder_MediumBucket_SamePrefixDifferentTail_RequiresFullByteComparison(int count)
+    {
+        const int prefixBytes = 70 * 1024;
+        var prefix = new byte[prefixBytes];
+        Array.Fill(prefix, (byte)'p');
+
+        for (var i = 0; i < count; i++)
+        {
+            var data = new byte[prefixBytes + 512];
+            prefix.CopyTo(data, 0);
+            Array.Fill(data, (byte)('a' + i), prefixBytes, 512);
+            File.WriteAllBytes(Path.Combine(_tempDir, $"same_head_{i}.bin"), data);
+        }
+
+        var reports = new List<OperationProgress>();
+        var report = new DuplicateFinder().Find(BuildTree(), DuplicateOptions.Default, new InlineProgress(reports.Add), CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(report.Groups, Is.Empty);
+            Assert.That(report.Examined, Is.EqualTo(count));
+            Assert.That(reports, Is.Not.Empty);
+            Assert.That(reports[^1].Completed, Is.EqualTo(count));
+        }
+    }
+
+    [Test]
+    public void DuplicateFinder_UniqueSizesAndSingleDuplicatePair_SkipsSingletonsWithoutLosingGroup()
+    {
+        for (var i = 0; i < 40; i++)
+        {
+            WriteBytes($"unique_{i}.bin", 100 + i, (byte)(i + 1));
+        }
+
+        var payload = new byte[4096];
+        Array.Fill(payload, (byte)'d');
+        File.WriteAllBytes(Path.Combine(_tempDir, "dup1.bin"), payload);
+        File.WriteAllBytes(Path.Combine(_tempDir, "dup2.bin"), payload);
+
+        var tree = BuildTree();
+        var bySize = new Dictionary<long, List<FileSpace>>();
+        var unreadable = DuplicateFinder.Collect(tree, 1, bySize, CancellationToken.None);
+        var report = new DuplicateFinder().Find(tree, DuplicateOptions.Default, null, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(unreadable, Is.Zero);
+            Assert.That(bySize, Has.Count.EqualTo(41));
+            Assert.That(bySize[4096], Has.Count.EqualTo(2));
+            Assert.That(report.Groups, Has.Count.EqualTo(1));
+            Assert.That(report.Groups[0].Members, Has.Count.EqualTo(2));
+            Assert.That(report.ReclaimableBytes, Is.EqualTo(4096));
+            Assert.That(report.Examined, Is.EqualTo(2));
+        }
+    }
+
+    [Test]
+    public void FullScanExport_NestedDirectoriesAndUnicodeNames_WritesExactRelativePathsAndTotals()
+    {
+        var alpha = Directory.CreateDirectory(Path.Combine(_tempDir, "alpha")).FullName;
+        var nested = Directory.CreateDirectory(Path.Combine(alpha, "вложенная")).FullName;
+        var leaf = Directory.CreateDirectory(Path.Combine(nested, "leaf")).FullName;
+        var empty = Directory.CreateDirectory(Path.Combine(_tempDir, "empty")).FullName;
+        _ = empty;
+
+        File.WriteAllBytes(Path.Combine(_tempDir, "root.bin"), new byte[120]);
+        File.WriteAllBytes(Path.Combine(alpha, "a.bin"), new byte[300]);
+        File.WriteAllBytes(Path.Combine(leaf, "deep.bin"), new byte[580]);
+
+        var tree = BuildTree();
+        using var stream = new MemoryStream();
+        var progressValues = new List<int>();
+        FullScanExport.WriteJson(
+            stream,
+            tree,
+            _tempDir,
+            new(ScanExport.DefaultDepth, true, 4),
+            "2.8.90",
+            null,
+            new InlineIntProgress(progressValues.Add),
+            CancellationToken.None);
+
+        using var doc = JsonDocument.Parse(Encoding.UTF8.GetString(stream.ToArray()));
+        var root = doc.RootElement;
+        var dirs = root.GetProperty("directories").EnumerateArray().ToArray();
+        var files = root.GetProperty("files").EnumerateArray().ToArray();
+        var totals = root.GetProperty("totals");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                dirs.Select(static x => (x.GetProperty("path").GetString()!, x.GetProperty("depth").GetInt32())),
+                Is.EqualTo(
+                [
+                    ("alpha", 1),
+                    (Path.Combine("alpha", "вложенная"), 2),
+                    (Path.Combine("alpha", "вложенная", "leaf"), 3),
+                    ("empty", 1),
+                ]));
+
+            Assert.That(
+                files.Select(static x => (x.GetProperty("path").GetString()!, x.GetProperty("bytes").GetInt64())),
+                Is.EquivalentTo(
+                [
+                    ("root.bin", 120L),
+                    (Path.Combine("alpha", "a.bin"), 300L),
+                    (Path.Combine("alpha", "вложенная", "leaf", "deep.bin"), 580L),
+                ]));
+
+            Assert.That(totals.GetProperty("bytes").GetInt64(), Is.EqualTo(1000L));
+            Assert.That(totals.GetProperty("files").GetInt32(), Is.EqualTo(3));
+            Assert.That(totals.GetProperty("directories").GetInt32(), Is.EqualTo(4));
+            Assert.That(totals.GetProperty("errors").GetInt32(), Is.Zero);
+            Assert.That(progressValues[^1], Is.EqualTo(7));
+        }
+
+        var now = DateTime.UtcNow;
+        var rFile = Path.Combine(_tempDir, "r.bin");
+        var nFile = Path.Combine(_tempDir, "n.bin");
+        File.WriteAllBytes(rFile, new byte[10]);
+        File.WriteAllBytes(nFile, new byte[20]);
+        var syntheticRoot = new DirectorySpace("root", null, now, now);
+        var alphaNode = new DirectorySpace("alpha", syntheticRoot, now, now);
+        var rooted = new DirectorySpace(@"C:\other", alphaNode, now, now);
+        rooted.AddFile(new(rFile));
+        var normal = new DirectorySpace("normal", alphaNode, now, now);
+        normal.AddFile(new(nFile));
+        alphaNode.Add(rooted);
+        alphaNode.Add(normal);
+        syntheticRoot.Add(alphaNode);
+        syntheticRoot.AggregateTotals();
+
+        using var syntheticStream = new MemoryStream();
+        FullScanExport.WriteJson(syntheticStream, syntheticRoot, "root", new(ScanExport.DefaultDepth, true, 4), "2.8.90", null, null, CancellationToken.None);
+        using var syntheticDoc = JsonDocument.Parse(Encoding.UTF8.GetString(syntheticStream.ToArray()));
+        var syntheticDirs = syntheticDoc.RootElement.GetProperty("directories").EnumerateArray().Select(static x => x.GetProperty("path").GetString()!).ToArray();
+        var syntheticFiles = syntheticDoc.RootElement.GetProperty("files").EnumerateArray().Select(static x => x.GetProperty("path").GetString()!).ToArray();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(syntheticDirs, Is.EqualTo(["alpha", @"C:\other", @"alpha\normal"]));
+            Assert.That(syntheticFiles, Is.EqualTo([@"C:\other\r.bin", @"alpha\normal\n.bin"]));
+        }
+
+        var emptyRoot = new DirectorySpace("empty", null, now, now);
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        using var cancelStream = new MemoryStream();
+        Assert.Throws<OperationCanceledException>(() => FullScanExport.WriteJson(
+            cancelStream,
+            emptyRoot,
+            "empty",
+            new(ScanExport.DefaultDepth, true, 4),
+            "2.8.90",
+            null,
+            null,
+            cancelled.Token));
+    }
+
+    [Test]
+    public void ReparsePoint_Win32FindData_HasExactLayoutAndReadsTags()
+    {
+        var normalFile = Path.Combine(_tempDir, "normal.txt");
+        File.WriteAllText(normalFile, "payload");
+
+        var target = Directory.CreateDirectory(Path.Combine(_tempDir, "target")).FullName;
+        var junction = Path.Combine(_tempDir, "junction");
+        var created = TryCreateJunction(junction, target);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Marshal.SizeOf<ReparsePoint.Win32FindData>(), Is.EqualTo(592));
+            Assert.That(Marshal.OffsetOf<ReparsePoint.Win32FindData>(nameof(ReparsePoint.Win32FindData.dwFileAttributes)).ToInt32(), Is.Zero);
+            Assert.That(Marshal.OffsetOf<ReparsePoint.Win32FindData>(nameof(ReparsePoint.Win32FindData.dwReserved0)).ToInt32(), Is.EqualTo(36));
+            Assert.That(ReparsePoint.TryGetTag(normalFile, out var fileTag), Is.False);
+            Assert.That(fileTag, Is.Zero);
+        }
+
+        if (!created)
+        {
+            Assert.Ignore("Не удалось создать junction в тестовой среде.");
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(ReparsePoint.TryGetTag(junction, out var junctionTag), Is.True);
+            Assert.That(junctionTag, Is.EqualTo(0xA000_0003u));
+            Assert.That(ReparsePoint.IsLink(junction), Is.True);
         }
     }
 

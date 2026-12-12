@@ -240,10 +240,9 @@ public class MftReaderVolumeTests
             Assert.That(
                 table.Alternates[20].Select(x => table.Names.GetString(x.NameId)),
                 Is.EqualTo(
-                    new[]
-                    {
-                        "второе.dll", "третье.dll",
-                    }));
+                [
+                    "второе.dll", "третье.dll",
+                ]));
 
             Assert.That(table.Statistics.HardLinkedFiles, Is.EqualTo(1));
         }
@@ -338,7 +337,7 @@ public class MftReaderVolumeTests
 
         volume.ReadAt(offset, buffer);
 
-        Assert.That(buffer, Is.EqualTo(image.AsSpan(offset, length).ToArray()));
+        Assert.That(buffer, Is.EqualTo([.. image.AsSpan(offset, length)]));
     }
 
     [TestCase(8, 4, 4, 1, TestName = "Фрагментированный образ с кластером 4 КБ читается в один поток")]

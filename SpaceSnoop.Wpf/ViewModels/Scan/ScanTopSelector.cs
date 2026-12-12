@@ -122,6 +122,7 @@ internal static class ScanTopSelector
         var queue = new PriorityQueue<(SpaceBase? Space, int FileIndex, long Size), (double Weight, int Index)>(
             Math.Min(totalRaw, limit),
             MinTopWeightComparer.Instance);
+
         var index = 0;
 
         for (var i = 0; i < subs.Length; i++)

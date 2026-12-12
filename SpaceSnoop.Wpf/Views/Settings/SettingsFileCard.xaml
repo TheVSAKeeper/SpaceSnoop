@@ -73,20 +73,20 @@
                             AutomationProperties.Name="{x:Static l:Strings.Settings_File_CopyPathName}"
                             ToolTip="{x:Static l:Strings.Settings_File_CopyPathTip}">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Clipboard}"
-                                                  Width="16"
-                                                  Height="16"
-                                                  HorizontalAlignment="Center"
-                                                  VerticalAlignment="Center" />
+                                          Width="16"
+                                          Height="16"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
                     </Button>
                     <Button Style="{StaticResource Button.Icon}"
                             Command="{Binding OpenSettingsFileCommand}"
                             AutomationProperties.Name="{x:Static l:Strings.Settings_File_RevealName}"
                             ToolTip="{x:Static l:Strings.Settings_File_RevealTip}">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.ExternalLink}"
-                                                  Width="16"
-                                                  Height="16"
-                                                  HorizontalAlignment="Center"
-                                                  VerticalAlignment="Center" />
+                                          Width="16"
+                                          Height="16"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
                     </Button>
                 </StackPanel>
             </Grid>

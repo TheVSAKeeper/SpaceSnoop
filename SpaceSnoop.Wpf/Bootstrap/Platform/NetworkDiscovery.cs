@@ -128,7 +128,7 @@ public static class NetworkDiscovery
     {
         lock (Gate)
         {
-            return StartActiveRefreshLocked(force: true, onActiveRefreshed: null);
+            return StartActiveRefreshLocked(true, null);
         }
     }
 
@@ -181,7 +181,7 @@ public static class NetworkDiscovery
     {
         lock (Gate)
         {
-            _ = StartActiveRefreshLocked(force: false, onActiveRefreshed);
+            _ = StartActiveRefreshLocked(false, onActiveRefreshed);
         }
     }
 

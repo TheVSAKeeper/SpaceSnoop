@@ -264,7 +264,14 @@ public class SyncQuickProfileTests
                     }));
 
             Assert.That(SyncProfileStore.Load(settings), Is.Empty);
-            Assert.That(scheduler.Removed, Is.EqualTo(new[] { SyncScheduler.TaskNameFor("abc") }));
+            Assert.That(
+                scheduler.Removed,
+                Is.EqualTo(
+                    new[]
+                    {
+                        SyncScheduler.TaskNameFor("abc"),
+                    }));
+
             Assert.That(vm.Setup.Profiles.SelectedProfile?.Id, Is.EqualTo(SyncQuickProfilesViewModel.CurrentProfileId));
         }
     }

@@ -1,5 +1,4 @@
 ﻿using SpaceSnoop.Core.Domain;
-using SpaceSnoop.Wpf.Agent;
 using SpaceSnoop.Wpf.ViewModels.Chat;
 
 namespace SpaceSnoop.Wpf.Tests;

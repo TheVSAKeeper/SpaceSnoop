@@ -14,8 +14,6 @@ public sealed partial class ArchiveProgressDialogViewModel : OperationDialogView
     private readonly OperationProgressState _coverageProgress = new();
     private readonly UiProgressPoller _progressPoller;
 
-    internal static Func<string, bool> SupportsRecycleBin { get; set; } = RecycleBin.SupportsRecycleBin;
-
     private volatile ArchivePhase _phase;
     private volatile CoverageTotals _coverageTotals = CoverageTotals.Empty;
     private bool _packed;
@@ -49,21 +47,23 @@ public sealed partial class ArchiveProgressDialogViewModel : OperationDialogView
 
     public string FateText => DescribeFate();
 
-    private bool DeleteOriginalEffective => _request.DeleteOriginal && (!NeedsPermanentOriginalConfirm || ConfirmPermanentOriginalDelete);
-
     public bool OriginalDeleted { get; private set; }
 
     public string? CreatedArchivePath { get; private set; }
 
-    internal ArchiveFileMetadata? CreatedArchive { get; private set; }
-
     public bool IsIndeterminate => _phaseTotal == 0;
+
+    internal static Func<string, bool> SupportsRecycleBin { get; set; } = RecycleBin.SupportsRecycleBin;
+
+    internal ArchiveFileMetadata? CreatedArchive { get; private set; }
 
     protected override string RunningStatus => Strings.Dialog_Archive_Running;
 
     protected override bool CloseResult => OriginalDeleted;
 
     protected override bool HasFailedItems => _coverageIssue is not null || _unreadableIssue is not null;
+
+    private bool DeleteOriginalEffective => _request.DeleteOriginal && (!NeedsPermanentOriginalConfirm || ConfirmPermanentOriginalDelete);
 
     public ArchiveProgressDialogViewModel(ArchiveRequest request, ArchiveService service, IUiDispatcher uiDispatcher, ILogger logger)
         : this(request, service, uiDispatcher, logger, service.DeleteDirectoryToRecycleBin)
@@ -89,7 +89,8 @@ public sealed partial class ArchiveProgressDialogViewModel : OperationDialogView
         SourceName = Path.GetFileName(request.SourcePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
         SourceSize = $"≈ {SizeFormatter.Format(request.TotalBytes)} · ≈ {request.EstimatedFiles:N0} {Strings.Format_Perf_File(request.EstimatedFiles)}";
         TargetName = Path.GetFileName(request.TargetPath);
-        NeedsPermanentOriginalConfirm = request.DeleteOriginal && request.Interactive
+        NeedsPermanentOriginalConfirm = request.DeleteOriginal
+            && request.Interactive
             && (needsPermanentConfirm ?? RequiresPermanentConfirmation(request.SourcePath));
     }
 
@@ -100,7 +101,10 @@ public sealed partial class ArchiveProgressDialogViewModel : OperationDialogView
         return new(info.Name, length, info.CreationTime, info.LastAccessTime);
     }
 
-    internal static bool RequiresPermanentConfirmation(string sourcePath) => !SupportsRecycleBin(sourcePath);
+    internal static bool RequiresPermanentConfirmation(string sourcePath)
+    {
+        return !SupportsRecycleBin(sourcePath);
+    }
 
     internal void ShowRunningForAutomation(int packed, int total, long bytes, string current)
     {
@@ -245,6 +249,7 @@ public sealed partial class ArchiveProgressDialogViewModel : OperationDialogView
         CountText = totalBytes > 0
             ? $"{update.Completed} / {totalFiles} · {SizeFormatter.Format(update.Bytes)} / {SizeFormatter.Format(totalBytes)}"
             : $"{update.Completed} / {totalFiles}";
+
         ProgressValue = CoverageFraction(update, totalFiles, totalBytes);
         StatusText = Strings.Dialog_Archive_VerifyingArchiveFolder;
     }
@@ -286,6 +291,7 @@ public sealed partial class ArchiveProgressDialogViewModel : OperationDialogView
         _phaseTotal = total;
         OnPropertyChanged(nameof(IsIndeterminate));
     }
+
     private sealed record CoverageTotals(int Files, long Bytes)
     {
         internal static readonly CoverageTotals Empty = new(0, 0);

@@ -1,6 +1,4 @@
-﻿using System.IO;
-
-namespace SpaceSnoop.Wpf.ViewModels.Dialogs;
+﻿namespace SpaceSnoop.Wpf.ViewModels.Dialogs;
 
 public sealed partial class ArchiveProgressDialogViewModel
 {
@@ -132,14 +130,20 @@ public sealed partial class ArchiveProgressDialogViewModel
         {
             var verified = false;
             var coverage = _service.VerifyCoverageAndDeleteSource(
-                _request.SourcePath, _request.TargetPath, stats, _verifyProgress, _coverageProgress,
+                _request.SourcePath,
+                _request.TargetPath,
+                stats,
+                _verifyProgress,
+                _coverageProgress,
                 () =>
                 {
                     verified = true;
                     SetArchiveResult(stats);
                     BeginCoverage();
                 },
-                ReportTotals, BeginDeleting, token);
+                ReportTotals,
+                BeginDeleting,
+                token);
 
             if (!verified)
             {

@@ -84,55 +84,49 @@ public class ScanTreeLayoutTests
         _host.Settle();
     }
 
-    [TestCase(true)]
-    [TestCase(false)]
-    public void Панели_создаются_при_первом_показе_и_сохраняются_после_выбора_диска(bool showScanProgress)
+    [Test]
+    public void Быстрые_смены_сортировки_применяют_последний_порядок_к_актуальному_дереву()
     {
-        using var services = App.ConfigureServices(new MemorySettings(), _logging);
-        var scan = services.GetRequiredService<ScanViewModel>();
-        var view = new ScanView { DataContext = scan };
-        using var host = VisualTestHost.Show(new() { Content = view }, 1000, 700);
-        host.Settle();
-        Assert.That(Descendants<ScanTargetPicker>(view).Single().IsVisible, Is.True);
-        Assert.That(Descendants<ScanStructurePanel>(view), Is.Empty);
-        Assert.That(Descendants<ScanInspectorPanel>(view), Is.Empty);
-
-        if (showScanProgress)
+        var oldField = _scan.Sort.SelectedOption;
+        var oldDirection = _scan.Sort.Invert;
+        try
         {
-            scan.IsScanning = true;
-            host.Settle();
-            var scanning = Descendants<ScanStructurePanel>(view).Single();
-            Assert.That(Descendants<EmptyState>(scanning).Single(state => state.IsVisible).Heading, Is.EqualTo("Обходим каталоги"));
-            Assert.That(Descendants<ScanInspectorPanel>(view).Single().IsVisible, Is.True);
+            var root = _factory.CreateRoot(Build(2_000), _scan.Sort.State, null);
+            _scan.Roots.Add(root);
+            root.IsExpanded = true;
+            root.Children.Single().IsExpanded = true;
+            _host.Settle();
+            var replacement = _factory.CreateRoot(Build(12), _scan.Sort.State, null);
+            replacement.IsExpanded = true;
+            var branch = replacement.Children.Single();
+            branch.IsExpanded = true;
+            var thread = Environment.CurrentManagedThreadId;
+            var threads = new List<int>();
+            branch.Children.CollectionChanged += (_, _) => threads.Add(Environment.CurrentManagedThreadId);
+            VisualTestHost.Run(async () =>
+            {
+                _scan.Sort.SelectedOption = _scan.Sort.Options.Single(option => option.Field == ScanSortField.Name);
+                _scan.Roots[0] = replacement;
+                _scan.Sort.SelectedOption = _scan.Sort.Options.Single(option => option.Field == ScanSortField.Size);
+                _scan.Sort.Invert = false;
+                await _scan.PendingSort;
+            });
+
+            _host.Settle();
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(_scan.Roots.Single(), Is.SameAs(replacement));
+                Assert.That(branch.Children.Select(child => child.Weight), Is.Ordered);
+                Assert.That(threads, Is.Not.Empty.And.All.EqualTo(thread));
+            }
         }
-
-        scan.ApplyScanResult(Build(2), TimeSpan.FromSeconds(1), null, ScanNotes.ForTraversal(1), null);
-        scan.IsScanning = false;
-        host.Settle();
-        var structure = Descendants<ScanStructurePanel>(view).Single();
-        var inspector = Descendants<ScanInspectorPanel>(view).Single();
-        Assert.That(structure.IsVisible && inspector.IsVisible, Is.True);
-        Assert.That(inspector.DataContext, Is.SameAs(scan.Inspector));
-        Assert.That(scan.Inspector.IsInspectorCollapsed, Is.True);
-        Assert.That(Descendants<ScanInspectorDetails>(inspector), Is.Empty);
-
-        var node = scan.Roots.Single();
-        var row = Descendants<TreeViewItem>(structure).Single(item => item.DataContext == node);
-        row.IsSelected = true;
-        host.Settle();
-        var details = Descendants<ScanInspectorDetails>(inspector).Single();
-        Assert.That(details.IsVisible, Is.True);
-        Assert.That(scan.Inspector.Node, Is.SameAs(node));
-
-        scan.OpenPickerCommand.Execute(null);
-        host.Settle();
-        Assert.That(structure.IsVisible || inspector.IsVisible, Is.False);
-        scan.ClosePickerCommand.Execute(null);
-        host.Settle();
-        Assert.That(Descendants<ScanStructurePanel>(view).Single(), Is.SameAs(structure));
-        Assert.That(Descendants<ScanInspectorPanel>(view).Single(), Is.SameAs(inspector));
-        Assert.That(Descendants<ScanInspectorDetails>(inspector).Single(), Is.SameAs(details));
-        Assert.That(row.IsVisible && row.IsSelected && row.IsExpanded, Is.True);
+        finally
+        {
+            _scan.Roots.Clear();
+            _scan.Sort.SelectedOption = oldField;
+            _scan.Sort.Invert = oldDirection;
+            _host.Settle();
+        }
     }
 
     [TestCase(1000)]
@@ -147,7 +141,10 @@ public class ScanTreeLayoutTests
         _host.Settle();
         Assert.That(_tree.IsVisible, Is.True);
         var branch = node.Children.Single();
-        Assert.That(Descendants<TreeViewItem>(_tree).Any(item => item.DataContext is ScanNodeViewModel file && file.Name.StartsWith("sample-", StringComparison.Ordinal)), Is.False);
+        Assert.That(
+            Descendants<TreeViewItem>(_tree).Any(item => item.DataContext is ScanNodeViewModel file && file.Name.StartsWith("sample-", StringComparison.Ordinal)),
+            Is.False);
+
         branch.IsExpanded = true;
         _host.Settle();
         Assert.That(branch.Children, Has.Count.EqualTo(count));
@@ -158,9 +155,13 @@ public class ScanTreeLayoutTests
         var scroll = Descendants<ScrollViewer>(_tree).First();
         var row = opened.First(item => ReferenceEquals(item.DataContext, branch.Children[0]));
         var height = row.ActualHeight;
-        Assert.That(height, Is.GreaterThan(0));
-        Assert.That(scroll.ViewportHeight, Is.GreaterThan(0).And.LessThan(scroll.ExtentHeight));
-        Assert.That(VirtualizingPanel.GetScrollUnit(_tree), Is.EqualTo(ScrollUnit.Pixel));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(height, Is.GreaterThan(0));
+            Assert.That(scroll.ViewportHeight, Is.GreaterThan(0).And.LessThan(scroll.ExtentHeight));
+            Assert.That(VirtualizingPanel.GetScrollUnit(_tree), Is.EqualTo(ScrollUnit.Pixel));
+        }
+
         var budget = ((int)Math.Ceiling(scroll.ViewportHeight / height) * 5) + 16;
 
         for (var page = 1; page <= 5; page++)
@@ -196,8 +197,12 @@ public class ScanTreeLayoutTests
         _host.Settle();
         scroll.ScrollToEnd();
         _host.Settle();
-        Assert.That(_tree.SelectedItem, Is.SameAs(last));
-        Assert.That(Descendants<TreeViewItem>(_tree).Any(item => ReferenceEquals(item.DataContext, last)), Is.True);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_tree.SelectedItem, Is.SameAs(last));
+            Assert.That(Descendants<TreeViewItem>(_tree).Any(item => ReferenceEquals(item.DataContext, last)), Is.True);
+        }
+
         branch.IsExpanded = false;
         _host.Settle();
         branch.IsExpanded = true;
@@ -209,40 +214,13 @@ public class ScanTreeLayoutTests
         node.Resort();
         _host.Settle();
         Assert.That(branch.Children, Has.Count.EqualTo(count));
-        Assert.That(branch.Children.Select(static child => child.Name), Is.Ordered);
-        Assert.That(branch.Children.Single(child => ReferenceEquals(child.Space, last.Space)).IsMarkedDeleted, Is.True);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(branch.Children.Select(static child => child.Name), Is.Ordered);
+            Assert.That(branch.Children.Single(child => ReferenceEquals(child.Space, last.Space)).IsMarkedDeleted, Is.True);
+        }
+
         TestContext.Out.WriteLine($"Детей {count}, контейнеров при открытии {opened.Count}, за прокрутку {containers.Count}, бюджет {budget}.");
-    }
-
-    [Test]
-    public void Упорядочение_считывает_имя_каждой_папки_один_раз_и_не_сбрасывает_готовый_порядок()
-    {
-        var root = new DirectorySpace(_directory, null, DateTime.Today, DateTime.Today);
-        var directories = Enumerable.Range(1, 120).Select(index => new CountingDirectory($"папка-{(index * 17) % 120:D3}", root)).ToArray();
-        foreach (var directory in directories)
-        {
-            root.Add(directory);
-        }
-
-        var sort = new ScanSortState { Field = ScanSortField.Name, Invert = false };
-        var node = _factory.CreateRoot(root, sort, null);
-        foreach (var directory in directories)
-        {
-            directory.Reads = 0;
-        }
-
-        node.EnsureLoaded();
-        Assert.That(directories.Select(directory => directory.Reads), Is.All.EqualTo(1));
-        var rows = node.Children.ToArray();
-        var changes = 0;
-        node.Children.CollectionChanged += (_, _) => ++changes;
-        node.Resort();
-        Assert.That(changes, Is.Zero);
-        sort.Invert = true;
-        node.Resort();
-        Assert.That(changes, Is.EqualTo(1));
-        Assert.That(node.Children, Is.EqualTo(rows.Reverse()));
-        Assert.That(directories.Select(directory => directory.Reads), Is.All.EqualTo(3));
     }
 
     [TestCase(12)]
@@ -269,6 +247,7 @@ public class ScanTreeLayoutTests
                 _scan.Sort.Invert = !oldDirection;
                 await _scan.PendingSort;
             });
+
             _host.Settle();
             Assert.That(_tree.SelectedItem, Is.Null.Or.SameAs(file));
             Descendants<ScrollViewer>(_tree).First().ScrollToEnd();
@@ -278,7 +257,14 @@ public class ScanTreeLayoutTests
                 Assert.That(resets, Is.EqualTo(1));
                 Assert.That(branch.Children[^1], Is.SameAs(file));
                 Assert.That(_scan.SelectedNode, Is.SameAs(file));
-                Assert.That(_scan.SelectedNodes, Is.EqualTo(new[] { file }));
+                Assert.That(
+                    _scan.SelectedNodes,
+                    Is.EqualTo(
+                        new[]
+                        {
+                            file,
+                        }));
+
                 Assert.That(_tree.SelectedItem, Is.SameAs(file));
                 Assert.That(file.IsMarkedDeleted, Is.True);
             }
@@ -291,44 +277,80 @@ public class ScanTreeLayoutTests
         }
     }
 
-    [Test]
-    public void Быстрые_смены_сортировки_применяют_последний_порядок_к_актуальному_дереву()
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Панели_создаются_при_первом_показе_и_сохраняются_после_выбора_диска(bool showScanProgress)
     {
-        var oldField = _scan.Sort.SelectedOption;
-        var oldDirection = _scan.Sort.Invert;
-        try
+        using var services = App.ConfigureServices(new MemorySettings(), _logging);
+        var scan = services.GetRequiredService<ScanViewModel>();
+        var view = new ScanView
         {
-            var root = _factory.CreateRoot(Build(2_000), _scan.Sort.State, null);
-            _scan.Roots.Add(root);
-            root.IsExpanded = true;
-            root.Children.Single().IsExpanded = true;
-            _host.Settle();
-            var replacement = _factory.CreateRoot(Build(12), _scan.Sort.State, null);
-            replacement.IsExpanded = true;
-            var branch = replacement.Children.Single();
-            branch.IsExpanded = true;
-            var thread = Environment.CurrentManagedThreadId;
-            var threads = new List<int>();
-            branch.Children.CollectionChanged += (_, _) => threads.Add(Environment.CurrentManagedThreadId);
-            VisualTestHost.Run(async () =>
+            DataContext = scan,
+        };
+
+        using var host = VisualTestHost.Show(
+            new()
             {
-                _scan.Sort.SelectedOption = _scan.Sort.Options.Single(option => option.Field == ScanSortField.Name);
-                _scan.Roots[0] = replacement;
-                _scan.Sort.SelectedOption = _scan.Sort.Options.Single(option => option.Field == ScanSortField.Size);
-                _scan.Sort.Invert = false;
-                await _scan.PendingSort;
-            });
-            _host.Settle();
-            Assert.That(_scan.Roots.Single(), Is.SameAs(replacement));
-            Assert.That(branch.Children.Select(child => child.Weight), Is.Ordered);
-            Assert.That(threads, Is.Not.Empty.And.All.EqualTo(thread));
-        }
-        finally
+                Content = view,
+            },
+            1000,
+            700);
+
+        host.Settle();
+        using (Assert.EnterMultipleScope())
         {
-            _scan.Roots.Clear();
-            _scan.Sort.SelectedOption = oldField;
-            _scan.Sort.Invert = oldDirection;
-            _host.Settle();
+            Assert.That(Descendants<ScanTargetPicker>(view).Single().IsVisible, Is.True);
+            Assert.That(Descendants<ScanStructurePanel>(view), Is.Empty);
+            Assert.That(Descendants<ScanInspectorPanel>(view), Is.Empty);
+        }
+
+        if (showScanProgress)
+        {
+            scan.IsScanning = true;
+            host.Settle();
+            var scanning = Descendants<ScanStructurePanel>(view).Single();
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(Descendants<EmptyState>(scanning).Single(state => state.IsVisible).Heading, Is.EqualTo("Обходим каталоги"));
+                Assert.That(Descendants<ScanInspectorPanel>(view).Single().IsVisible, Is.True);
+            }
+        }
+
+        scan.ApplyScanResult(Build(2), TimeSpan.FromSeconds(1), null, ScanNotes.ForTraversal(1), null);
+        scan.IsScanning = false;
+        host.Settle();
+        var structure = Descendants<ScanStructurePanel>(view).Single();
+        var inspector = Descendants<ScanInspectorPanel>(view).Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(structure.IsVisible && inspector.IsVisible, Is.True);
+            Assert.That(inspector.DataContext, Is.SameAs(scan.Inspector));
+            Assert.That(scan.Inspector.IsInspectorCollapsed, Is.True);
+            Assert.That(Descendants<ScanInspectorDetails>(inspector), Is.Empty);
+        }
+
+        var node = scan.Roots.Single();
+        var row = Descendants<TreeViewItem>(structure).Single(item => item.DataContext == node);
+        row.IsSelected = true;
+        host.Settle();
+        var details = Descendants<ScanInspectorDetails>(inspector).Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(details.IsVisible, Is.True);
+            Assert.That(scan.Inspector.Node, Is.SameAs(node));
+        }
+
+        scan.OpenPickerCommand.Execute(null);
+        host.Settle();
+        Assert.That(structure.IsVisible || inspector.IsVisible, Is.False);
+        scan.ClosePickerCommand.Execute(null);
+        host.Settle();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Descendants<ScanStructurePanel>(view).Single(), Is.SameAs(structure));
+            Assert.That(Descendants<ScanInspectorPanel>(view).Single(), Is.SameAs(inspector));
+            Assert.That(Descendants<ScanInspectorDetails>(inspector).Single(), Is.SameAs(details));
+            Assert.That(row.IsVisible && row.IsSelected && row.IsExpanded, Is.True);
         }
     }
 
@@ -348,8 +370,12 @@ public class ScanTreeLayoutTests
         Assert.That(order.TryApply([replacement]), Is.False);
         var first = branch.Children[0];
         branch.Children.RemoveAt(0);
-        Assert.That(order.TryApply([root]), Is.False);
-        Assert.That(branch.Children, Does.Not.Contain(first));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(order.TryApply([root]), Is.False);
+            Assert.That(branch.Children, Does.Not.Contain(first));
+        }
+
         Assert.That(branch.Children.Select(child => child.Weight), Is.Ordered.Descending);
     }
 
@@ -426,13 +452,19 @@ public class ScanTreeLayoutTests
                 .SetCurrentValue(TreeViewItem.IsSelectedProperty, true);
 
             _host.Settle();
-            Assert.That(_scan.SelectedNode, Is.SameAs(node));
-            Assert.That(leaf.IsSelected, Is.False);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(_scan.SelectedNode, Is.SameAs(node));
+                Assert.That(leaf.IsSelected, Is.False);
+            }
 
             _scan.SelectedNode = null;
             _host.Settle();
-            Assert.That(_tree.SelectedItem, Is.Null);
-            Assert.That(node.IsSelected, Is.False);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(_tree.SelectedItem, Is.Null);
+                Assert.That(node.IsSelected, Is.False);
+            }
         }
         finally
         {
@@ -443,18 +475,42 @@ public class ScanTreeLayoutTests
         }
     }
 
-    private sealed class CountingDirectory(string name, DirectorySpace parent)
-        : DirectorySpace(name, parent, DateTime.Today, DateTime.Today)
+    [Test]
+    public void Упорядочение_считывает_имя_каждой_папки_один_раз_и_не_сбрасывает_готовый_порядок()
     {
-        public int Reads { get; set; }
-
-        public override string Name
+        var root = new DirectorySpace(_directory, null, DateTime.Today, DateTime.Today);
+        var directories = Enumerable.Range(1, 120).Select(index => new CountingDirectory($"папка-{index * 17 % 120:D3}", root)).ToArray();
+        foreach (var directory in directories)
         {
-            get
-            {
-                ++Reads;
-                return base.Name;
-            }
+            root.Add(directory);
+        }
+
+        var sort = new ScanSortState
+        {
+            Field = ScanSortField.Name,
+            Invert = false,
+        };
+
+        var node = _factory.CreateRoot(root, sort, null);
+        foreach (var directory in directories)
+        {
+            directory.Reads = 0;
+        }
+
+        node.EnsureLoaded();
+        Assert.That(directories.Select(directory => directory.Reads), Is.All.EqualTo(1));
+        var rows = node.Children.ToArray();
+        var changes = 0;
+        node.Children.CollectionChanged += (_, _) => ++changes;
+        node.Resort();
+        Assert.That(changes, Is.Zero);
+        sort.Invert = true;
+        node.Resort();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(changes, Is.EqualTo(1));
+            Assert.That(node.Children, Is.EqualTo(rows.Reverse()));
+            Assert.That(directories.Select(directory => directory.Reads), Is.All.EqualTo(3));
         }
     }
 
@@ -492,6 +548,21 @@ public class ScanTreeLayoutTests
             foreach (var descendant in Descendants<T>(child))
             {
                 yield return descendant;
+            }
+        }
+    }
+
+    private sealed class CountingDirectory(string name, DirectorySpace parent)
+        : DirectorySpace(name, parent, DateTime.Today, DateTime.Today)
+    {
+        public int Reads { get; set; }
+
+        public override string Name
+        {
+            get
+            {
+                ++Reads;
+                return base.Name;
             }
         }
     }

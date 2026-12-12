@@ -44,21 +44,21 @@
                                Margin="0,0,7,0" />
                     <StackPanel Style="{StaticResource PlanCopyPart}">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Copy}"
-                                                  Width="11"
-                                                  Height="11"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,5,0"
-                                                  Foreground="{DynamicResource Accent.Text}" />
+                                          Width="11"
+                                          Height="11"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,5,0"
+                                          Foreground="{DynamicResource Accent.Text}" />
                         <TextBlock Text="{Binding PlanCopyText}"
                                    Style="{StaticResource TallyValue}" />
                     </StackPanel>
                     <StackPanel Style="{StaticResource PlanTrashPart}">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Trash2}"
-                                                  Width="11"
-                                                  Height="11"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,5,0"
-                                                  Foreground="{DynamicResource Fg.Muted}" />
+                                          Width="11"
+                                          Height="11"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,5,0"
+                                          Foreground="{DynamicResource Fg.Muted}" />
                         <TextBlock Text="{Binding PlanTrashText}"
                                    Style="{StaticResource TallyValue}"
                                    Foreground="{DynamicResource Fg.Muted}" />
@@ -68,11 +68,11 @@
                 <StackPanel Style="{StaticResource NewerBadge}"
                             ToolTip="{Binding NewerBadgeTooltip}">
                     <icons:VectorIcon Kind="{Binding NewerBadgeIconKind}"
-                                              Width="12"
-                                              Height="12"
-                                              VerticalAlignment="Center"
-                                              Margin="0,0,7,0"
-                                              Style="{StaticResource FreshIcon}" />
+                                      Width="12"
+                                      Height="12"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,7,0"
+                                      Style="{StaticResource FreshIcon}" />
                     <TextBlock Text="{x:Static l:Strings.Overview_Row_Newer}"
                                Style="{StaticResource Caption}"
                                Margin="0,0,7,0" />
@@ -107,11 +107,11 @@
                             </Style>
                         </StackPanel.Style>
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Folder}"
-                                                  Width="10"
-                                                  Height="10"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,4,0"
-                                                  Foreground="{DynamicResource Fg.Muted}" />
+                                          Width="10"
+                                          Height="10"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,4,0"
+                                          Foreground="{DynamicResource Fg.Muted}" />
                         <TextBlock Text="{Binding LeftOnlyDirCount}"
                                    Style="{StaticResource DirTallyValue}" />
                     </StackPanel>
@@ -144,11 +144,11 @@
                             </Style>
                         </StackPanel.Style>
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Folder}"
-                                                  Width="10"
-                                                  Height="10"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,4,0"
-                                                  Foreground="{DynamicResource Fg.Muted}" />
+                                          Width="10"
+                                          Height="10"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,4,0"
+                                          Foreground="{DynamicResource Fg.Muted}" />
                         <TextBlock Text="{Binding RightOnlyDirCount}"
                                    Style="{StaticResource DirTallyValue}" />
                     </StackPanel>
@@ -181,11 +181,11 @@
                             </Style>
                         </StackPanel.Style>
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Folder}"
-                                                  Width="10"
-                                                  Height="10"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,4,0"
-                                                  Foreground="{DynamicResource Fg.Muted}" />
+                                          Width="10"
+                                          Height="10"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,4,0"
+                                          Foreground="{DynamicResource Fg.Muted}" />
                         <TextBlock Text="{Binding ModifiedDirCount}"
                                    Style="{StaticResource DirTallyValue}" />
                     </StackPanel>
@@ -243,11 +243,11 @@
                             </Style>
                         </StackPanel.Style>
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Folder}"
-                                                  Width="10"
-                                                  Height="10"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,4,0"
-                                                  Foreground="{DynamicResource Fg.Muted}" />
+                                          Width="10"
+                                          Height="10"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,4,0"
+                                          Foreground="{DynamicResource Fg.Muted}" />
                         <TextBlock Text="{Binding IdenticalDirCount}"
                                    Style="{StaticResource DirTallyValue}" />
                     </StackPanel>

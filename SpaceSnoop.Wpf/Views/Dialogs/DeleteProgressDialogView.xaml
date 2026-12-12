@@ -37,11 +37,11 @@
         <StackPanel Grid.Row="0"
                     Orientation="Horizontal">
             <icons:VectorIcon Glyph="{x:Static icons:IconKind.Trash2}"
-                                      Width="20"
-                                      Height="20"
-                                      VerticalAlignment="Center"
-                                      Margin="0,0,10,0"
-                                      Foreground="{DynamicResource State.ErrorText}" />
+                              Width="20"
+                              Height="20"
+                              VerticalAlignment="Center"
+                              Margin="0,0,10,0"
+                              Foreground="{DynamicResource State.ErrorText}" />
             <TextBlock Text="{Binding Title}"
                        Style="{StaticResource DialogTitle}"
                        VerticalAlignment="Center" />
@@ -72,12 +72,12 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <icons:VectorIcon Grid.Column="0"
-                                          Glyph="{x:Static icons:IconKind.TriangleAlert}"
-                                          Width="15"
-                                          Height="15"
-                                          VerticalAlignment="Top"
-                                          Margin="0,1,9,0"
-                                          Foreground="{DynamicResource State.ErrorText}" />
+                                  Glyph="{x:Static icons:IconKind.TriangleAlert}"
+                                  Width="15"
+                                  Height="15"
+                                  VerticalAlignment="Top"
+                                  Margin="0,1,9,0"
+                                  Foreground="{DynamicResource State.ErrorText}" />
                 <TextBlock Grid.Column="1"
                            Text="{Binding NetworkWarningText}"
                            TextWrapping="Wrap"
@@ -135,8 +135,8 @@
                             </Grid.ColumnDefinitions>
 
                             <icons:VectorIcon Grid.Column="0"
-                                                      Style="{StaticResource RowGlyph}"
-                                                      RenderTransformOrigin="0.5,0.5">
+                                              Style="{StaticResource RowGlyph}"
+                                              RenderTransformOrigin="0.5,0.5">
                                 <icons:VectorIcon.RenderTransform>
                                     <RotateTransform />
                                 </icons:VectorIcon.RenderTransform>
@@ -207,8 +207,8 @@
                                                 CommandParameter="{Binding}" />
                                 </Button.InputBindings>
                                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.X}"
-                                                          Width="12"
-                                                          Height="12" />
+                                                  Width="12"
+                                                  Height="12" />
                             </Button>
                         </Grid>
                     </DataTemplate>
@@ -335,10 +335,10 @@
                         IsDefault="True">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Trash2}"
-                                                  Width="14"
-                                                  Height="14"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,6,0" />
+                                          Width="14"
+                                          Height="14"
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,6,0" />
                         <TextBlock Text="{Binding StartButtonText}" />
                     </StackPanel>
                 </Button>

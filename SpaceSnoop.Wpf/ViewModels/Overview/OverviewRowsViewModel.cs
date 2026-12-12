@@ -85,7 +85,10 @@ public sealed partial class OverviewRowsViewModel : ObservableObject
             return;
         }
 
-        foreach (var section in new[] { Profiles, Unchanged })
+        foreach (var section in new[]
+        {
+            Profiles, Unchanged,
+        })
         {
             var group = groups.Cast<CollectionViewGroup>().FirstOrDefault(x => Equals(x.Name, section.Name));
             section.Update(group?.Items.Cast<OverviewRowViewModel>() ?? [], true);

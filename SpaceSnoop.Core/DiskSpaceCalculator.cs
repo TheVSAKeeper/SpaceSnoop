@@ -1,6 +1,5 @@
 ﻿using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using SpaceSnoop.Core.Domain;
 using System.Collections.Concurrent;
 using System.IO.Enumeration;
 using System.Numerics;
@@ -49,14 +48,25 @@ public class DiskSpaceCalculator(ILogger<DiskSpaceCalculator>? logger = null)
     {
         ThrowIfLink(directory);
 
-        var store = new ScanTreeStore(1, singleWriter: true);
+        var store = new ScanTreeStore(1, true);
         var writer = new FileSlabWriter(store);
         var root = CreateRoot(directory, store);
         var children = new List<ScanChild>();
         var files = new List<FileEntry>();
         var skips = new SkipJournal();
 
-        ReadDirectory(ToEnumerationPath(directory.FullName), root, store, writer, default, progress, skips, cancel, children, files);
+        ReadDirectory(
+            ToEnumerationPath(directory.FullName),
+            root,
+            store,
+            writer,
+            default,
+            progress,
+            skips,
+            cancel,
+            children,
+            files);
+
         progress?.SetTopLevelTotal(children.Count);
 
         foreach (var child in children)
@@ -119,45 +129,6 @@ public class DiskSpaceCalculator(ILogger<DiskSpaceCalculator>? logger = null)
         return CalculateMultithreaded(directory, maxDegreeOfParallelism, progress, TaskScheduler.Default, cancel);
     }
 
-    internal DirectorySpace CalculateMultithreaded(
-        DirectoryInfo directory,
-        int maxDegreeOfParallelism,
-        ScanProgress? progress,
-        TaskScheduler workerScheduler,
-        CancellationToken cancel = default)
-    {
-        var degree = Math.Max(1, maxDegreeOfParallelism);
-
-        if (degree == 1)
-        {
-            return Calculate(directory, progress, cancel);
-        }
-
-        ThrowIfLink(directory);
-
-        var shardCount = Math.Min(64, (int)BitOperations.RoundUpToPowerOf2((uint)degree));
-        var store = new ScanTreeStore(shardCount);
-        var writer = new FileSlabWriter(store);
-        var root = CreateRoot(directory, store);
-        var children = new List<ScanChild>();
-        var files = new List<FileEntry>();
-        var skips = new SkipJournal();
-
-        ReadDirectory(ToEnumerationPath(directory.FullName), root, store, writer, default, progress, skips, cancel, children, files);
-        progress?.SetTopLevelTotal(children.Count);
-
-        if (children.Count > 0)
-        {
-            ScanParallel(children, store, writer, files, degree, progress, skips, workerScheduler, cancel);
-        }
-
-        store.Freeze();
-        root.AggregateTotals();
-        root.FixAbsolutePath(directory);
-        store.StampSnapshotSequence();
-        return root;
-    }
-
     /// <summary>
     /// Объясняет, почему каталог нельзя взять корнем скана: он ссылка на другой каталог (junction, symlink), которую обход
     /// пропустил бы внутри дерева, либо точка повторного разбора, вид которой не удалось прочитать.
@@ -198,6 +169,77 @@ public class DiskSpaceCalculator(ILogger<DiskSpaceCalculator>? logger = null)
         return IsReparsePoint(directory, out _);
     }
 
+    internal DirectorySpace CalculateMultithreaded(
+        DirectoryInfo directory,
+        int maxDegreeOfParallelism,
+        ScanProgress? progress,
+        TaskScheduler workerScheduler,
+        CancellationToken cancel = default)
+    {
+        var degree = Math.Max(1, maxDegreeOfParallelism);
+
+        if (degree == 1)
+        {
+            return Calculate(directory, progress, cancel);
+        }
+
+        ThrowIfLink(directory);
+
+        var shardCount = Math.Min(64, (int)BitOperations.RoundUpToPowerOf2((uint)degree));
+        var store = new ScanTreeStore(shardCount);
+        var writer = new FileSlabWriter(store);
+        var root = CreateRoot(directory, store);
+        var children = new List<ScanChild>();
+        var files = new List<FileEntry>();
+        var skips = new SkipJournal();
+
+        ReadDirectory(
+            ToEnumerationPath(directory.FullName),
+            root,
+            store,
+            writer,
+            default,
+            progress,
+            skips,
+            cancel,
+            children,
+            files);
+
+        progress?.SetTopLevelTotal(children.Count);
+
+        if (children.Count > 0)
+        {
+            ScanParallel(
+                children,
+                store,
+                writer,
+                files,
+                degree,
+                progress,
+                skips,
+                workerScheduler,
+                cancel);
+        }
+
+        store.Freeze();
+        root.AggregateTotals();
+        root.FixAbsolutePath(directory);
+        store.StampSnapshotSequence();
+        return root;
+    }
+
+    internal static string FromEnumerationPath(string path)
+    {
+        if (path.StartsWith(@"\\?\UNC\", StringComparison.Ordinal))
+        {
+            return string.Concat(@"\\", path.AsSpan(8));
+        }
+
+        return path.StartsWith(@"\\?\", StringComparison.Ordinal) && Path.IsPathFullyQualified(path.AsSpan(4))
+            ? path[4..]
+            : path;
+    }
+
     private static string ToEnumerationPath(string path)
     {
         if (!Path.IsPathFullyQualified(path)
@@ -212,18 +254,6 @@ public class DiskSpaceCalculator(ILogger<DiskSpaceCalculator>? logger = null)
         return path.StartsWith(@"\\", StringComparison.Ordinal)
             ? string.Concat(@"\\?\UNC\", path.AsSpan(2))
             : string.Concat(@"\\?\", path);
-    }
-
-    internal static string FromEnumerationPath(string path)
-    {
-        if (path.StartsWith(@"\\?\UNC\", StringComparison.Ordinal))
-        {
-            return string.Concat(@"\\", path.AsSpan(8));
-        }
-
-        return path.StartsWith(@"\\?\", StringComparison.Ordinal) && Path.IsPathFullyQualified(path.AsSpan(4))
-            ? path[4..]
-            : path;
     }
 
     private static bool IsReparsePoint(DirectoryInfo directory, out string path)
@@ -280,7 +310,17 @@ public class DiskSpaceCalculator(ILogger<DiskSpaceCalculator>? logger = null)
     {
         var children = new List<ScanChild>();
 
-        ReadDirectory(item.Path, item.Node, store, writer, default, progress, skips, cancel, children, files);
+        ReadDirectory(
+            item.Path,
+            item.Node,
+            store,
+            writer,
+            default,
+            progress,
+            skips,
+            cancel,
+            children,
+            files);
 
         foreach (var child in children)
         {
@@ -349,7 +389,17 @@ public class DiskSpaceCalculator(ILogger<DiskSpaceCalculator>? logger = null)
                 }
 
                 children.Clear();
-                ReadDirectory(item.Path, item.Node, store, writer, nameCache, progress, run.Skips, run.Token, children, files);
+                ReadDirectory(
+                    item.Path,
+                    item.Node,
+                    store,
+                    writer,
+                    nameCache,
+                    progress,
+                    run.Skips,
+                    run.Token,
+                    children,
+                    files);
 
                 run.Expect(children.Count);
                 item.Branch!.Expect(children.Count);
@@ -508,6 +558,7 @@ public class DiskSpaceCalculator(ILogger<DiskSpaceCalculator>? logger = null)
                         State = SpaceState.Added,
                         Flags = flags,
                     });
+
                 OwnSize += entry.Length;
                 return false;
             }
@@ -589,7 +640,11 @@ public class DiskSpaceCalculator(ILogger<DiskSpaceCalculator>? logger = null)
 
             foreach (var child in topLevelChildren)
             {
-                _queue.Enqueue(child with { Branch = new ScanBranch() });
+                _queue.Enqueue(
+                    child with
+                    {
+                        Branch = new(),
+                    });
             }
         }
 
@@ -597,7 +652,11 @@ public class DiskSpaceCalculator(ILogger<DiskSpaceCalculator>? logger = null)
         {
             foreach (var child in children)
             {
-                _queue.Enqueue(child with { Branch = branch });
+                _queue.Enqueue(
+                    child with
+                    {
+                        Branch = branch,
+                    });
             }
         }
 

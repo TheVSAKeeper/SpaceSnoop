@@ -1,5 +1,4 @@
 ﻿using System.Diagnostics;
-
 using SyncPlanFreshnessText = SpaceSnoop.Core.Localization.SyncPlanFreshnessText;
 
 namespace SpaceSnoop.Wpf.ViewModels.Sync;
@@ -38,8 +37,13 @@ public sealed partial class SyncOperationsViewModel
             var version = _ledger.PlanVersion;
             var recycleOverwritten = _settings.GetBool(SettingsKeys.SyncRecycleOverwritten, AppDefaults.SyncRecycleOverwrittenDefault);
 
-            bool IsCurrent() => !_session.IsBusy && ReferenceEquals(Result, current) && version == _ledger.PlanVersion
-                && recycleOverwritten == _settings.GetBool(SettingsKeys.SyncRecycleOverwritten, AppDefaults.SyncRecycleOverwrittenDefault);
+            bool IsCurrent()
+            {
+                return !_session.IsBusy
+                    && ReferenceEquals(Result, current)
+                    && version == _ledger.PlanVersion
+                    && recycleOverwritten == _settings.GetBool(SettingsKeys.SyncRecycleOverwritten, AppDefaults.SyncRecycleOverwrittenDefault);
+            }
 
             var confirmation = await _ledger.BuildSyncConfirmationAsync(current, hashes, recycleOverwritten);
 
@@ -110,7 +114,7 @@ public sealed partial class SyncOperationsViewModel
             interactive ? SyncDeleteUi.Interactive : SyncDeleteUi.Silent,
             verify,
             recycleOverwritten,
-            AllowPermanentNetworkDelete: allowPermanentNetworkDelete);
+            allowPermanentNetworkDelete);
 
         string? automationError = null;
         var report = await _session.RunAsync(
@@ -121,8 +125,8 @@ public sealed partial class SyncOperationsViewModel
             external,
             planned.CopyBytes,
             ex => FormatUncError(ex, result.LeftPath, result.RightPath),
-            onError: interactive ? null : message => automationError = message,
-            executingPlan: result);
+            interactive ? null : message => automationError = message,
+            result);
 
         stopwatch.Stop();
 
@@ -193,7 +197,16 @@ public sealed partial class SyncOperationsViewModel
         var rateText = SyncSessionViewModel.DescribeRate(Strings.Settings_Section_Sync, report, stopwatch.Elapsed);
         var staleText = SyncPlanFreshnessText.Refusal(_planState) is { } refused ? $" {refused}" : string.Empty;
         var head = report.Cancelled ? Strings.Sync_Op_CancelledHead : Strings.Sync_Op_DoneHead;
-        Report(Strings.Format_Sync_Op_SyncSummary(head, stopwatch.Elapsed.TotalSeconds.ToString("F2"), volumeText, rateText, report.SuccessCount.ToString("N0"), report.Errors.Count.ToString("N0"), verifyText, staleText));
+        Report(
+            Strings.Format_Sync_Op_SyncSummary(
+                head,
+                stopwatch.Elapsed.TotalSeconds.ToString("F2"),
+                volumeText,
+                rateText,
+                report.SuccessCount.ToString("N0"),
+                report.Errors.Count.ToString("N0"),
+                verifyText,
+                staleText));
 
         var (toastMessage, toastSeverity) = SyncOutcomeNarrative.DescribeToast(report);
         _notifier.Notify(toastMessage, toastSeverity);
