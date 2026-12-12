@@ -35,22 +35,25 @@ public sealed partial class SyncOperationsViewModel
                 return;
             }
 
+            var version = _ledger.PlanVersion;
             var recycleOverwritten = _settings.GetBool(SettingsKeys.SyncRecycleOverwritten, AppDefaults.SyncRecycleOverwrittenDefault);
+
+            bool IsCurrent() => !_session.IsBusy && ReferenceEquals(Result, current) && version == _ledger.PlanVersion
+                && recycleOverwritten == _settings.GetBool(SettingsKeys.SyncRecycleOverwritten, AppDefaults.SyncRecycleOverwrittenDefault);
+
             var confirmation = await _ledger.BuildSyncConfirmationAsync(current, hashes, recycleOverwritten);
 
-            if (confirmation is not { } confirmedPlan || !ReferenceEquals(Result, current))
+            if (confirmation is not { } confirmedPlan || !IsCurrent())
             {
                 return;
             }
-
-            var shown = current.CountPlannedActions();
 
             if (!await _dialogs.ShowAsync(confirmedPlan.Dialog))
             {
                 return;
             }
 
-            if (_session.IsBusy || !ReferenceEquals(Result, current) || current.CountPlannedActions() != shown)
+            if (!IsCurrent() || current.CountPlannedActions() != confirmedPlan.Plan)
             {
                 return;
             }

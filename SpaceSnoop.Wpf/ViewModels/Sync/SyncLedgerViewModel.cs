@@ -17,7 +17,6 @@ public sealed class SyncLedgerViewModel : ObservableObject
     private PlannedActions _plan = PlannedActions.Empty;
     private SyncPlanFreshnessState _planState = new(SyncPlanFreshness.Fresh);
     private (long? Left, long? Right) _free;
-    private int _freeVersion;
     private bool _permanentNetwork;
     private CancellationTokenSource? _networkProbe;
 
@@ -119,6 +118,8 @@ public sealed class SyncLedgerViewModel : ObservableObject
 
     internal Task PendingNetworkProbe { get; private set; } = Task.CompletedTask;
 
+    internal int PlanVersion { get; private set; }
+
     internal PlannedActions CurrentPlan => _result?.CountPlannedActions() ?? PlannedActions.Empty;
 
     private NewerSide EffectiveNewerSide => SyncPlanNarrative.CombineNewer(_freshness.Verdict, _git.GitInSync, _git.GitNewerSign);
@@ -193,13 +194,14 @@ public sealed class SyncLedgerViewModel : ObservableObject
         NotifyLedgerChanged();
     }
 
-    internal async Task<(ConfirmDialogViewModel Dialog, bool WarnsPermanentNetworkDelete)?> BuildSyncConfirmationAsync(
+    internal async Task<(ConfirmDialogViewModel Dialog, bool WarnsPermanentNetworkDelete, PlannedActions Plan)?> BuildSyncConfirmationAsync(
         ComparisonResult current,
         ConfirmChoice hashes,
         bool recycleOverwritten = true)
     {
-        var before = current.CountPlannedActions();
-        var freeTask = ReadFreeAsync(current, before);
+        var version = PlanVersion;
+        var planned = current.CountPlannedActions();
+        var freeTask = ReadFreeAsync(current, planned);
         var permanentNetworkTask = Task.Run(
             () => SyncPlanNarrative.HasNetworkDeleteOrOverwrite(current, recycleOverwritten, CancellationToken.None),
             CancellationToken.None);
@@ -207,9 +209,8 @@ public sealed class SyncLedgerViewModel : ObservableObject
 
         var free = freeTask.Result;
         var permanentNetwork = permanentNetworkTask.Result;
-        var planned = current.CountPlannedActions();
 
-        if (!ReferenceEquals(_result, current) || planned != before)
+        if (version != PlanVersion || !ReferenceEquals(_result, current) || current.CountPlannedActions() != planned)
         {
             return null;
         }
@@ -251,13 +252,13 @@ public sealed class SyncLedgerViewModel : ObservableObject
             Warning = BuildSyncWarning(current, deletes, permanentNetwork),
         };
 
-        return (dialog, permanentNetwork);
+        return (dialog, permanentNetwork, planned);
     }
 
     private void ResetPlanHints()
     {
         _free = default;
-        _freeVersion++;
+        PlanVersion++;
         _permanentNetwork = false;
         _networkProbe?.Cancel();
         _networkProbe?.Dispose();
@@ -292,14 +293,14 @@ public sealed class SyncLedgerViewModel : ObservableObject
 
     private void RefreshFreeSpace(ComparisonResult result, PlannedActions plan)
     {
-        var version = _freeVersion;
+        var version = PlanVersion;
         var scheduler = SynchronizationContext.Current is null ? TaskScheduler.Default : TaskScheduler.FromCurrentSynchronizationContext();
 
         _ = ReadFreeAsync(result, plan)
             .ContinueWith(
                 read =>
                 {
-                    if (version != _freeVersion)
+                    if (version != PlanVersion)
                     {
                         return;
                     }

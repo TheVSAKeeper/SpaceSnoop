@@ -1,10 +1,12 @@
-﻿using KeepShell.Testing;
+﻿using KeepShell.Bootstrap;
+using KeepShell.Testing;
 using MahApps.Metro.IconPacks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SpaceSnoop.Core;
 using SpaceSnoop.Core.Domain;
 using SpaceSnoop.Core.UseCases;
+using SpaceSnoop.Wpf.Bootstrap.Storage;
 using SpaceSnoop.Wpf.Mcp;
 using SpaceSnoop.Wpf.ViewModels;
 using SpaceSnoop.Wpf.ViewModels.Dialogs;
@@ -212,6 +214,79 @@ public class SyncPlanFreshnessTests
         reader.Release();
 
         Assert.That(await confirmation, Is.Null);
+    }
+
+    [TestCase(false, false)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    [TestCase(true, true)]
+    public async Task Изменение_плана_или_корзины_при_том_же_объёме_отменяет_подтверждение(bool whileMeasuring, bool changeRecycle)
+    {
+        var left = Path.Combine(_root, "left");
+        var right = Path.Combine(_root, "right");
+        await File.WriteAllTextAsync(Path.Combine(left, "b.txt"), "другие");
+        using var reader = whileMeasuring ? new BlockingVolumeReader(1_000_000) : null;
+        ISettingsStore settings = new MemorySettings();
+        settings.SetBool(SettingsKeys.SyncRecycleOverwritten, true);
+        var shown = false;
+        SyncViewModel? page = null;
+
+        void ChangePlan()
+        {
+            if (changeRecycle)
+            {
+                settings.SetBool(SettingsKeys.SyncRecycleOverwritten, false);
+                return;
+            }
+
+            var files = page!.Operations.Result!.Root.Files;
+            (files[0].Action, files[1].Action) = (files[1].Action, files[0].Action);
+            page.Rows.NotifyActionsChanged();
+        }
+
+        page = CreatePage(new NoopDialogs(show: dialog =>
+        {
+            if (dialog is not ConfirmDialogViewModel confirm)
+            {
+                return false;
+            }
+
+            shown = true;
+            if (!whileMeasuring)
+            {
+                ChangePlan();
+            }
+
+            confirm.ChooseCommand.Execute(confirm.Choices[^1]);
+            return true;
+        }), settings: settings);
+        var automation = (ISyncAutomation)page;
+        automation.LeftPath = left;
+        automation.RightPath = right;
+        automation.Mode = SyncMode.LeftToRight;
+        await automation.CompareFromAutomationAsync(CancellationToken.None);
+        var comparison = page.Operations.Result!;
+        comparison.Root.Files[1].Action = SyncAction.Skip;
+        page.Rows.NotifyActionsChanged();
+        var original = comparison.CountPlannedActions();
+
+        var syncing = page.Operations.SyncCommand.ExecuteAsync(null);
+        if (reader is not null)
+        {
+            reader.WaitEntered();
+            ChangePlan();
+            reader.Release();
+        }
+
+        await syncing;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(original.NewCopies, Is.EqualTo(1));
+            Assert.That(comparison.CountPlannedActions(), Is.EqualTo(original));
+            Assert.That(shown, Is.EqualTo(!whileMeasuring));
+            Assert.That(Directory.EnumerateFiles(right), Is.Empty);
+        }
     }
 
     [TestCase(false)]
@@ -545,9 +620,13 @@ public class SyncPlanFreshnessTests
         return page;
     }
 
-    private static SyncViewModel CreatePage(NoopDialogs? dialogs = null, ExecuteSyncUseCase? sync = null, FakeFilePicker? picker = null)
+    private static SyncViewModel CreatePage(
+        NoopDialogs? dialogs = null,
+        ExecuteSyncUseCase? sync = null,
+        FakeFilePicker? picker = null,
+        ISettingsStore? settings = null)
     {
-        var settings = new MemorySettings();
+        settings ??= new MemorySettings();
         dialogs ??= new();
         var shell = new ShellPreferences(settings);
 
