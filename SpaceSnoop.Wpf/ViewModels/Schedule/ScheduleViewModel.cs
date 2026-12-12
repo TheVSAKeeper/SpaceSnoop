@@ -39,7 +39,7 @@ public sealed partial class ScheduleViewModel : ObservableObject, IPageHeader, I
 
     public bool PathSuggest => Settings.GetBool(SettingsKeys.SyncPathSuggest, AppDefaults.SyncPathSuggestDefault);
 
-    public ObservableCollection<SyncProfileViewModel> Profiles { get; } = [];
+    public RangeObservableCollection<SyncProfileViewModel> Profiles { get; } = [];
 
     public ObservableCollection<ScheduleRunEntry> History { get; } = [];
 
@@ -127,6 +127,19 @@ public sealed partial class ScheduleViewModel : ObservableObject, IPageHeader, I
         _logger.ScheduleProfileRemoved(profile.DisplayName);
     }
 
+    internal void RemoveProfiles(IReadOnlyCollection<SyncProfileViewModel> removed)
+    {
+        if (removed.Count == 0)
+        {
+            return;
+        }
+
+        var deleted = removed.ToHashSet();
+        var kept = Profiles.Where(profile => !deleted.Contains(profile)).ToArray();
+        Profiles.ReplaceAll(kept);
+        Persist();
+    }
+
     public void LogSaved(string name, bool enabled)
     {
         _logger.ScheduleProfileSaved(name, enabled);
@@ -193,10 +206,7 @@ public sealed partial class ScheduleViewModel : ObservableObject, IPageHeader, I
             return;
         }
 
-        foreach (var model in dialog.CreatedProfiles)
-        {
-            Profiles.Add(new(this, model));
-        }
+        Profiles.AddRange(dialog.CreatedProfiles.Select(model => new SyncProfileViewModel(this, model)));
 
         Persist();
         _logger.ScheduleBatchCreated(dialog.CreatedProfiles.Count);
@@ -260,16 +270,14 @@ public sealed partial class ScheduleViewModel : ObservableObject, IPageHeader, I
 
     private void ReloadProfiles()
     {
-        Profiles.Clear();
-
-        foreach (var model in SyncProfileStore.Load(Settings))
+        var models = SyncProfileStore.Load(Settings);
+        foreach (var model in models)
         {
             NetworkDiscovery.Remember(model.Left);
             NetworkDiscovery.Remember(model.Right);
-            Profiles.Add(new(this, model));
         }
 
-        OnPropertyChanged(nameof(HasProfiles));
+        Profiles.ReplaceAll(models.Select(model => new SyncProfileViewModel(this, model)));
     }
 }
 

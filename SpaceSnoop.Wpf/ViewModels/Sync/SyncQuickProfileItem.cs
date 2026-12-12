@@ -3,7 +3,7 @@
 public sealed class SyncQuickProfileItem : ObservableObject
 {
     private readonly Action<SyncQuickProfileItem> _requestDelete;
-    private readonly Action<SyncQuickProfileItem> _confirmDelete;
+    private readonly Func<SyncQuickProfileItem, Task> _confirmDelete;
     private readonly Action<SyncQuickProfileItem> _cancelDelete;
     private readonly Action<SyncQuickProfileItem> _requestUpdate;
     private readonly Func<SyncQuickProfileItem, Task> _confirmUpdate;
@@ -18,7 +18,7 @@ public sealed class SyncQuickProfileItem : ObservableObject
 
     public IRelayCommand RequestDeleteCommand { get; }
 
-    public IRelayCommand ConfirmDeleteCommand { get; }
+    public IAsyncRelayCommand ConfirmDeleteCommand { get; }
 
     public IRelayCommand CancelDeleteCommand { get; }
 
@@ -99,7 +99,7 @@ public sealed class SyncQuickProfileItem : ObservableObject
         SyncProfile model,
         bool isDefault,
         Action<SyncQuickProfileItem> requestDelete,
-        Action<SyncQuickProfileItem> confirmDelete,
+        Func<SyncQuickProfileItem, Task> confirmDelete,
         Action<SyncQuickProfileItem> cancelDelete,
         Action<SyncQuickProfileItem> requestUpdate,
         Func<SyncQuickProfileItem, Task> confirmUpdate,
@@ -120,7 +120,7 @@ public sealed class SyncQuickProfileItem : ObservableObject
         _confirmRename = confirmRename;
         _cancelRename = cancelRename;
         RequestDeleteCommand = new RelayCommand(() => _requestDelete(this));
-        ConfirmDeleteCommand = new RelayCommand(() => _confirmDelete(this));
+        ConfirmDeleteCommand = new AsyncRelayCommand(() => _confirmDelete(this));
         CancelDeleteCommand = new RelayCommand(() => _cancelDelete(this));
         RequestUpdateCommand = new RelayCommand(() => _requestUpdate(this));
         ConfirmUpdateCommand = new AsyncRelayCommand(() => _confirmUpdate(this));

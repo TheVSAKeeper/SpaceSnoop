@@ -125,7 +125,8 @@ public sealed partial class SyncSetupViewModel : ObservableObject
         IFilePicker filePicker,
         Func<bool> canRun,
         Action<string> setStatus,
-        IUiDispatcher uiDispatcher)
+        IUiDispatcher uiDispatcher,
+        IScheduleRunner? scheduler = null)
     {
         _settings = settings;
         Preferences = operations;
@@ -133,7 +134,7 @@ public sealed partial class SyncSetupViewModel : ObservableObject
         _canRun = canRun;
         _uiDispatcher = uiDispatcher;
 
-        Profiles = new(settings, dialogs, BuildCurrentProfile, RaiseProfileSelected, canRun, setStatus, uiDispatcher);
+        Profiles = new(settings, dialogs, BuildCurrentProfile, RaiseProfileSelected, canRun, setStatus, uiDispatcher, scheduler ?? new ScheduleRunner());
         LoadSettings();
         Profiles.Load();
         RememberKnownPaths();

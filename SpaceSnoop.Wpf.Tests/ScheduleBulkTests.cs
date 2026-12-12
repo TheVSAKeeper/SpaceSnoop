@@ -12,31 +12,32 @@ namespace SpaceSnoop.Wpf.Tests;
 public class ScheduleBulkTests
 {
     [Test]
-    public void Включение_тумблером_попадает_в_настройки_только_после_проверки()
+    public async Task Включение_тумблером_попадает_в_настройки_только_после_проверки()
     {
         using var dirs = new TempProfileDirectories();
         var settings = dirs.SeedProfiles();
         var scheduler = new FakeScheduleRunner();
         var vm = Create(settings, scheduler);
-        using var persisted = new ManualResetEventSlim();
         bool storedDuringCheck;
 
         using (var roots = new BlockingRootsCheck())
         {
             vm.Profiles[0].Enabled = true;
             roots.WaitEntered();
-            vm.Persist();
+            vm.Profiles[0].IsSelected = true;
+            vm.Bulk.IntervalIndex = 1;
+            await vm.Bulk.ApplyScheduleCommand.ExecuteAsync(null);
             storedDuringCheck = SyncProfileStore.Load(settings)[0].Enabled;
+            Assert.That(scheduler.Applied, Is.Empty);
 
-            settings.Changed += (_, _) => persisted.Set();
             roots.Release();
-
-            Assert.That(persisted.Wait(TimeSpan.FromSeconds(10)), Is.True, "проверка так и не сохранила профиль");
+            await vm.Profiles[0].PendingEnable;
         }
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(storedDuringCheck, Is.False);
+            Assert.That(scheduler.Applied.Single().Interval, Is.EqualTo(ScheduleInterval.Hourly));
             Assert.That(SyncProfileStore.Load(settings)[0].Enabled, Is.True);
             Assert.That(
                 scheduler.Applied.Select(request => request.Enabled),
@@ -378,7 +379,7 @@ public class ScheduleBulkTests
             roots.WaitEntered();
             profile.Enabled = false;
             roots.Release();
-            await run;
+            await Task.WhenAll(run, profile.PendingEnable);
         }
 
         using (Assert.EnterMultipleScope())
@@ -392,6 +393,49 @@ public class ScheduleBulkTests
                     {
                         false,
                     }));
+        }
+    }
+
+    [Test]
+    public async Task Ручное_выключение_во_время_записи_имеет_приоритет_над_пакетным_включением()
+    {
+        using var dirs = new TempProfileDirectories();
+        var settings = dirs.SeedProfiles(true);
+        using var release = new ManualResetEventSlim();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var scheduler = new FakeScheduleRunner
+        {
+            OnCall = call =>
+            {
+                if (call == 1)
+                {
+                    started.SetResult();
+                    release.Wait();
+                }
+            },
+        };
+        var vm = Create(settings, scheduler);
+        var profile = vm.Profiles[0];
+        profile.IsSelected = true;
+        var bulk = vm.Bulk.EnableCommand.ExecuteAsync(null);
+
+        try
+        {
+            await started.Task;
+            profile.Enabled = false;
+            Assert.That(profile.PendingEnable.IsCompleted, Is.False);
+        }
+        finally
+        {
+            release.Set();
+        }
+
+        await Task.WhenAll(bulk, profile.PendingEnable);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(scheduler.Applied.Select(x => x.Enabled), Is.EqualTo(new[] { true, false }));
+            Assert.That(profile.Enabled, Is.False);
+            Assert.That(SyncProfileStore.Load(settings)[0].Enabled, Is.False);
         }
     }
 

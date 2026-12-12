@@ -172,6 +172,12 @@ public sealed partial class SyncProfileViewModel : ObservableObject
 
     internal int EnableAttempt { get; private set; }
 
+    internal Task PendingEnable { get; private set; } = Task.CompletedTask;
+
+    internal bool HasConfirmedSchedule => _confirmedEnabled;
+
+    public bool IsRemoving { get; private set; }
+
     internal string TaskName => SyncScheduler.TaskNameFor(Id);
 
     public SyncProfileViewModel(ScheduleViewModel parent, SyncProfile model)
@@ -240,13 +246,17 @@ public sealed partial class SyncProfileViewModel : ObservableObject
 
     internal async Task<bool> ValidateEnableAsync(bool value)
     {
+        var attempt = EnableAttempt;
         if (!value || await RefuseSchedulingAsync() is not { } reason)
         {
             return true;
         }
 
-        Message = reason;
-        CommitEnabled(false);
+        if (!IsRemoving && attempt == EnableAttempt)
+        {
+            Message = reason;
+            CommitEnabled(false);
+        }
 
         return false;
     }
@@ -264,19 +274,52 @@ public sealed partial class SyncProfileViewModel : ObservableObject
         OnPropertyChanged(nameof(PathSuggest));
     }
 
-    internal void ApplySchedule()
+    internal bool IsCurrent(int attempt)
     {
-        ApplyScheduleOutcome(_parent.Scheduler.Apply(BuildScheduleRequest()));
+        return !IsRemoving && attempt == EnableAttempt && _parent.Profiles.Contains(this);
     }
 
-    internal ScheduleRequest BuildScheduleRequest(bool? enabled = null)
+    internal async Task<bool> ApplyScheduleAsync(bool? enabled = null)
+    {
+        if (IsRemoving || !_parent.Profiles.Contains(this))
+        {
+            return false;
+        }
+
+        var attempt = ++EnableAttempt;
+        var request = BuildScheduleRequest(enabled);
+        var outcome = await _parent.Scheduler.ApplyAsync(request);
+        if (!IsCurrent(attempt))
+        {
+            return false;
+        }
+
+        if (outcome.Ok && enabled.HasValue)
+        {
+            CommitEnabled(enabled.Value);
+        }
+
+        ApplyScheduleOutcome(outcome);
+        return outcome.Ok;
+    }
+
+    internal Task RemoveTaskAsync()
+    {
+        IsRemoving = true;
+        OnPropertyChanged(nameof(IsRemoving));
+        EnableAttempt++;
+        _editSession++;
+        return _parent.Scheduler.RemoveAsync(TaskName);
+    }
+
+    private ScheduleRequest BuildScheduleRequest(bool? enabled)
     {
         TimeSpan.TryParse(Time, CultureInfo.InvariantCulture, out var time);
 
-        return new(enabled ?? Enabled, TaskName, ToModel().Interval, time, $"{AppInfo.SyncArgument} {Id}");
+        return new(enabled ?? _confirmedEnabled, TaskName, ToModel().Interval, time, $"{AppInfo.SyncArgument} {Id}");
     }
 
-    internal void ApplyScheduleOutcome(ScheduleOutcome outcome)
+    private void ApplyScheduleOutcome(ScheduleOutcome outcome)
     {
         if (!outcome.Ok)
         {
@@ -313,7 +356,7 @@ public sealed partial class SyncProfileViewModel : ObservableObject
             return;
         }
 
-        _ = ApplyEnabledAsync(value);
+        PendingEnable = ApplyEnabledAsync(value);
     }
 
     private async Task ApplyEnabledAsync(bool value)
@@ -324,7 +367,7 @@ public sealed partial class SyncProfileViewModel : ObservableObject
         {
             var reason = value ? await RefuseSchedulingAsync() : null;
 
-            if (attempt != EnableAttempt || Enabled != value || !_parent.Profiles.Contains(this))
+            if (!IsCurrent(attempt) || Enabled != value)
             {
                 return;
             }
@@ -332,14 +375,13 @@ public sealed partial class SyncProfileViewModel : ObservableObject
             if (reason is null)
             {
                 _confirmedEnabled = value;
-                ApplySchedule();
-            }
-            else
-            {
-                Message = reason;
-                CommitEnabled(false);
+                _parent.Persist();
+                await ApplyScheduleAsync();
+                return;
             }
 
+            Message = reason;
+            CommitEnabled(false);
             _parent.Persist();
         }
         catch (Exception exception)
@@ -417,7 +459,7 @@ public sealed partial class SyncProfileViewModel : ObservableObject
         var session = _editSession;
         var reason = Enabled ? await RefuseSchedulingAsync() : null;
 
-        if (session != _editSession || !_parent.Profiles.Contains(this))
+        if (session != _editSession || IsRemoving || !_parent.Profiles.Contains(this))
         {
             return;
         }
@@ -433,8 +475,9 @@ public sealed partial class SyncProfileViewModel : ObservableObject
         _draftPermanentNetworkDeleteTarget = _savedPermanentNetworkDeleteTarget;
         NetworkDiscovery.Remember(LeftPath);
         NetworkDiscovery.Remember(RightPath);
-        Apply();
+        _parent.Persist();
         IsEditing = false;
+        await ApplyScheduleAsync();
     }
 
     [RelayCommand]
@@ -450,17 +493,28 @@ public sealed partial class SyncProfileViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void Delete()
+    private async Task Delete()
     {
-        SyncScheduler.Remove(TaskName, out _);
+        if (IsRemoving || !_parent.Profiles.Contains(this))
+        {
+            return;
+        }
+
+        var removal = RemoveTaskAsync();
         _parent.RemoveProfile(this);
+        await removal;
     }
 
     [RelayCommand]
-    private void RunNow()
+    private async Task RunNow()
     {
+        var session = _editSession;
         _parent.Persist();
-        _parent.Settings.Flush();
+        await Task.Run(_parent.Settings.Flush);
+        if (session != _editSession || IsRemoving || !_parent.Profiles.Contains(this))
+        {
+            return;
+        }
 
         var exe = Environment.ProcessPath;
 
@@ -479,12 +533,6 @@ public sealed partial class SyncProfileViewModel : ObservableObject
         {
             Message = Strings.Schedule_Profile_StartFailed;
         }
-    }
-
-    private void Apply()
-    {
-        _parent.Persist();
-        ApplySchedule();
     }
 
     private Task<string?> RefuseSchedulingAsync(CancellationToken cancellationToken = default)

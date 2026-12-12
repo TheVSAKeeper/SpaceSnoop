@@ -219,7 +219,7 @@ public sealed partial class ScheduleBulkViewModel : ObservableObject
             return;
         }
 
-        var scheduled = Array.FindAll(targets, profile => profile.Enabled);
+        var scheduled = Array.FindAll(targets, profile => profile.HasConfirmedSchedule);
         var run = await RewriteTasksAsync(scheduled);
 
         if (run.Cancelled)
@@ -266,19 +266,18 @@ public sealed partial class ScheduleBulkViewModel : ObservableObject
             targets,
             async profile =>
             {
-                var taskName = profile.TaskName;
-                await Task.Run(() => _owner.Scheduler.Remove(taskName), CancellationToken.None);
+                if (profile.IsRemoving || !_owner.Profiles.Contains(profile))
+                {
+                    return false;
+                }
+
+                await profile.RemoveTaskAsync();
                 detached.Add(profile);
 
                 return true;
             });
 
-        foreach (var profile in detached)
-        {
-            _owner.Profiles.Remove(profile);
-        }
-
-        _owner.Persist();
+        _owner.RemoveProfiles(detached);
 
         Message = removed.Cancelled
             ? Strings.Format_Schedule_Bulk_DeletedPartial(removed.Applied, targets.Length)
@@ -361,22 +360,12 @@ public sealed partial class ScheduleBulkViewModel : ObservableObject
                     return false;
                 }
 
-                if (!_owner.Profiles.Contains(profile) || profile.EnableAttempt != attempt)
+                if (!profile.IsCurrent(attempt))
                 {
                     return false;
                 }
 
-                var request = profile.BuildScheduleRequest(value);
-                var outcome = await Task.Run(() => _owner.Scheduler.Apply(request), CancellationToken.None);
-
-                if (outcome.Ok)
-                {
-                    profile.CommitEnabled(value);
-                }
-
-                profile.ApplyScheduleOutcome(outcome);
-
-                return outcome.Ok;
+                return await profile.ApplyScheduleAsync(value);
             });
 
         _owner.Persist();
@@ -393,17 +382,7 @@ public sealed partial class ScheduleBulkViewModel : ObservableObject
 
     private Task<BatchRun> RewriteTasksAsync(SyncProfileViewModel[] targets)
     {
-        return RunBatchAsync(
-            targets,
-            async profile =>
-            {
-                var request = profile.BuildScheduleRequest();
-                var outcome = await Task.Run(() => _owner.Scheduler.Apply(request), CancellationToken.None);
-
-                profile.ApplyScheduleOutcome(outcome);
-
-                return outcome.Ok;
-            });
+        return RunBatchAsync(targets, profile => profile.ApplyScheduleAsync());
     }
 
     private async Task<BatchRun> RunBatchAsync(SyncProfileViewModel[] targets, Func<SyncProfileViewModel, Task<bool>> step)

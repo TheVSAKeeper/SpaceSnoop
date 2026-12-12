@@ -15,6 +15,22 @@ namespace SpaceSnoop.Wpf.Tests;
 public partial class BindingSmokeTests
 {
     [Test]
+    public void Сохранение_профиля_не_запускает_планировщик_в_потоке_окна()
+    {
+        var dispatcher = _window.Dispatcher;
+        bool? onDispatcher = null;
+        var scheduler = new FakeScheduleRunner { OnCall = _ => onDispatcher = dispatcher.CheckAccess() };
+        var page = ActivatorUtilities.CreateInstance<ScheduleViewModel>(_services, ProfileSettings(), scheduler);
+        var first = page.Profiles[0];
+        first.EditCommand.Execute(null);
+
+        VisualTestHost.Run(() => first.SaveCommand.ExecuteAsync(null));
+
+        Assert.That(onDispatcher, Is.False);
+        Assert.That(scheduler.Applied.Single().TaskName, Is.EqualTo(first.TaskName));
+    }
+
+    [Test]
     public void Расписание_создаёт_видимые_карточки_и_сохраняет_правки_при_прокрутке()
     {
         var settings = ProfileSettings();

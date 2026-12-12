@@ -231,7 +231,7 @@ public class SyncQuickProfileTests
     }
 
     [Test]
-    public void Удаление_профиля_убирает_его_из_быстрого_списка_и_хранилища()
+    public async Task Удаление_профиля_убирает_его_из_быстрого_списка_и_хранилища()
     {
         var settings = new MemorySettings();
         SyncProfileStore.Save(
@@ -246,11 +246,12 @@ public class SyncQuickProfileTests
                 },
             ]);
 
-        var vm = Create(settings);
+        var scheduler = new FakeScheduleRunner();
+        var vm = Create(settings, scheduler);
         var profile = vm.Setup.Profiles.Items.Single(profile => profile.Id == "abc");
 
         profile.RequestDeleteCommand.Execute(null);
-        profile.ConfirmDeleteCommand.Execute(null);
+        await profile.ConfirmDeleteCommand.ExecuteAsync(null);
 
         using (Assert.EnterMultipleScope())
         {
@@ -263,11 +264,12 @@ public class SyncQuickProfileTests
                     }));
 
             Assert.That(SyncProfileStore.Load(settings), Is.Empty);
+            Assert.That(scheduler.Removed, Is.EqualTo(new[] { SyncScheduler.TaskNameFor("abc") }));
             Assert.That(vm.Setup.Profiles.SelectedProfile?.Id, Is.EqualTo(SyncQuickProfilesViewModel.CurrentProfileId));
         }
     }
 
-    private static SyncViewModel Create(ISettingsStore settings)
+    private static SyncViewModel Create(ISettingsStore settings, IScheduleRunner? scheduler = null)
     {
         var notifier = new ToastNotifier(new(), new(new MemorySettings()));
         return new(
@@ -282,6 +284,7 @@ public class SyncQuickProfileTests
             new(TestDiagnostics.Monitor()),
             new FakeFilePicker(),
             new FakeUiDispatcher(),
-            new FakeAppNavigator());
+            new FakeAppNavigator(),
+            scheduler: scheduler ?? new FakeScheduleRunner());
     }
 }

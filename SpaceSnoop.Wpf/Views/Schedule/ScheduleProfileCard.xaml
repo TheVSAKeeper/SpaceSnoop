@@ -473,6 +473,11 @@
                     <Setter Property="ContentTemplate"
                             Value="{StaticResource Schedule.Summary}" />
                     <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsRemoving}"
+                                     Value="True">
+                            <Setter Property="IsEnabled"
+                                    Value="False" />
+                        </DataTrigger>
                         <DataTrigger Binding="{Binding IsEditing}"
                                      Value="True">
                             <Setter Property="ContentTemplate"

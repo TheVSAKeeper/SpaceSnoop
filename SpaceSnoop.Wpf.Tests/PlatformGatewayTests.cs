@@ -31,7 +31,7 @@ public class PlatformGatewayTests
 
     [TestCase(true, "Запущено в фоне – результат появится в истории.")]
     [TestCase(false, "Не удалось запустить")]
-    public void Профиль_расписания_сообщает_о_судьбе_фонового_запуска(bool succeeds, string expected)
+    public async Task Профиль_расписания_сообщает_о_судьбе_фонового_запуска(bool succeeds, string expected)
     {
         var settings = new MemorySettings();
         SyncProfileStore.Save(
@@ -54,7 +54,7 @@ public class PlatformGatewayTests
         var schedule = new ScheduleViewModel(settings, new NoopDialogs(), new FakeFilePicker(), shell, new FakeScheduleRunner(), new FakeUiDispatcher(), NullLogger<ScheduleViewModel>.Instance);
 
         var profile = schedule.Profiles[0];
-        profile.RunNowCommand.Execute(null);
+        await profile.RunNowCommand.ExecuteAsync(null);
 
         using (Assert.EnterMultipleScope())
         {

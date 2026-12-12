@@ -392,6 +392,7 @@ public partial class App : Application
         if (_services is not null)
         {
             StopBackgroundUpdates(_services);
+            ScheduleWork.FinishPendingWrites();
         }
 
         _settings?.Close();

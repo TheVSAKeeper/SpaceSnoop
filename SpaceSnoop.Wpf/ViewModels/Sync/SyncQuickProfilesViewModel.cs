@@ -10,7 +10,8 @@ public sealed partial class SyncQuickProfilesViewModel(
     Action<SyncProfile> apply,
     Func<bool> canSave,
     Action<string> setStatus,
-    IUiDispatcher uiDispatcher)
+    IUiDispatcher uiDispatcher,
+    IScheduleRunner scheduler)
     : ObservableObject
 {
     public const string CurrentProfileId = "__current";
@@ -254,14 +255,19 @@ public sealed partial class SyncQuickProfilesViewModel(
     }
 
     [RelayCommand]
-    private void ConfirmDeleteProfile(SyncQuickProfileItem profile)
+    private async Task ConfirmDeleteProfile(SyncQuickProfileItem profile)
     {
         var profiles = SyncProfileStore.Load(settings);
-        profiles.RemoveAll(model => string.Equals(model.Id, profile.Id, StringComparison.Ordinal));
+        if (profile.IsDefault || profiles.RemoveAll(model => string.Equals(model.Id, profile.Id, StringComparison.Ordinal)) == 0)
+        {
+            return;
+        }
+
         SyncProfileStore.Save(settings, profiles);
-        SyncScheduler.Remove(SyncScheduler.TaskNameFor(profile.Id), out _);
+        var removal = scheduler.RemoveAsync(SyncScheduler.TaskNameFor(profile.Id));
         Load();
         setStatus(Strings.Format_Sync_Quick_Deleted(profile.Name));
+        await removal;
     }
 
     private async Task<SyncProfile?> TryBuildProfileAsync(SyncProfile? existing, string name)

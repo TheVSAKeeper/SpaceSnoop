@@ -57,7 +57,8 @@ public sealed partial class SyncViewModel : ObservableObject, IPageHeader, IPage
         IFilePicker filePicker,
         IUiDispatcher uiDispatcher,
         IAppNavigator navigator,
-        Action<SyncProfileRun>? onProfileRunCompleted = null)
+        Action<SyncProfileRun>? onProfileRunCompleted = null,
+        IScheduleRunner? scheduler = null)
     {
         _settings = settings;
         _navigator = navigator;
@@ -68,7 +69,7 @@ public sealed partial class SyncViewModel : ObservableObject, IPageHeader, IPage
 
         Git = new(settings, dialogs, logger);
 
-        Setup = new(settings, dialogs, operations, filePicker, () => !IsBusy, message => Session.StatusCaption = message, uiDispatcher);
+        Setup = new(settings, dialogs, operations, filePicker, () => !IsBusy, message => Session.StatusCaption = message, uiDispatcher, scheduler);
         Setup.ProfileSelected += ApplyProfile;
 
         Ledger = new(Git, () => new(Setup.DirectionIconKind, Setup.DirectionText(), Setup.CurrentMode == SyncMode.Bidirectional));
