@@ -14,6 +14,50 @@ namespace SpaceSnoop.Wpf.Tests;
 
 public partial class BindingSmokeTests
 {
+    [Test]
+    public void Длинная_группа_Docker_создаёт_только_видимые_строки_и_сохраняет_цель_подтверждения()
+    {
+        var vm = new DockerViewModel(
+            DockerViewModelTests.IsolatedService(new DockerViewModelTests.PausedRunner()),
+            new NoopDialogs(), new FakeUiDispatcher(), NullLogger<DockerViewModel>.Instance)
+        {
+            IsAvailable = true,
+        };
+        var images = Enumerable.Range(1, 200)
+            .Select(i => new DockerObject(DockerObjectKind.Image, $"image-{i}", $"app:{i}", "1 MB", i, false, "linux/amd64"))
+            .ToArray();
+        var group = new DockerGroupViewModel(DockerObjectKind.Image, images);
+        vm.Groups.Add(group);
+        var view = new DockerGroupsView { DataContext = vm };
+        using var sink = BindingErrorSink.Attach();
+        using var host = VisualTestHost.Show(new Window { Content = view }, 900, 800);
+        group.ToggleCommand.Execute(null);
+        host.Settle();
+        var scroll = Descendant<ScrollViewer>(view)!;
+        var first = group.Rest[0];
+        var last = group.Rest[^1];
+        var shown = Descendants<Button>(scroll).Select(button => button.DataContext).OfType<DockerObjectViewModel>().Distinct().ToList();
+        Assert.That(shown, Does.Contain(first));
+        Assert.That(shown, Does.Not.Contain(last));
+        first.ArmDeleteCommand.Execute(null);
+        scroll.ScrollToEnd();
+        host.Settle();
+        var lastAction = Descendants<Button>(scroll).Single(button => ReferenceEquals(button.Command, last.ArmDeleteCommand));
+        Assert.That(lastAction.IsVisible, Is.True);
+        lastAction.Command.Execute(null);
+        host.Settle();
+        var confirm = Descendants<Button>(scroll).Single(button => button.IsVisible && ReferenceEquals(button.Command, vm.RemoveObjectCommand));
+        Assert.That(confirm.CommandParameter, Is.SameAs(last));
+        Assert.That(group.Remove(group.Preview[1]), Is.True);
+        host.Settle();
+        Assert.That(group.Preview[^1], Is.SameAs(first));
+        var targets = Descendants<Button>(view)
+            .Where(button => button.IsVisible && ReferenceEquals(button.Command, vm.RemoveObjectCommand))
+            .Select(button => button.CommandParameter);
+        Assert.That(targets, Is.EquivalentTo(new[] { first, last }));
+        Assert.That(sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, sink.Errors));
+    }
+
     [TestCase(AppThemes.LightKey)]
     [TestCase(AppThemes.DarkKey)]
     public void Холодный_опрос_Docker_и_его_отмена_не_показывают_ошибку_доступности(string theme)

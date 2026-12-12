@@ -161,6 +161,35 @@
                       Color="{StaticResource Heat.Color0}" />
     </LinearGradientBrush>
 
+    <Style x:Key="ItemsControl.Virtualized"
+           TargetType="ItemsControl">
+        <Setter Property="VirtualizingPanel.IsVirtualizing"
+                Value="True" />
+        <Setter Property="VirtualizingPanel.VirtualizationMode"
+                Value="Recycling" />
+        <Setter Property="VirtualizingPanel.ScrollUnit"
+                Value="Pixel" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ItemsControl">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  Padding="{TemplateBinding Padding}"
+                                  CanContentScroll="True">
+                        <ItemsPresenter />
+                    </ScrollViewer>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="ToggleButton.Filter"
            TargetType="ToggleButton"
            BasedOn="{StaticResource ToggleButton.Toolbar}">

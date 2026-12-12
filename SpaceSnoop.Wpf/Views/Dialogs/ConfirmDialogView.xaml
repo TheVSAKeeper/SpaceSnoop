@@ -263,26 +263,9 @@
                 Style="{StaticResource Card.Inset}"
                 Padding="12,10"
                 Margin="0,10,0,0">
-            <ItemsControl ItemsSource="{Binding Lines}"
-                          Grid.IsSharedSizeScope="True"
-                          VirtualizingPanel.IsVirtualizing="True"
-                          VirtualizingPanel.VirtualizationMode="Recycling"
-                          VirtualizingPanel.ScrollUnit="Pixel">
-                <ItemsControl.Template>
-                    <ControlTemplate TargetType="ItemsControl">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                      HorizontalScrollBarVisibility="Disabled"
-                                      CanContentScroll="True">
-                            <ItemsPresenter />
-                        </ScrollViewer>
-                    </ControlTemplate>
-                </ItemsControl.Template>
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <VirtualizingStackPanel />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-            </ItemsControl>
+            <ItemsControl Style="{StaticResource ItemsControl.Virtualized}"
+                          ItemsSource="{Binding Lines}"
+                          Grid.IsSharedSizeScope="True" />
         </Border>
 
         <Grid Grid.Row="2"

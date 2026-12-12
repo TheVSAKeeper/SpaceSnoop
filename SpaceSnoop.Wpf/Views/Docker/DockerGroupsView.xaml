@@ -170,14 +170,11 @@
                             <ItemsControl ItemsSource="{Binding Preview}"
                                           ItemTemplate="{StaticResource Docker.ObjectRow}" />
 
-                            <ScrollViewer MaxHeight="360"
-                                          VerticalScrollBarVisibility="Auto"
-                                          HorizontalScrollBarVisibility="Disabled"
-                                          Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}">
-                                <ItemsControl ItemsSource="{Binding Rest}"
-                                              ItemTemplate="{StaticResource Docker.ObjectRow}"
-                                              Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}" />
-                            </ScrollViewer>
+                            <ItemsControl Style="{StaticResource ItemsControl.Virtualized}"
+                                          MaxHeight="360"
+                                          ItemsSource="{Binding Rest}"
+                                          ItemTemplate="{StaticResource Docker.ObjectRow}"
+                                          Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}" />
 
                             <Button Style="{StaticResource Button.Ghost}"
                                     HorizontalAlignment="Left"
