@@ -11,6 +11,7 @@ using SpaceSnoop.Wpf.Views.Overview;
 using SpaceSnoop.Wpf.Views.Schedule;
 using System.IO;
 using System.Windows;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 
@@ -252,6 +253,8 @@ public partial class BindingSmokeTests
         Assert.That(Descendants<OverviewRow>(view).Single().DataContext, Is.SameAs(page.Rows.Rows[0]));
         var groups = Descendants<Expander>(view).ToList();
         Assert.That(groups.Select(group => group.IsExpanded), Is.EqualTo(new[] { true, false }));
+        var names = groups.Select(group => UIElementAutomationPeer.CreatePeerForElement(Descendant<ToggleButton>(group)!)!.GetName());
+        Assert.That(names, Is.EqualTo(new[] { page.Rows.Profiles.Name, page.Rows.Unchanged.Name }));
         var first = Descendants<OverviewRow>(view).Single();
         Assert.That(first.TranslatePoint(default, groups[0]).Y, Is.EqualTo(groups[0].ActualHeight).Within(0.01));
         Assert.That(groups[1].TranslatePoint(default, first).Y, Is.EqualTo(first.ActualHeight + 4).Within(0.01));
