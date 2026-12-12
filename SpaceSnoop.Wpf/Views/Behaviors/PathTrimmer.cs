@@ -119,9 +119,7 @@ public static class PathTrimmer
         }
 
         var typeface = state.GetOrCreateTypeface(fontFamily, fontStyle, fontWeight, fontStretch);
-        var result = MeasureWidth(full, typeface, fontSize, flowDirection, pixelsPerDip) <= available
-            ? full
-            : Shorten(full, available, typeface, fontSize, flowDirection, pixelsPerDip);
+        var result = new PathMeasure(typeface, fontSize, flowDirection, pixelsPerDip, available).Fit(full);
 
         state.Update(full, available, fontSize, flowDirection, pixelsPerDip, result);
         SetTextIfChanged(textBlock, result);
@@ -135,99 +133,119 @@ public static class PathTrimmer
         }
     }
 
-    private static string Shorten(
-        string path,
-        double available,
-        Typeface typeface,
-        double fontSize,
-        FlowDirection flowDirection,
-        double pixelsPerDip)
+    private readonly struct PathMeasure(Typeface typeface, double fontSize, FlowDirection flowDirection, double pixelsPerDip, double available)
     {
-        var parts = path.Split(PathSeparators);
-
-        if (parts.Length <= 2)
+        public string Fit(string path)
         {
-            return TrimMiddleByChars(path, available, typeface, fontSize, flowDirection, pixelsPerDip);
-        }
-
-        var root = parts[0];
-        var tail = parts[^1];
-        var best = $"{root}{Path.DirectorySeparatorChar}{Ellipsis}{Path.DirectorySeparatorChar}{tail}";
-
-        var accumulated = tail;
-
-        for (var i = parts.Length - 2; i >= 1; i--)
-        {
-            var candidateTail = $"{parts[i]}{Path.DirectorySeparatorChar}{accumulated}";
-            var candidate = $"{root}{Path.DirectorySeparatorChar}{Ellipsis}{Path.DirectorySeparatorChar}{candidateTail}";
-
-            if (MeasureWidth(candidate, typeface, fontSize, flowDirection, pixelsPerDip) > available)
+            if (FitsPath(path))
             {
-                break;
+                return path;
             }
 
-            accumulated = candidateTail;
-            best = candidate;
-        }
+            var rootEnd = path.AsSpan().IndexOfAny(PathSeparatorSearch);
+            var separator = path.AsSpan().LastIndexOfAny(PathSeparatorSearch);
 
-        if (MeasureWidth(best, typeface, fontSize, flowDirection, pixelsPerDip) <= available)
-        {
+            if (separator <= rootEnd)
+            {
+                return TrimMiddle(path);
+            }
+
+            var prefix = $"{path.AsSpan(0, rootEnd)}{Path.DirectorySeparatorChar}{Ellipsis}{Path.DirectorySeparatorChar}";
+            var best = string.Concat(prefix, path.AsSpan(separator + 1));
+            if (!Fits(best))
+            {
+                return TrimMiddle(best);
+            }
+
+            while (separator > rootEnd)
+            {
+                separator = path.AsSpan(0, separator).LastIndexOfAny(PathSeparatorSearch);
+                var tail = path[(separator + 1)..].Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
+                var candidate = prefix + tail;
+                if (!Fits(candidate))
+                {
+                    break;
+                }
+
+                best = candidate;
+            }
+
             return best;
         }
 
-        return TrimMiddleByChars(best, available, typeface, fontSize, flowDirection, pixelsPerDip);
-    }
-
-    private static string TrimMiddleByChars(
-        string text,
-        double available,
-        Typeface typeface,
-        double fontSize,
-        FlowDirection flowDirection,
-        double pixelsPerDip)
-    {
-        var low = 0;
-        var high = text.Length;
-        var result = Ellipsis;
-
-        while (low <= high)
+        private bool FitsPath(string path)
         {
-            var keep = (low + high) / 2;
-            var head = keep / 2;
-            var tail = keep - head;
-            var candidate = string.Concat(text.AsSpan(0, head), Ellipsis, text.AsSpan(text.Length - tail));
+            var estimate = Math.Ceiling(2 * available / fontSize);
+            while (estimate < path.Length)
+            {
+                var start = (int)estimate;
+                var separator = path.AsSpan(start).IndexOfAny(PathSeparatorSearch);
+                var end = start + separator + 1;
+                if (separator < 0 || end == path.Length)
+                {
+                    break;
+                }
 
-            if (MeasureWidth(candidate, typeface, fontSize, flowDirection, pixelsPerDip) <= available)
-            {
-                result = candidate;
-                low = keep + 1;
+                if (!Fits(path[..end]))
+                {
+                    return false;
+                }
+
+                estimate = end * 2d;
             }
-            else
-            {
-                high = keep - 1;
-            }
+
+            return Fits(path);
         }
 
-        return result;
-    }
+        private string TrimMiddle(string text)
+        {
+            var low = 0;
+            var high = text.Length;
+            var result = Ellipsis;
 
-    private static double MeasureWidth(
-        string text,
-        Typeface typeface,
-        double fontSize,
-        FlowDirection flowDirection,
-        double pixelsPerDip)
-    {
-        var formatted = new FormattedText(
-            text,
-            CultureInfo.CurrentUICulture,
-            flowDirection,
-            typeface,
-            fontSize,
-            Brushes.Black,
-            pixelsPerDip);
+            while (low <= high)
+            {
+                var keep = (low + high) / 2;
+                var head = keep / 2;
+                var tail = text.Length - (keep - head);
+                if (head > 0 && char.IsSurrogatePair(text, head - 1))
+                {
+                    head--;
+                }
 
-        return formatted.Width;
+                if (tail > 0 && char.IsSurrogatePair(text, tail - 1))
+                {
+                    tail++;
+                }
+
+                var candidate = string.Concat(text.AsSpan(0, head), Ellipsis, text.AsSpan(tail));
+                if (Fits(candidate))
+                {
+                    result = candidate;
+                    low = keep + 1;
+                }
+                else
+                {
+                    high = keep - 1;
+                }
+            }
+
+            return result;
+        }
+
+        private bool Fits(string text)
+        {
+            var formatted = new FormattedText(
+                text,
+                CultureInfo.CurrentUICulture,
+                flowDirection,
+                typeface,
+                fontSize,
+                Brushes.Black,
+                pixelsPerDip);
+
+            return formatted.Width <= available;
+        }
     }
 
     private sealed class TrimState

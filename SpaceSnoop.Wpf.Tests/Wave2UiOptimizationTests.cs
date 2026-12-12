@@ -146,6 +146,42 @@ public class Wave2UiOptimizationTests
     }
 
     [Test]
+    public void PathTrimmer_при_сокращении_не_разрывает_суррогатную_пару_UTF16()
+    {
+        var path = @"D:\Data\Projects\" + string.Concat(Enumerable.Repeat("\U0001D49E", 32));
+        var encoding = new System.Text.UTF8Encoding(false, true);
+
+        for (var width = 15; width <= 120; width += 5)
+        {
+            var block = new TextBlock { Width = width };
+            block.Measure(new(width, 30));
+            block.Arrange(new(0, 0, width, 30));
+            PathTrimmer.SetFullPath(block, path);
+
+            Assert.That(block.Text, Does.Contain("…"));
+            Assert.DoesNotThrow(() => encoding.GetByteCount(block.Text), $"Ширина {width}");
+        }
+    }
+
+    [TestCase(@"D:\", @"D:\…\")]
+    [TestCase("projects/", @"projects\…\")]
+    public void PathTrimmer_сохраняет_начало_и_конец_пути_из_тысяч_каталогов(string root, string prefix)
+    {
+        var block = new TextBlock { Width = 260 };
+        block.Measure(new(260, 30));
+        block.Arrange(new(0, 0, 260, 30));
+        var path = root + string.Concat(Enumerable.Repeat(@"источники/проект\", 1500)) + "архив.zip";
+        PathTrimmer.SetFullPath(block, path);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(block.Text, Does.StartWith(prefix));
+            Assert.That(block.Text, Does.EndWith(@"проект\архив.zip"));
+            Assert.That(PathTrimmer.GetFullPath(block), Is.EqualTo(path));
+        }
+    }
+
+    [Test]
     public void PathTrimmer_сокращает_длинный_путь_посередине_и_расширяет_при_увеличении_ширины()
     {
         const string fullPath = @"C:\Users\Administrator\Documents\Projects\SpaceSnoop\SpaceSnoop.Wpf\Views\Scan\ScanTreeRowTemplate.xaml";
