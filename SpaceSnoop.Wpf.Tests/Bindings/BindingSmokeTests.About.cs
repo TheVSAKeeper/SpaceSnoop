@@ -1,4 +1,5 @@
 ﻿using KeepShell.Bootstrap;
+using KeepShell.Testing;
 using KeepShell.Updates;
 using KeepShell.Updates.Wpf;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,12 +12,69 @@ using SpaceSnoop.Wpf.Views.About;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace SpaceSnoop.Wpf.Tests;
 
 public partial class BindingSmokeTests
 {
+    private static ReleaseChangelogEntry[] CreateChangelog(int count)
+    {
+        return Enumerable.Range(1, count)
+            .Select(i => new ReleaseChangelogEntry(
+                $"Версия {i}",
+                $"v1.0.{i}",
+                "2026-12-13",
+                [new($"Изменение {i}", [$"Подробности {i}"])],
+                $"https://github.com/x/y/compare/v1.0.{i - 1}...v1.0.{i}"))
+            .ToArray();
+    }
+
+    [Test]
+    public void Клавиша_Tab_переходит_между_ссылками_на_выпуски_в_обоих_направлениях()
+    {
+        using var services = App.ConfigureServices(new MemorySettings(), _logging, _fixture);
+        var page = services.GetRequiredService<AboutViewModel>();
+        var entries = CreateChangelog(12);
+        page.ApplyChangelogForAutomation(entries);
+        var view = new AboutView { DataContext = page, Width = 618, Height = 448 };
+        using var host = VisualTestHost.Show(new() { Content = view }, 880, 600, keyboardFocus: true);
+        host.Settle();
+
+        var card = Descendant<AboutChangelogCard>(view)!;
+        var releases = Descendants<Button>(card).Single(b => b.Command == page.OpenReleasesCommand);
+        Assert.That(releases.Focus(), Is.True);
+        host.Settle();
+        foreach (var entry in entries)
+        {
+            CheckLink(FocusNavigationDirection.Next, entry);
+        }
+
+        foreach (var entry in entries.Reverse().Skip(1))
+        {
+            CheckLink(FocusNavigationDirection.Previous, entry);
+        }
+
+        ((UIElement)Keyboard.FocusedElement!).MoveFocus(new(FocusNavigationDirection.Previous));
+        host.Settle();
+        Assert.That(releases.IsKeyboardFocused, Is.True);
+        Assert.That(releases.BorderBrush, Is.SameAs(releases.FindResource("Fg.Primary")));
+
+        void CheckLink(FocusNavigationDirection direction, ReleaseChangelogEntry entry)
+        {
+            ((UIElement)Keyboard.FocusedElement!).MoveFocus(new(direction));
+            host.Settle();
+            Assert.That(Keyboard.FocusedElement, Is.InstanceOf<Button>(), entry.Title);
+            var button = (Button)Keyboard.FocusedElement!;
+            Assert.That(button.CommandParameter, Is.EqualTo(entry.CompareUrl));
+            Assert.That(button.BorderBrush, Is.SameAs(button.FindResource("Fg.Primary")));
+            var bounds = button.TransformToAncestor(view).TransformBounds(new(button.RenderSize));
+            Assert.That(bounds.Top, Is.GreaterThanOrEqualTo(-1));
+            Assert.That(bounds.Bottom, Is.LessThanOrEqualTo(view.ActualHeight + 1));
+        }
+    }
+
     [TestCase(1440, 900, 1.0)]
     [TestCase(880, 600, 1.6)]
     public void Повторное_открытие_страницы_О_программе_не_строит_всю_историю_изменений(double width, double height, double fontScale)
@@ -25,14 +83,7 @@ public partial class BindingSmokeTests
         var previous = page.ChangelogEntries;
         var preferences = _services.GetRequiredService<ShellPreferences>();
         var (oldWidth, oldHeight, oldScale) = (_window.Width, _window.Height, preferences.FontScale);
-        var entries = Enumerable.Range(1, 100)
-            .Select(i => new ReleaseChangelogEntry(
-                $"Версия {i}",
-                $"v1.0.{i}",
-                "2026-12-13",
-                [new($"Изменение {i}", [$"Подробности {i}"])],
-                $"https://github.com/x/y/compare/v1.0.{i - 1}...v1.0.{i}"))
-            .ToArray();
+        var entries = CreateChangelog(100);
 
         try
         {
