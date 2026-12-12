@@ -414,6 +414,7 @@
   "Overview.Batch.CompareCancelled": "Comparison cancelled.",
   "Overview.Batch.SyncOneTitle": "Sync profile",
   "Overview.Batch.SyncCancelled": "Sync cancelled.",
+  "Overview.Batch.CheckingPlan": "Checking the sync plan…",
   "Overview.Batch.SyncingRow": "Syncing · {0}",
   "Overview.Batch.SyncAllTitle": "Sync all profiles",
   "Overview.Batch.ProfileChanged": "Profile changed. Run sync again.",

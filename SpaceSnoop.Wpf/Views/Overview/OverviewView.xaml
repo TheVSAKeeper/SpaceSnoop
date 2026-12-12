@@ -182,7 +182,7 @@
                                             Padding="14,6"
                                             VerticalAlignment="Center"
                                             Margin="0,2,8,2"
-                                            Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                                            Visibility="{Binding Batch.ShowStop, Converter={StaticResource BoolToVisibility}}" />
                                     <Button Style="{StaticResource Button.Ghost}"
                                             Command="{Binding CycleAllDirectionsCommand}"
                                             MinHeight="{DynamicResource Control.Height.Default}"
@@ -241,7 +241,7 @@
                                          Value="{Binding ProgressValue, Mode=OneWay}"
                                          IsIndeterminate="{Binding IsIndeterminate}"
                                          Margin="0,12,0,0"
-                                         Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                                         Visibility="{Binding IsExecuting, Converter={StaticResource BoolToVisibility}}" />
                         </StackPanel>
                     </Border>
 

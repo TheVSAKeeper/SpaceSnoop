@@ -17,10 +17,20 @@ public class OverviewConfirmationTests
     [TestCase(false, "mode")]
     [TestCase(true, "selection")]
     [TestCase(true, "replace")]
-    public async Task Перемены_во_время_подготовки_не_оставляют_устаревший_запрос(bool batch, string change)
+    [TestCase(true, "cancel")]
+    [TestCase(false, "cancel")]
+    [TestCase(true, "reload")]
+    [Apartment(ApartmentState.STA)]
+    public void Перемены_во_время_подготовки_не_оставляют_устаревший_запрос(bool batch, string change)
+    {
+        VisualTestHost.Run(() => CheckPlanChangeAsync(batch, change));
+    }
+
+    private static async Task CheckPlanChangeAsync(bool batch, string change)
     {
         var dialogs = new NoopDialogs();
-        var overview = CreateOverview(dialogs);
+        var settings = new MemorySettings();
+        var overview = CreateOverview(dialogs, settings);
         var row = overview.Rows.Rows[0];
         var previous = SyncPlanNarrative.SupportsRecycleBin;
         using var release = new ManualResetEventSlim();
@@ -40,10 +50,19 @@ public class OverviewConfirmationTests
             {
                 Assert.That(await Task.WhenAny(entered.Task, command), Is.SameAs(entered.Task));
 
+                Assert.That(overview.IsBusy, Is.True);
+                Assert.That(overview.IsExecuting, Is.False);
+                Assert.That(overview.Batch.CompareAllCommand.CanExecute(null), Is.False);
                 switch (change)
                 {
                     case "comparison":
                         row.Comparison = null;
+                        break;
+                    case "cancel":
+                        overview.CancelCommand.Execute(null);
+                        break;
+                    case "reload":
+                        SyncProfileStore.Save(settings, [new() { Id = "three", Name = "Новый профиль" }]);
                         break;
                     case "mode":
                         row.SelectedModeIndex = 1;
@@ -65,6 +84,14 @@ public class OverviewConfirmationTests
             }
 
             Assert.That(dialogs.ShowCount, Is.Zero);
+            Assert.That(overview.IsBusy, Is.False);
+            Assert.That(overview.Batch.ShowStop, Is.False);
+
+            if (change == "cancel")
+            {
+                await Start(overview, batch);
+                Assert.That(dialogs.ShowCount, Is.EqualTo(1));
+            }
         }
         finally
         {
@@ -148,9 +175,9 @@ public class OverviewConfirmationTests
             : overview.Batch.SyncRowCommand.ExecuteAsync(overview.Rows.Rows[0]);
     }
 
-    private static OverviewViewModel CreateOverview(NoopDialogs dialogs)
+    private static OverviewViewModel CreateOverview(NoopDialogs dialogs, MemorySettings? settings = null)
     {
-        var settings = new MemorySettings();
+        settings ??= new MemorySettings();
         SyncProfileStore.Save(settings,
         [
             new() { Id = "one", Name = "Снимки", Left = @"C:\src", Right = @"D:\copy", Mirror = true },

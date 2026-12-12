@@ -418,6 +418,7 @@
   "Overview.Batch.CompareCancelled": "Сравнение отменено.",
   "Overview.Batch.SyncOneTitle": "Синхронизация профиля",
   "Overview.Batch.SyncCancelled": "Синхронизация отменена.",
+  "Overview.Batch.CheckingPlan": "Проверяем план синхронизации…",
   "Overview.Batch.SyncingRow": "Синхронизация · {0}",
   "Overview.Batch.SyncAllTitle": "Синхронизация всех профилей",
   "Overview.Batch.ProfileChanged": "Профиль изменился. Запустите синхронизацию заново.",

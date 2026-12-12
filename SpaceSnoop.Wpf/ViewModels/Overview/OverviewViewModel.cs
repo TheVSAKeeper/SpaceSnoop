@@ -22,6 +22,8 @@ public sealed partial class OverviewViewModel : ObservableObject, IPageHeader, I
 
     public bool IsBusy => Batch.IsBusy;
 
+    public bool IsExecuting => IsBusy && !Batch.IsPreparing;
+
     public string StatusCaption => Batch.StatusCaption;
 
     public bool IsIndeterminate => Batch.IsIndeterminate;
@@ -39,7 +41,7 @@ public sealed partial class OverviewViewModel : ObservableObject, IPageHeader, I
         _settings = settings;
         _navigator = navigator;
 
-        Rows = new(settings, () => IsBusy, () => _suppressReload, ReloadRows);
+        Rows = new(settings, () => IsExecuting, () => _suppressReload, ReloadRows);
 
         Batch = new(settings, dialogs, notifier, logger, compare, sync, Rows);
         Batch.PropertyChanged += OnBatchPropertyChanged;
@@ -49,7 +51,7 @@ public sealed partial class OverviewViewModel : ObservableObject, IPageHeader, I
 
     public void ApplyProfileRun(SyncProfileRun run)
     {
-        if (IsBusy)
+        if (IsExecuting)
         {
             return;
         }
@@ -83,6 +85,7 @@ public sealed partial class OverviewViewModel : ObservableObject, IPageHeader, I
         {
             case nameof(OverviewBatchViewModel.IsBusy):
                 OnPropertyChanged(nameof(IsBusy));
+                OnPropertyChanged(nameof(IsExecuting));
                 CycleAllDirectionsCommand.NotifyCanExecuteChanged();
                 break;
 

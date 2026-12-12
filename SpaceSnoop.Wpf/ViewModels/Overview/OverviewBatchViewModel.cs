@@ -19,6 +19,7 @@ public sealed partial class OverviewBatchViewModel : ObservableObject
     internal static Action<SyncLogOrigin, string?, SyncReport, SyncVerifyState, ILogger> AppendLog { get; set; } = SyncLog.AppendSafe;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowStop))]
     [NotifyCanExecuteChangedFor(nameof(CompareAllCommand), nameof(SyncRowCommand), nameof(SyncAllCommand))]
     private bool _isBusy;
 
@@ -29,6 +30,7 @@ public sealed partial class OverviewBatchViewModel : ObservableObject
     private string _statusCaption = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowStop))]
     private bool _isIndeterminate;
 
     [ObservableProperty]
@@ -36,6 +38,8 @@ public sealed partial class OverviewBatchViewModel : ObservableObject
 
     [ObservableProperty]
     private double _progressMax;
+
+    public bool ShowStop => IsBusy && (!IsPreparing || IsIndeterminate);
 
     internal OverviewBatchViewModel(
         ISettingsStore settings,
@@ -173,6 +177,11 @@ public sealed partial class OverviewBatchViewModel : ObservableObject
 
     private async Task RunAsync(int total, string cancelledCaption, Action logCancelled, Func<CancellationToken, Task> body)
     {
+        if (IsBusy)
+        {
+            return;
+        }
+
         _cts = new();
 
         IsBusy = true;

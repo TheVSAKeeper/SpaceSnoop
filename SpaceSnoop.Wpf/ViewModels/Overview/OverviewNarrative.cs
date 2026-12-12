@@ -4,15 +4,20 @@ namespace SpaceSnoop.Wpf.ViewModels.Overview;
 
 internal static class OverviewNarrative
 {
-    internal static bool HasNetworkDeleteOrOverwrite(CompareDirectoriesRequest request, ComparisonResult? comparison, bool recycleOverwritten)
+    internal static bool HasNetworkDeleteOrOverwrite(
+        CompareDirectoriesRequest request,
+        ComparisonResult? comparison,
+        bool recycleOverwritten,
+        CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         return SyncPlanNarrative.TargetsWithoutRecycleBin(
             request.LeftPath,
             request.RightPath,
             request.Mode,
             request.Mirror,
             recycleOverwritten)
-            || (comparison is not null && SyncPlanNarrative.HasNetworkDeleteOrOverwrite(comparison, recycleOverwritten));
+            || (comparison is not null && SyncPlanNarrative.HasNetworkDeleteOrOverwrite(comparison, recycleOverwritten, token));
     }
 
     internal static string? BuildSyncWarning(IReadOnlyList<string> affected, bool permanentNetwork)

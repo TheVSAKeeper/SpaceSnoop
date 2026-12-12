@@ -27,7 +27,11 @@ internal static partial class SyncPlanNarrative
         return HasUncAction(result.Root, leftUnc, rightUnc, recycleOverwritten);
     }
 
-    internal static bool HasNetworkDeleteOrOverwrite(ComparisonResult result, bool recycleOverwritten, CancellationToken cancellationToken = default)
+    internal static bool HasNetworkDeleteOrOverwrite(
+        ComparisonResult result,
+        bool recycleOverwritten,
+        CancellationToken cancellationToken = default,
+        bool forHint = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var targets = RecycleTargets(result, recycleOverwritten, cancellationToken).GetEnumerator();
@@ -81,13 +85,14 @@ internal static partial class SyncPlanNarrative
             while (targets.MoveNext());
         }
 
-        if (cancellationToken.CanBeCanceled || leftNoBin || rightNoBin)
+        if (forHint || leftNoBin || rightNoBin)
         {
             return Remaining().Any(Permanent);
         }
 
         var options = new ParallelOptions
         {
+            CancellationToken = cancellationToken,
             MaxDegreeOfParallelism = Math.Min(Environment.ProcessorCount, RecycleProbeParallelism),
         };
 

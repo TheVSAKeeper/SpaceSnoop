@@ -107,6 +107,44 @@ public class SyncRecycleProbeTests
         }
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Отмена_проверки_корзины_на_файлах_останавливает_обход(bool forHint)
+    {
+        using var source = new CancellationTokenSource();
+        var root = new DirectoryComparison("", "");
+        for (var index = 0; index < 128; index++)
+        {
+            var name = $"file-{index}";
+            root.Files.Add(new(name, name) { Action = SyncAction.DeleteRight });
+        }
+
+        var calls = 0;
+        var previous = SyncPlanNarrative.SupportsRecycleBin;
+        SyncPlanNarrative.SupportsRecycleBin = path =>
+        {
+            if (path != Left && path != Right && Interlocked.Increment(ref calls) == 2)
+            {
+                source.Cancel();
+            }
+
+            return true;
+        };
+
+        try
+        {
+            var result = new ComparisonResult(Left, Right, root);
+            var error = Assert.Throws<OperationCanceledException>(
+                () => SyncPlanNarrative.HasNetworkDeleteOrOverwrite(result, false, source.Token, forHint));
+            Assert.That(error!.CancellationToken, Is.EqualTo(source.Token));
+            Assert.That(calls, Is.LessThan(root.Files.Count));
+        }
+        finally
+        {
+            SyncPlanNarrative.SupportsRecycleBin = previous;
+        }
+    }
+
     [Test]
     public void План_без_удаления_и_перезаписи_не_обращается_к_диску()
     {

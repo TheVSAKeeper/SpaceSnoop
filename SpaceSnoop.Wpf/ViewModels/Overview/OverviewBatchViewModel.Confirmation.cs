@@ -6,6 +6,54 @@ public sealed partial class OverviewBatchViewModel
 {
     private sealed record ConfirmedSync(CompareDirectoriesRequest Request, bool RecycleOverwritten, bool AllowPermanentNetworkDelete);
 
+    private sealed record PreparedSync(
+        PlannedActions? Planned,
+        IReadOnlyList<string> Incomplete,
+        Dictionary<OverviewRowViewModel, ConfirmedSync> Actions);
+
+    internal bool IsPreparing { get; private set; }
+
+    private async Task<PreparedSync?> PrepareAsync(Func<CancellationToken, PreparedSync> prepare)
+    {
+        if (IsBusy)
+        {
+            return null;
+        }
+
+        using var source = new CancellationTokenSource();
+        _cts = source;
+        var previousCaption = StatusCaption;
+        IsPreparing = true;
+        IsBusy = true;
+
+        try
+        {
+            var work = Task.Run(() => prepare(source.Token), source.Token);
+            await Task.WhenAny(work, Task.Delay(UiProgressPoller.DefaultInterval, source.Token));
+
+            if (!work.IsCompleted && !source.IsCancellationRequested)
+            {
+                StatusCaption = Strings.Overview_Batch_CheckingPlan;
+                IsIndeterminate = true;
+            }
+
+            var result = await work;
+            return source.IsCancellationRequested ? null : result;
+        }
+        catch (OperationCanceledException) when (source.IsCancellationRequested)
+        {
+            return null;
+        }
+        finally
+        {
+            _cts = null;
+            IsIndeterminate = false;
+            StatusCaption = source.IsCancellationRequested ? Strings.Overview_Batch_SyncCancelled : previousCaption;
+            IsPreparing = false;
+            IsBusy = false;
+        }
+    }
+
     private async Task<Dictionary<OverviewRowViewModel, ConfirmedSync>?> ConfirmSyncAsync(IReadOnlyList<OverviewRowViewModel> targets, bool batch)
     {
         var excluded = _rows.Rows.Count - targets.Count;
@@ -25,30 +73,30 @@ public sealed partial class OverviewBatchViewModel
                     && BuildCompareRequest(item.Key.Profile) == item.Value.Request);
         }
 
-        var (planned, affected, prepared) = await Task.Run(
-            () =>
-            {
-                var plans = OverviewNarrative.SumPlans(requests.Values.Select(static value => value.Comparison));
-                var incomplete = requests.Values
-                    .Where(static value => value.Comparison?.IncompleteDirectories().Count > 0)
-                    .Select(static value => value.Name)
-                    .ToList();
-                var actions = requests.ToDictionary(
-                    static item => item.Key,
-                    item => new ConfirmedSync(
-                        item.Value.Request,
-                        recycleOverwritten,
-                        OverviewNarrative.HasNetworkDeleteOrOverwrite(item.Value.Request, item.Value.Comparison, recycleOverwritten)));
+        var result = await PrepareAsync(token =>
+        {
+            var plans = OverviewNarrative.SumPlans(requests.Values.Select(static value => value.Comparison));
+            token.ThrowIfCancellationRequested();
+            var incomplete = requests.Values
+                .Where(static value => value.Comparison?.IncompleteDirectories().Count > 0)
+                .Select(static value => value.Name)
+                .ToList();
+            var actions = requests.ToDictionary(
+                static item => item.Key,
+                item => new ConfirmedSync(
+                    item.Value.Request,
+                    recycleOverwritten,
+                    OverviewNarrative.HasNetworkDeleteOrOverwrite(item.Value.Request, item.Value.Comparison, recycleOverwritten, token)));
 
-                return (plans, incomplete, actions);
-            },
-            CancellationToken.None);
+            return new(plans, incomplete, actions);
+        });
 
-        if (!IsCurrent())
+        if (result is null || !IsCurrent())
         {
             return null;
         }
 
+        var (planned, affected, prepared) = result;
         var permanentNetwork = prepared.Values.Any(static action => action.AllowPermanentNetworkDelete);
         var destructive = permanentNetwork || planned is null || (planned.Deletes + planned.DirDeletes) > 0;
         var confirm = new ConfirmDialogViewModel(

@@ -327,7 +327,7 @@ public sealed class SyncLedgerViewModel : ObservableObject
         bool permanent;
         try
         {
-            permanent = await Task.Run(() => SyncPlanNarrative.HasNetworkDeleteOrOverwrite(result, false, token), token);
+            permanent = await Task.Run(() => SyncPlanNarrative.HasNetworkDeleteOrOverwrite(result, false, token, forHint: true), token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
