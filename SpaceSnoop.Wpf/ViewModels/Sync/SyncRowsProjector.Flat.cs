@@ -30,7 +30,7 @@ internal static partial class SyncRowsProjector
         return GroupedKey(relativePath, folders) is not null;
     }
 
-    private static List<SyncNodeViewModel> BuildFlatRows(SyncRowsRequest request, ISyncRowHost host)
+    private static List<SyncRowItem> BuildFlatRows(SyncRowsRequest request, ISyncRowHost host)
     {
         var root = request.Result.Root;
         var search = request.SearchText.Trim();
@@ -54,13 +54,13 @@ internal static partial class SyncRowsProjector
 
         if (groupFolders.Length == 0)
         {
-            var simple = new List<SyncNodeViewModel>(files.Count + dirs.Count);
-            AppendFlatFiles(simple, files, 0, request.Outcomes, host);
-            AppendFlatDirs(simple, dirs, 0, request.Outcomes, host);
+            var simple = new List<SyncRowItem>(files.Count + dirs.Count);
+            AppendFlatRows(simple, files, 0);
+            AppendFlatRows(simple, dirs, 0);
             return simple;
         }
 
-        var buffer = new List<SyncNodeViewModel>(files.Count + dirs.Count + 1 + groupFolders.Length);
+        var buffer = new List<SyncRowItem>(files.Count + dirs.Count + 1 + groupFolders.Length);
         var subFiles = new List<FileComparison>?[groupFolders.Length];
         var subDirs = new List<DirectoryComparison>?[groupFolders.Length];
         var groupedTotal = 0;
@@ -72,11 +72,7 @@ internal static partial class SyncRowsProjector
 
             if (groupIndex < 0)
             {
-                buffer.Add(
-                    new(file, 0, host, true)
-                    {
-                        Outcome = request.Outcomes.GetValueOrDefault(file),
-                    });
+                buffer.Add(new(file, 0));
             }
             else
             {
@@ -92,11 +88,7 @@ internal static partial class SyncRowsProjector
 
             if (groupIndex < 0)
             {
-                buffer.Add(
-                    new(dir, 0, false, 0, 0, host, true)
-                    {
-                        Outcome = request.Outcomes.GetValueOrDefault(dir),
-                    });
+                buffer.Add(new(dir, 0));
             }
             else
             {
@@ -110,7 +102,7 @@ internal static partial class SyncRowsProjector
             return buffer;
         }
 
-        buffer.Add(SyncNodeViewModel.CreateGroupHeader(groupedTotal, request.GitGroupExpanded, host));
+        buffer.Add(new(SyncNodeViewModel.CreateGroupHeader(groupedTotal, request.GitGroupExpanded, host), 0));
 
         if (!request.GitGroupExpanded)
         {
@@ -130,18 +122,18 @@ internal static partial class SyncRowsProjector
 
             var folder = groupFolders[i];
             var expanded = !request.CollapsedSubGroups.Contains(folder);
-            buffer.Add(SyncNodeViewModel.CreateSubGroupHeader(folder, count, expanded, host));
+            buffer.Add(new(SyncNodeViewModel.CreateSubGroupHeader(folder, count, expanded, host), 0));
 
             if (expanded)
             {
                 if (groupFiles is not null)
                 {
-                    AppendFlatFiles(buffer, groupFiles, 2, request.Outcomes, host);
+                    AppendFlatRows(buffer, groupFiles, 2);
                 }
 
                 if (groupDirs is not null)
                 {
-                    AppendFlatDirs(buffer, groupDirs, 2, request.Outcomes, host);
+                    AppendFlatRows(buffer, groupDirs, 2);
                 }
             }
         }
@@ -298,39 +290,12 @@ internal static partial class SyncRowsProjector
         }
     }
 
-    private static void AppendFlatFiles(
-        List<SyncNodeViewModel> buffer,
-        List<FileComparison> files,
-        int indent,
-        IReadOnlyDictionary<object, SyncOutcome> outcomes,
-        ISyncRowHost host)
+    private static void AppendFlatRows<T>(List<SyncRowItem> buffer, List<T> rows, int indent)
+        where T : class
     {
-        for (var i = 0; i < files.Count; i++)
+        foreach (var row in rows)
         {
-            var file = files[i];
-            buffer.Add(
-                new(file, indent, host, true)
-                {
-                    Outcome = outcomes.GetValueOrDefault(file),
-                });
-        }
-    }
-
-    private static void AppendFlatDirs(
-        List<SyncNodeViewModel> buffer,
-        List<DirectoryComparison> dirs,
-        int indent,
-        IReadOnlyDictionary<object, SyncOutcome> outcomes,
-        ISyncRowHost host)
-    {
-        for (var i = 0; i < dirs.Count; i++)
-        {
-            var dir = dirs[i];
-            buffer.Add(
-                new(dir, indent, false, 0, 0, host, true)
-                {
-                    Outcome = outcomes.GetValueOrDefault(dir),
-                });
+            buffer.Add(new(row, indent));
         }
     }
 }

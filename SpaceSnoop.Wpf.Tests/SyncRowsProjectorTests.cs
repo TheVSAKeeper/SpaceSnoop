@@ -47,13 +47,12 @@ public class SyncRowsProjectorTests
         sub.LeftModified = modified;
         var root = Dir("", ComparisonStatus.Modified);
         root.SubDirectories.Add(sub);
-        var rows = SyncRowsProjector.Build(
+        var rows = BuildRows(
             new()
             {
                 Result = Comparison(root),
                 DirSizeCache = SyncRowsProjector.BuildDirSizeCache(root),
-            },
-            new RowHost());
+            });
 
         using (Assert.EnterMultipleScope())
         {
@@ -103,6 +102,42 @@ public class SyncRowsProjectorTests
         }
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Доступ_по_индексу_создаёт_только_запрошенную_строку_и_сохраняет_её_до_смены_списка(bool flat)
+    {
+        var root = BuildRoot();
+        var request = new SyncRowsRequest
+        {
+            Result = Comparison(root),
+            FlatView = flat,
+            Outcomes = new() { [root.SubDirectories[1].Files[0]] = SyncOutcome.Applied },
+        };
+
+        var rows = BuildRows(request);
+        var list = (System.Collections.IList)rows;
+        Assert.That(rows.RealizedCount, Is.Zero);
+        var last = rows[^1];
+        rows.RefreshSubtreeActions();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(last.Name, Is.EqualTo("main.cs"));
+            Assert.That(last.Outcome, Is.EqualTo(SyncOutcome.Applied));
+            Assert.That(list.IndexOf(last), Is.EqualTo(list.Count - 1));
+            Assert.That(list[list.Count - 1], Is.SameAs(last));
+            Assert.That(rows.RealizedCount, Is.EqualTo(1));
+        }
+
+        rows.Replace(null, []);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(list.Contains(last), Is.False);
+            Assert.That(rows, Is.Empty);
+            Assert.That(rows.RealizedCount, Is.Zero);
+        }
+    }
+
     [TestCase(false, ExpectedResult = "src|main.cs")]
     [TestCase(true, ExpectedResult = "src/main.cs")]
     public string Поиск_оставляет_совпавшие_файлы_и_ветку_до_них(bool flat)
@@ -124,13 +159,12 @@ public class SyncRowsProjectorTests
         var root = BuildRoot();
         var docs = root.SubDirectories[0];
 
-        var rows = SyncRowsProjector.Build(
+        var rows = BuildRows(
             new()
             {
                 Result = Comparison(root),
                 Collapsed = [docs],
-            },
-            new RowHost());
+            });
 
         using (Assert.EnterMultipleScope())
         {
@@ -226,9 +260,17 @@ public class SyncRowsProjectorTests
         };
     }
 
+    private static SyncRowList BuildRows(SyncRowsRequest request)
+    {
+        var host = new RowHost();
+        var rows = new SyncRowList(host);
+        rows.Replace(request, SyncRowsProjector.Build(request, host));
+        return rows;
+    }
+
     private static string[] Project(SyncRowsRequest request)
     {
-        return SyncRowsProjector.Build(request, new RowHost()).Select(Label).ToArray();
+        return BuildRows(request).Select(Label).ToArray();
     }
 
     private static string Joined(SyncRowsRequest request)

@@ -31,11 +31,11 @@ internal sealed record SyncRowsRequest
 
 internal static partial class SyncRowsProjector
 {
-    public static List<SyncNodeViewModel> Build(SyncRowsRequest request, ISyncRowHost host)
+    public static List<SyncRowItem> Build(SyncRowsRequest request, ISyncRowHost host)
     {
         return request.FlatView
             ? BuildFlatRows(request, host)
-            : BuildTreeRows(request, host);
+            : BuildTreeRows(request);
     }
 
     internal static IEnumerable<FileComparison> SortFiles(IEnumerable<FileComparison> files, SyncSortField field, bool descending)
@@ -122,7 +122,10 @@ internal static partial class SyncRowsProjector
             matched |= CollectSearchHits(sub, search, hits);
         }
 
-        matched |= dir.Files.Any(file => Matches(file.RelativePath, search));
+        for (var index = 0; !matched && index < dir.Files.Count; index++)
+        {
+            matched = Matches(dir.Files[index].RelativePath, search);
+        }
 
         if (matched || Matches(dir.RelativePath, search))
         {
@@ -199,11 +202,11 @@ internal static partial class SyncRowsProjector
         return (left, right);
     }
 
-    private static List<SyncNodeViewModel> BuildTreeRows(SyncRowsRequest request, ISyncRowHost host)
+    private static List<SyncRowItem> BuildTreeRows(SyncRowsRequest request)
     {
         var root = request.Result.Root;
         var initialCapacity = Math.Max(16, root.SubDirectories.Count + root.Files.Count);
-        var buffer = new List<SyncNodeViewModel>(initialCapacity);
+        var buffer = new List<SyncRowItem>(initialCapacity);
         var search = request.SearchText.Trim();
         HashSet<object>? searchHits = null;
 
@@ -213,7 +216,7 @@ internal static partial class SyncRowsProjector
             CollectSearchHits(root, search, searchHits);
         }
 
-        FlattenDirectory(root, 0, buffer, request, host, searchHits, search);
+        FlattenDirectory(root, 0, buffer, request, searchHits, search);
         return buffer;
     }
 
@@ -225,22 +228,20 @@ internal static partial class SyncRowsProjector
     private static void FlattenDirectory(
         DirectoryComparison dir,
         int indent,
-        List<SyncNodeViewModel> buffer,
+        List<SyncRowItem> buffer,
         SyncRowsRequest request,
-        ISyncRowHost host,
         HashSet<object>? searchHits,
         string search)
     {
-        AddVisibleDirectories(dir, indent, buffer, request, host, searchHits, search);
-        AddVisibleFiles(dir, indent, buffer, request, host, searchHits, search);
+        AddVisibleDirectories(dir, indent, buffer, request, searchHits, search);
+        AddVisibleFiles(dir, indent, buffer, request, searchHits, search);
     }
 
     private static void AddVisibleDirectories(
         DirectoryComparison dir,
         int indent,
-        List<SyncNodeViewModel> buffer,
+        List<SyncRowItem> buffer,
         SyncRowsRequest request,
-        ISyncRowHost host,
         HashSet<object>? searchHits,
         string search)
     {
@@ -276,18 +277,12 @@ internal static partial class SyncRowsProjector
         for (var i = 0; i < visible.Count; i++)
         {
             var sub = visible[i];
-            var outcome = request.Outcomes.GetValueOrDefault(sub);
             var expanded = searchHits is not null || !request.Collapsed.Contains(sub);
-            var sizes = request.DirSizeCache?.GetValueOrDefault(sub);
-            buffer.Add(
-                new(sub, indent, expanded, sizes?.Left ?? 0, sizes?.Right ?? 0, host)
-                {
-                    Outcome = outcome,
-                });
+            buffer.Add(new(sub, indent, expanded));
 
             if (expanded)
             {
-                FlattenDirectory(sub, indent + 1, buffer, request, host, searchHits, search);
+                FlattenDirectory(sub, indent + 1, buffer, request, searchHits, search);
             }
         }
     }
@@ -295,9 +290,8 @@ internal static partial class SyncRowsProjector
     private static void AddVisibleFiles(
         DirectoryComparison dir,
         int indent,
-        List<SyncNodeViewModel> buffer,
+        List<SyncRowItem> buffer,
         SyncRowsRequest request,
-        ISyncRowHost host,
         HashSet<object>? searchHits,
         string search)
     {
@@ -333,13 +327,7 @@ internal static partial class SyncRowsProjector
 
         for (var i = 0; i < visible.Count; i++)
         {
-            var file = visible[i];
-            var outcome = request.Outcomes.GetValueOrDefault(file);
-            buffer.Add(
-                new(file, indent, host)
-                {
-                    Outcome = outcome,
-                });
+            buffer.Add(new(visible[i], indent));
         }
     }
 

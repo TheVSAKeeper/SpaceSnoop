@@ -45,9 +45,12 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
     [ObservableProperty]
     private string _searchText = string.Empty;
 
+    [ObservableProperty]
+    private SyncNodeViewModel? _selectedRow;
+
     public event Action? ActionsChanged;
 
-    public RangeObservableCollection<SyncNodeViewModel> Rows { get; } = [];
+    public SyncRowList Rows { get; }
 
     public bool ChatEnabled => _agent.Enabled;
 
@@ -93,6 +96,7 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
         _agent = agent;
         _compareContent = compareContent;
         _askAgent = askAgent;
+        Rows = new(this);
         LoadSettings();
     }
 
@@ -141,11 +145,7 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
 
     public void NotifyActionsChanged()
     {
-        foreach (var row in Rows)
-        {
-            row.RefreshSubtreeAction();
-        }
-
+        Rows.RefreshSubtreeActions();
         ActionsChanged?.Invoke();
     }
 
@@ -209,10 +209,11 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
     internal void Rebuild()
     {
         var result = _result;
+        SelectedRow = null;
 
         if (result is null)
         {
-            Rows.ReplaceAll([]);
+            Rows.Replace(null, []);
             return;
         }
 
@@ -233,7 +234,7 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
             GroupFolders = _operations.GroupFolders,
         };
 
-        Rows.ReplaceAll(SyncRowsProjector.Build(request, this));
+        Rows.Replace(request, SyncRowsProjector.Build(request, this));
     }
 
     private static void ApplyActionRecursive(DirectoryComparison dir, SyncAction action)

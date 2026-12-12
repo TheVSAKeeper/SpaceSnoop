@@ -50,6 +50,7 @@
 
             <ListBox Grid.Row="1"
                      ItemsSource="{Binding Rows.Rows}"
+                     SelectedItem="{Binding Rows.SelectedRow}"
                      Background="Transparent"
                      BorderThickness="0"
                      Margin="0,4,0,0"
