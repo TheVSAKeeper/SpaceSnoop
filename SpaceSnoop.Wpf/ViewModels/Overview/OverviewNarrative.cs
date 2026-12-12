@@ -15,9 +15,9 @@ internal static class OverviewNarrative
             || (comparison is not null && SyncPlanNarrative.HasNetworkDeleteOrOverwrite(comparison, recycleOverwritten));
     }
 
-    internal static string? BuildSyncWarning(IEnumerable<OverviewRowViewModel> rows, bool permanentNetwork)
+    internal static string? BuildSyncWarning(IReadOnlyList<string> affected, bool permanentNetwork)
     {
-        var incomplete = DescribeIncomplete(rows);
+        var incomplete = DescribeIncomplete(affected);
         var network = permanentNetwork
             ? Strings.Format_Overview_Batch_NetworkDelete(SyncPlanNarrative.NetworkDeleteWarning)
             : null;
@@ -55,9 +55,9 @@ internal static class OverviewNarrative
         };
     }
 
-    internal static PlannedActions? SumPlans(IEnumerable<OverviewRowViewModel> rows)
+    internal static PlannedActions? SumPlans(IEnumerable<ComparisonResult?> comparisons)
     {
-        var plans = rows.Select(static row => row.Comparison?.CountPlannedActions()).OfType<PlannedActions>().ToList();
+        var plans = comparisons.Select(static comparison => comparison?.CountPlannedActions()).OfType<PlannedActions>().ToList();
 
         if (plans.Count == 0)
         {
@@ -155,13 +155,8 @@ internal static class OverviewNarrative
         return lines;
     }
 
-    internal static string? DescribeIncomplete(IEnumerable<OverviewRowViewModel> rows)
+    private static string? DescribeIncomplete(IReadOnlyList<string> affected)
     {
-        var affected = rows
-            .Where(static row => row.Comparison?.IncompleteDirectories().Count > 0)
-            .Select(static row => row.Name)
-            .ToList();
-
         if (affected.Count == 0)
         {
             return null;

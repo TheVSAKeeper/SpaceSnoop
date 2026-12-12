@@ -1,5 +1,4 @@
 ﻿using KeepShell.Services;
-using MahApps.Metro.IconPacks;
 using System.Diagnostics;
 
 namespace SpaceSnoop.Wpf.ViewModels.Overview;
@@ -114,15 +113,9 @@ public sealed partial class OverviewBatchViewModel : ObservableObject
             return;
         }
 
-        var request = BuildCompareRequest(row.Profile);
-        var comparison = row.Comparison;
-        var planned = comparison?.CountPlannedActions();
-        var recycleOverwritten = _settings.GetBool(SettingsKeys.SyncRecycleOverwritten, AppDefaults.SyncRecycleOverwrittenDefault);
-        var permanentNetwork = await Task.Run(() => OverviewNarrative.HasNetworkDeleteOrOverwrite(request, comparison, recycleOverwritten), CancellationToken.None);
-        var lines = OverviewNarrative.BuildRowLines(row, planned, permanentNetwork);
+        var accepted = await ConfirmSyncAsync([row], batch: false);
 
-        if (!await ConfirmSyncAsync(Strings.Overview_Batch_SyncOneTitle, lines, planned, OverviewNarrative.BuildSyncWarning([row], permanentNetwork), permanentNetwork)
-            || IsBusy)
+        if (accepted is null)
         {
             return;
         }
@@ -137,7 +130,7 @@ public sealed partial class OverviewBatchViewModel : ObservableObject
                 var stopwatch = Stopwatch.StartNew();
                 _logger.OverviewSyncStarted(1);
 
-                await SyncRowCore(row, request, token, recycleOverwritten, permanentNetwork);
+                await SyncRowCore(row, accepted[row], token);
 
                 stopwatch.Stop();
                 var (synced, failed, skipped) = OverviewNarrative.Tally(row);
@@ -152,19 +145,9 @@ public sealed partial class OverviewBatchViewModel : ObservableObject
     {
         var targets = BatchTargets();
         var excluded = _rows.Rows.Count - targets.Count;
-        var planned = OverviewNarrative.SumPlans(targets);
-        var requests = targets.ToDictionary(row => row, row => (Request: BuildCompareRequest(row.Profile), row.Comparison));
-        var recycleOverwritten = _settings.GetBool(SettingsKeys.SyncRecycleOverwritten, AppDefaults.SyncRecycleOverwrittenDefault);
-        var networkTargets = await Task.Run(
-            () => requests.Where(item => OverviewNarrative.HasNetworkDeleteOrOverwrite(item.Value.Request, item.Value.Comparison, recycleOverwritten))
-                .Select(item => item.Key)
-                .ToHashSet(),
-            CancellationToken.None);
-        var permanentNetwork = networkTargets.Count > 0;
-        var lines = OverviewNarrative.BuildBatchLines(targets.Count, excluded, planned, permanentNetwork);
+        var accepted = await ConfirmSyncAsync(targets, batch: true);
 
-        if (!await ConfirmSyncAsync(Strings.Overview_Batch_SyncAllTitle, lines, planned, OverviewNarrative.BuildSyncWarning(targets, permanentNetwork), permanentNetwork)
-            || IsBusy)
+        if (accepted is null)
         {
             return;
         }
@@ -178,7 +161,7 @@ public sealed partial class OverviewBatchViewModel : ObservableObject
                 var stopwatch = Stopwatch.StartNew();
                 _logger.OverviewSyncStarted(targets.Count);
 
-                await RunRowsAsync(targets, token, (row, rowToken) => SyncRowCore(row, requests[row].Request, rowToken, recycleOverwritten, networkTargets.Contains(row)));
+                await RunRowsAsync(targets, token, (row, rowToken) => SyncRowCore(row, accepted[row], rowToken));
 
                 stopwatch.Stop();
                 var tally = OverviewNarrative.TallySync(targets, excluded);
@@ -317,13 +300,9 @@ public sealed partial class OverviewBatchViewModel : ObservableObject
         _rowCts?.Cancel();
     }
 
-    private async Task SyncRowCore(
-        OverviewRowViewModel row,
-        CompareDirectoriesRequest request,
-        CancellationToken token,
-        bool recycleOverwritten,
-        bool allowPermanentNetworkDelete)
+    private async Task SyncRowCore(OverviewRowViewModel row, ConfirmedSync accepted, CancellationToken token)
     {
+        var (request, recycleOverwritten, allowPermanentNetworkDelete) = accepted;
         var profile = row.Profile;
 
         if (!await TryPreflightAsync(row, token, rowToken => OverviewPipeline.ClassifyForSyncAsync(profile, rowToken)))
@@ -441,31 +420,6 @@ public sealed partial class OverviewBatchViewModel : ObservableObject
         row.Error = note;
         row.Status = OverviewRunStatus.Skipped;
         _logger.OverviewRowSkipped(row.Name);
-    }
-
-    private async Task<bool> ConfirmSyncAsync(
-        string title,
-        IReadOnlyList<ConfirmLine> lines,
-        PlannedActions? planned,
-        string? warning = null,
-        bool permanentNetwork = false)
-    {
-        var destructive = permanentNetwork || planned is null || (planned.Deletes + planned.DirDeletes) > 0;
-
-        var confirm = new ConfirmDialogViewModel(
-            title,
-            PackIconLucideKind.ArrowRightLeft,
-            lines,
-            [
-                new(Strings.Settings_Storage_Cancel, ConfirmChoiceKind.Dismissive),
-                new(Strings.Settings_Option_Git_Keep, destructive ? ConfirmChoiceKind.Destructive : ConfirmChoiceKind.Primary),
-            ])
-        {
-            Summary = planned is null ? null : SyncPlanNarrative.DescribePlanVolume(planned, permanentNetwork),
-            Warning = warning,
-        };
-
-        return await _dialogs.ShowAsync(confirm);
     }
 
     private List<OverviewRowViewModel> BatchTargets()
