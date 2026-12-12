@@ -234,186 +234,184 @@
     </UserControl.Resources>
 
     <Grid>
-        <ScrollViewer x:Name="Scroller"
-                      VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled"
+        <ItemsControl x:Name="Conversation"
+                      Style="{StaticResource ItemsControl.Virtualized}"
+                      ItemsSource="{Binding Messages}"
                       Padding="0,0,0,8"
                       Visibility="{Binding HasMessages, Converter={StaticResource BoolToVisibility}}"
-                      ScrollChanged="OnScrollChanged">
-            <ItemsControl ItemsSource="{Binding Messages}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="{x:Type chatvm:ChatMessageViewModel}">
-                        <Grid Margin="16,10,16,2">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
+                      ScrollViewer.ScrollChanged="OnScrollChanged">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type chatvm:ChatMessageViewModel}">
+                    <Grid Margin="16,10,16,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
 
-                            <Border Grid.Column="0"
-                                    Style="{StaticResource Chat.Avatar}">
-                                <icons:VectorIcon Style="{StaticResource Chat.AvatarIcon}" />
-                            </Border>
+                        <Border Grid.Column="0"
+                                Style="{StaticResource Chat.Avatar}">
+                            <icons:VectorIcon Style="{StaticResource Chat.AvatarIcon}" />
+                        </Border>
 
-                            <Border Grid.Column="1"
-                                    Style="{StaticResource Chat.Bubble}">
-                                <StackPanel>
-                                    <Grid Margin="0,0,0,4">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="1"
+                                Style="{StaticResource Chat.Bubble}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
 
-                                        <TextBlock Grid.Column="0"
-                                                   Style="{StaticResource Chat.BubbleRole}"
-                                                   Text="{Binding AuthorName}" />
+                                    <TextBlock Grid.Column="0"
+                                               Style="{StaticResource Chat.BubbleRole}"
+                                               Text="{Binding AuthorName}" />
 
-                                        <StackPanel Grid.Column="1"
-                                                    Orientation="Horizontal">
-                                            <Button Style="{StaticResource Chat.MessageAction}"
-                                                    Command="{Binding DataContext.CopyMessageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                    CommandParameter="{Binding}"
-                                                    ToolTip="{x:Static l:Strings.Chat_Transcript_Copy}"
-                                                    AutomationProperties.Name="{x:Static l:Strings.Chat_Transcript_Copy}"
-                                                    Visibility="{Binding HasText, Converter={StaticResource BoolToVisibility}}">
-                                                <icons:VectorIcon Style="{StaticResource Chat.ActionIcon}"
-                                                                          Glyph="{x:Static icons:IconKind.Copy}" />
-                                            </Button>
+                                    <StackPanel Grid.Column="1"
+                                                Orientation="Horizontal">
+                                        <Button Style="{StaticResource Chat.MessageAction}"
+                                                Command="{Binding DataContext.CopyMessageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                ToolTip="{x:Static l:Strings.Chat_Transcript_Copy}"
+                                                AutomationProperties.Name="{x:Static l:Strings.Chat_Transcript_Copy}"
+                                                Visibility="{Binding HasText, Converter={StaticResource BoolToVisibility}}">
+                                            <icons:VectorIcon Style="{StaticResource Chat.ActionIcon}"
+                                                                      Glyph="{x:Static icons:IconKind.Copy}" />
+                                        </Button>
 
-                                            <Button Style="{StaticResource Chat.MessageAction}"
-                                                    Command="{Binding DataContext.RewindToCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                    CommandParameter="{Binding}"
-                                                    ToolTip="{x:Static l:Strings.Chat_Transcript_RewindTip}"
-                                                    AutomationProperties.Name="{x:Static l:Strings.Chat_Transcript_RewindName}"
-                                                    Visibility="{Binding CanRewind, Converter={StaticResource BoolToVisibility}}">
-                                                <icons:VectorIcon Style="{StaticResource Chat.ActionIcon}"
-                                                                          Glyph="{x:Static icons:IconKind.Undo2}" />
-                                            </Button>
+                                        <Button Style="{StaticResource Chat.MessageAction}"
+                                                Command="{Binding DataContext.RewindToCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                ToolTip="{x:Static l:Strings.Chat_Transcript_RewindTip}"
+                                                AutomationProperties.Name="{x:Static l:Strings.Chat_Transcript_RewindName}"
+                                                Visibility="{Binding CanRewind, Converter={StaticResource BoolToVisibility}}">
+                                            <icons:VectorIcon Style="{StaticResource Chat.ActionIcon}"
+                                                                      Glyph="{x:Static icons:IconKind.Undo2}" />
+                                        </Button>
 
-                                            <Button Style="{StaticResource Chat.MessageAction}"
-                                                    Command="{Binding DataContext.OpenTranscriptCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                    CommandParameter="{Binding}"
-                                                    ToolTip="{x:Static l:Strings.Chat_Transcript_ShowTurnTip}"
-                                                    AutomationProperties.Name="{x:Static l:Strings.Chat_Transcript_ShowTurnName}"
-                                                    Visibility="{Binding HasTranscript, Converter={StaticResource BoolToVisibility}}">
-                                                <icons:VectorIcon Style="{StaticResource Chat.ActionIcon}"
-                                                                          Glyph="{x:Static icons:IconKind.FileText}" />
-                                            </Button>
+                                        <Button Style="{StaticResource Chat.MessageAction}"
+                                                Command="{Binding DataContext.OpenTranscriptCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                ToolTip="{x:Static l:Strings.Chat_Transcript_ShowTurnTip}"
+                                                AutomationProperties.Name="{x:Static l:Strings.Chat_Transcript_ShowTurnName}"
+                                                Visibility="{Binding HasTranscript, Converter={StaticResource BoolToVisibility}}">
+                                            <icons:VectorIcon Style="{StaticResource Chat.ActionIcon}"
+                                                                      Glyph="{x:Static icons:IconKind.FileText}" />
+                                        </Button>
 
-                                            <Button Style="{StaticResource Chat.MessageAction}"
-                                                    Command="{Binding DataContext.RetryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                    CommandParameter="{Binding}"
-                                                    ToolTip="{x:Static l:Strings.Chat_Transcript_Retry}"
-                                                    AutomationProperties.Name="{x:Static l:Strings.Chat_Transcript_Retry}"
-                                                    Visibility="{Binding CanRetry, Converter={StaticResource BoolToVisibility}}">
-                                                <icons:VectorIcon Style="{StaticResource Chat.ActionIcon}"
-                                                                          Glyph="{x:Static icons:IconKind.RotateCcw}" />
-                                            </Button>
-                                        </StackPanel>
-                                    </Grid>
-
-                                    <TextBox Style="{StaticResource Chat.BubbleText}"
-                                             Text="{Binding Text, Mode=OneWay}" />
-
-                                    <RichTextBox Style="{StaticResource Chat.BubbleMarkdown}"
-                                                 behaviors:MarkdownText.Source="{Binding Text}" />
-
-                                    <StackPanel Orientation="Horizontal"
-                                                Margin="0,6,0,0"
-                                                Visibility="{Binding ShowStatus, Converter={StaticResource BoolToVisibility}}">
-                                        <Ellipse Width="7"
-                                                 Height="7"
-                                                 VerticalAlignment="Center"
-                                                 Margin="0,0,8,0"
-                                                 Fill="{DynamicResource Accent.Primary}">
-                                            <Ellipse.Style>
-                                                <Style TargetType="Ellipse">
-                                                    <Style.Triggers>
-                                                        <MultiDataTrigger>
-                                                            <MultiDataTrigger.Conditions>
-                                                                <Condition Binding="{Binding ShowStatus}"
-                                                                           Value="True" />
-                                                                <Condition
-                                                                    Binding="{Binding Enabled, Source={x:Static viewBehaviors:SystemAnimations.Current}}"
-                                                                    Value="True" />
-                                                            </MultiDataTrigger.Conditions>
-                                                            <MultiDataTrigger.EnterActions>
-                                                                <BeginStoryboard x:Name="ChatStatusBeat">
-                                                                    <Storyboard>
-                                                                        <DoubleAnimation
-                                                                            Storyboard.TargetProperty="Opacity"
-                                                                            From="1"
-                                                                            To="0.2"
-                                                                            Duration="0:0:0.7"
-                                                                            AutoReverse="True"
-                                                                            RepeatBehavior="Forever" />
-                                                                    </Storyboard>
-                                                                </BeginStoryboard>
-                                                            </MultiDataTrigger.EnterActions>
-                                                            <MultiDataTrigger.ExitActions>
-                                                                <StopStoryboard BeginStoryboardName="ChatStatusBeat" />
-                                                            </MultiDataTrigger.ExitActions>
-                                                        </MultiDataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Ellipse.Style>
-                                        </Ellipse>
-                                        <TextBlock Style="{StaticResource TextBlock.Subtle}"
-                                                   FontSize="{DynamicResource Font.Size.S}"
-                                                   VerticalAlignment="Center"
-                                                   Text="{Binding StatusText}" />
+                                        <Button Style="{StaticResource Chat.MessageAction}"
+                                                Command="{Binding DataContext.RetryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                ToolTip="{x:Static l:Strings.Chat_Transcript_Retry}"
+                                                AutomationProperties.Name="{x:Static l:Strings.Chat_Transcript_Retry}"
+                                                Visibility="{Binding CanRetry, Converter={StaticResource BoolToVisibility}}">
+                                            <icons:VectorIcon Style="{StaticResource Chat.ActionIcon}"
+                                                                      Glyph="{x:Static icons:IconKind.RotateCcw}" />
+                                        </Button>
                                     </StackPanel>
+                                </Grid>
 
-                                    <ItemsControl ItemsSource="{Binding ToolBadges}"
-                                                  Margin="0,8,0,0">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <WrapPanel />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate DataType="{x:Type chatvm:ChatToolBadge}">
-                                                <Border Style="{StaticResource Chat.ToolBadge}"
-                                                        ToolTip="{Binding Hint}"
-                                                        Margin="0,0,6,6">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <icons:VectorIcon
-                                                            Style="{StaticResource Chat.ToolBadgeIcon}" />
-                                                        <TextBlock Text="{Binding Label}"
-                                                                   FontSize="{DynamicResource Font.Size.Caption}" />
-                                                    </StackPanel>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
+                                <TextBox Style="{StaticResource Chat.BubbleText}"
+                                         Text="{Binding Text, Mode=OneWay}" />
 
+                                <RichTextBox Style="{StaticResource Chat.BubbleMarkdown}"
+                                             behaviors:MarkdownText.Source="{Binding Text}" />
+
+                                <StackPanel Orientation="Horizontal"
+                                            Margin="0,6,0,0"
+                                            Visibility="{Binding ShowStatus, Converter={StaticResource BoolToVisibility}}">
+                                    <Ellipse Width="7"
+                                             Height="7"
+                                             VerticalAlignment="Center"
+                                             Margin="0,0,8,0"
+                                             Fill="{DynamicResource Accent.Primary}">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Style.Triggers>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding ShowStatus}"
+                                                                       Value="True" />
+                                                            <Condition
+                                                                Binding="{Binding Enabled, Source={x:Static viewBehaviors:SystemAnimations.Current}}"
+                                                                Value="True" />
+                                                        </MultiDataTrigger.Conditions>
+                                                        <MultiDataTrigger.EnterActions>
+                                                            <BeginStoryboard x:Name="ChatStatusBeat">
+                                                                <Storyboard>
+                                                                    <DoubleAnimation
+                                                                        Storyboard.TargetProperty="Opacity"
+                                                                        From="1"
+                                                                        To="0.2"
+                                                                        Duration="0:0:0.7"
+                                                                        AutoReverse="True"
+                                                                        RepeatBehavior="Forever" />
+                                                                </Storyboard>
+                                                            </BeginStoryboard>
+                                                        </MultiDataTrigger.EnterActions>
+                                                        <MultiDataTrigger.ExitActions>
+                                                            <StopStoryboard BeginStoryboardName="ChatStatusBeat" />
+                                                        </MultiDataTrigger.ExitActions>
+                                                    </MultiDataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
                                     <TextBlock Style="{StaticResource TextBlock.Subtle}"
                                                FontSize="{DynamicResource Font.Size.S}"
-                                               Foreground="{DynamicResource State.WarningText}"
-                                               Margin="0,8,0,0"
-                                               Text="{x:Static l:Strings.Chat_Transcript_Cancelled}"
-                                               Visibility="{Binding IsCancelled, Converter={StaticResource BoolToVisibility}}" />
-
-                                    <TextBlock Style="{StaticResource TextBlock.Subtle}"
-                                               FontSize="{DynamicResource Font.Size.S}"
-                                               Foreground="{DynamicResource State.WarningText}"
-                                               TextWrapping="Wrap"
-                                               Margin="0,8,0,0"
-                                               Text="{x:Static l:Strings.Chat_Transcript_Truncated}"
-                                               Visibility="{Binding LooksTruncated, Converter={StaticResource BoolToVisibility}}" />
-
-                                    <TextBlock Style="{StaticResource TextBlock.Subtle}"
-                                               FontSize="{DynamicResource Font.Size.Caption}"
-                                               Foreground="{DynamicResource Fg.Muted}"
-                                               Margin="0,8,0,0"
-                                               Text="{Binding UsageText}"
-                                               Visibility="{Binding HasUsage, Converter={StaticResource BoolToVisibility}}" />
+                                               VerticalAlignment="Center"
+                                               Text="{Binding StatusText}" />
                                 </StackPanel>
-                            </Border>
-                        </Grid>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </ScrollViewer>
+
+                                <ItemsControl ItemsSource="{Binding ToolBadges}"
+                                              Margin="0,8,0,0">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type chatvm:ChatToolBadge}">
+                                            <Border Style="{StaticResource Chat.ToolBadge}"
+                                                    ToolTip="{Binding Hint}"
+                                                    Margin="0,0,6,6">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <icons:VectorIcon
+                                                        Style="{StaticResource Chat.ToolBadgeIcon}" />
+                                                    <TextBlock Text="{Binding Label}"
+                                                               FontSize="{DynamicResource Font.Size.Caption}" />
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <TextBlock Style="{StaticResource TextBlock.Subtle}"
+                                           FontSize="{DynamicResource Font.Size.S}"
+                                           Foreground="{DynamicResource State.WarningText}"
+                                           Margin="0,8,0,0"
+                                           Text="{x:Static l:Strings.Chat_Transcript_Cancelled}"
+                                           Visibility="{Binding IsCancelled, Converter={StaticResource BoolToVisibility}}" />
+
+                                <TextBlock Style="{StaticResource TextBlock.Subtle}"
+                                           FontSize="{DynamicResource Font.Size.S}"
+                                           Foreground="{DynamicResource State.WarningText}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,8,0,0"
+                                           Text="{x:Static l:Strings.Chat_Transcript_Truncated}"
+                                           Visibility="{Binding LooksTruncated, Converter={StaticResource BoolToVisibility}}" />
+
+                                <TextBlock Style="{StaticResource TextBlock.Subtle}"
+                                           FontSize="{DynamicResource Font.Size.Caption}"
+                                           Foreground="{DynamicResource Fg.Muted}"
+                                           Margin="0,8,0,0"
+                                           Text="{Binding UsageText}"
+                                           Visibility="{Binding HasUsage, Converter={StaticResource BoolToVisibility}}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
 
         <StackPanel VerticalAlignment="Center"
                     HorizontalAlignment="Center"
