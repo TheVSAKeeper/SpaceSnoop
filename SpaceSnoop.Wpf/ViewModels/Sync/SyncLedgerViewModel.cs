@@ -22,7 +22,7 @@ public sealed class SyncLedgerViewModel : ObservableObject
 
     public bool HasResult => _result is not null;
 
-    public bool SyncIsPrimary => HasActionableChanges();
+    public bool SyncIsPrimary => _planState.IsExecutable && _plan.Total > 0;
 
     public int IdenticalCount => _stats[ComparisonStatus.Identical];
 
@@ -114,6 +114,8 @@ public sealed class SyncLedgerViewModel : ObservableObject
 
     internal int Total { get; private set; }
 
+    internal bool HasPending { get; private set; }
+
     internal PlannedActions CurrentPlan => _result?.CountPlannedActions() ?? PlannedActions.Empty;
 
     private NewerSide EffectiveNewerSide => SyncPlanNarrative.CombineNewer(_freshness.Verdict, _git.GitInSync, _git.GitNewerSign);
@@ -143,16 +145,12 @@ public sealed class SyncLedgerViewModel : ObservableObject
     {
         _result = result;
         _hashesCompared = hashesCompared;
-        _free = default;
-        _freeVersion++;
 
         if (result is null)
         {
             _stats = SyncPlanNarrative.NewZeroStats();
             _dirStats = SyncPlanNarrative.NewZeroStats();
             _freshness = default;
-            _plan = PlannedActions.Empty;
-            _permanentNetwork = false;
             Total = 0;
         }
         else
@@ -162,13 +160,17 @@ public sealed class SyncLedgerViewModel : ObservableObject
             _stats = stats;
             _dirStats = result.GetDirectoryStatistics();
             _freshness = SyncFreshness.Compute(result.Root);
-            _plan = result.CountPlannedActions();
-            _permanentNetwork = SyncPlanNarrative.HasUncDeleteOrOverwrite(result, false);
             Total = stats.Values.Sum();
-            RefreshFreeSpace(result, _plan);
         }
 
+        UpdatePlan();
         NotifyLedgerChanged();
+    }
+
+    internal void RefreshActions()
+    {
+        UpdatePlan();
+        NotifyPlanChanged();
     }
 
     internal void RefreshAfterSync(IReadOnlyDictionary<object, SyncOutcome> outcomes)
@@ -183,6 +185,7 @@ public sealed class SyncLedgerViewModel : ObservableObject
         _dirStats = dirs;
         Total = files.Values.Sum();
         _freshness = default;
+        HasPending = _result.HasPendingResolution();
         _plan = PlannedActions.Empty;
         _free = default;
         _freeVersion++;
@@ -249,9 +252,27 @@ public sealed class SyncLedgerViewModel : ObservableObject
         return (dialog, permanentNetwork);
     }
 
+    private void UpdatePlan()
+    {
+        _free = default;
+        _freeVersion++;
+        if (_result is null)
+        {
+            HasPending = false;
+            _plan = PlannedActions.Empty;
+            _permanentNetwork = false;
+            return;
+        }
+
+        _plan = _result.CountPlannedActions(out var pending);
+        HasPending = pending;
+        _permanentNetwork = SyncIsDestructive && SyncPlanNarrative.HasUncDeleteOrOverwrite(_result, false);
+        RefreshFreeSpace(_result, _plan);
+    }
+
     private void RefreshFreeSpace(ComparisonResult result, PlannedActions plan)
     {
-        var version = ++_freeVersion;
+        var version = _freeVersion;
         var scheduler = SynchronizationContext.Current is null ? TaskScheduler.Default : TaskScheduler.FromCurrentSynchronizationContext();
 
         _ = ReadFreeAsync(result, plan)
@@ -270,6 +291,11 @@ public sealed class SyncLedgerViewModel : ObservableObject
                 CancellationToken.None,
                 TaskContinuationOptions.OnlyOnRanToCompletion,
                 scheduler);
+
+        if (!SyncIsDestructive)
+        {
+            return;
+        }
 
         _ = Task.Run(() => SyncPlanNarrative.HasNetworkDeleteOrOverwrite(result, false))
             .ContinueWith(
@@ -369,8 +395,14 @@ public sealed class SyncLedgerViewModel : ObservableObject
         OnPropertyChanged(nameof(ConflictFraction));
         OnPropertyChanged(nameof(HasConflicts));
         OnPropertyChanged(nameof(CompositionHint));
-        OnPropertyChanged(nameof(SyncIsDestructive));
         OnPropertyChanged(nameof(CompareCommandHint));
+        NotifyNewerBadgeChanged();
+        NotifyPlanChanged();
+    }
+
+    private void NotifyPlanChanged()
+    {
+        OnPropertyChanged(nameof(SyncIsDestructive));
         OnPropertyChanged(nameof(SyncCommandHint));
         OnPropertyChanged(nameof(HasPlanVolume));
         OnPropertyChanged(nameof(HasPlanCopy));
@@ -378,7 +410,6 @@ public sealed class SyncLedgerViewModel : ObservableObject
         OnPropertyChanged(nameof(PlanCopyText));
         OnPropertyChanged(nameof(PlanTrashText));
         OnPropertyChanged(nameof(PlanVolumeHint));
-        NotifyNewerBadgeChanged();
         OnPropertyChanged(nameof(SyncIsPrimary));
     }
 

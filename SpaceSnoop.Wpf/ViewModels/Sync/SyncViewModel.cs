@@ -192,7 +192,6 @@ public sealed partial class SyncViewModel : ObservableObject, IPageHeader, IPage
             case SyncComparisonChange.Applied:
                 Rows.Update(Operations.Result, Operations.Outcomes, Operations.DirSizeCache);
                 Ledger.RefreshAfterSync(Operations.Outcomes);
-                Operations.RefreshPending();
                 UpdateSummaryText();
                 break;
         }
@@ -235,12 +234,11 @@ public sealed partial class SyncViewModel : ObservableObject, IPageHeader, IPage
     private void OnActionsChanged()
     {
         Export.ExportComparisonCommand.Cancel();
-        UpdateSummary();
+        Ledger.RefreshActions();
     }
 
     private void UpdateSummary()
     {
-        Operations.RefreshPending();
         Ledger.Update(Operations.Result, Operations.HashesCompared);
 
         UpdateSummaryText();

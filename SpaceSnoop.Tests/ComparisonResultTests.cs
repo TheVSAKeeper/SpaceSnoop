@@ -463,8 +463,9 @@ public class ComparisonResultTests
         }
     }
 
-    [Test]
-    public void CountPlannedActions_CountsBytesInsideDeletedDirectory()
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Удаление_каталога_учитывает_размер_и_нерешённые_действия_внутри(bool pending)
     {
         var root = new DirectoryComparison("root", "");
         root.Files.Add(
@@ -502,10 +503,17 @@ public class ComparisonResultTests
 
         var result = new ComparisonResult("C:\\Left", "C:\\Right", root);
         result.ApplyMode(SyncMode.LeftToRight, true);
-        var planned = result.CountPlannedActions();
+        if (pending)
+        {
+            deeper.Files[0].Action = SyncAction.None;
+        }
+
+        var planned = result.CountPlannedActions(out var hasPending);
 
         using (Assert.EnterMultipleScope())
         {
+            Assert.That(hasPending, Is.EqualTo(pending));
+            Assert.That(hasPending, Is.EqualTo(result.HasPendingResolution()));
             Assert.That(planned.NewCopies, Is.EqualTo(1));
             Assert.That(planned.Deletes, Is.Zero);
             Assert.That(planned.DirDeletes, Is.EqualTo(1));

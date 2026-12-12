@@ -143,19 +143,19 @@ internal static partial class SyncPlanNarrative
         Func<string, bool> probe,
         bool isDefaultProbe)
     {
-        var dirLeft = CombineBase(leftBase, dir.RelativePath);
-        var dirRight = CombineBase(rightBase, dir.RelativePath);
+        string? dirLeft = null;
+        string? dirRight = null;
 
         foreach (var file in dir.Files)
         {
             if ((file.Action == SyncAction.DeleteLeft || (recycleOverwritten && file.Action == SyncAction.CopyToLeft && file.Status == ComparisonStatus.Modified))
-                && (leftNoBin || !SupportsChild(dirLeft, Path.Combine(leftBase, file.RelativePath), cache, probe, isDefaultProbe)))
+                && (leftNoBin || !SupportsChild(dirLeft ??= CombineBase(leftBase, dir.RelativePath), Path.Combine(leftBase, file.RelativePath), cache, probe, isDefaultProbe)))
             {
                 return true;
             }
 
             if ((file.Action == SyncAction.DeleteRight || (recycleOverwritten && file.Action == SyncAction.CopyToRight && file.Status == ComparisonStatus.Modified))
-                && (rightNoBin || !SupportsChild(dirRight, Path.Combine(rightBase, file.RelativePath), cache, probe, isDefaultProbe)))
+                && (rightNoBin || !SupportsChild(dirRight ??= CombineBase(rightBase, dir.RelativePath), Path.Combine(rightBase, file.RelativePath), cache, probe, isDefaultProbe)))
             {
                 return true;
             }

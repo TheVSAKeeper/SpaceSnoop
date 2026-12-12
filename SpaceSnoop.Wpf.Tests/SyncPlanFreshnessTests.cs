@@ -112,6 +112,15 @@ public class SyncPlanFreshnessTests
         await page.Rows.PendingRebuild;
         var resets = 0;
         page.Rows.Rows.CollectionChanged += (_, _) => resets++;
+        var statisticsChanges = 0;
+        page.Ledger.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(page.Ledger.ModifiedCount))
+            {
+                statisticsChanges++;
+            }
+        };
+
         var selected = page.Rows.Rows.Single(x => x.Name == "b.txt");
         page.Rows.SelectedRow = selected;
 
@@ -121,6 +130,7 @@ public class SyncPlanFreshnessTests
         Assert.That(page.Rows.SelectedRow, Is.SameAs(selected));
         Assert.That(selected.Action, Is.EqualTo(SyncAction.DeleteRight));
         Assert.That(page.Ledger.SyncIsDestructive, Is.True);
+        Assert.That(statisticsChanges, Is.Zero);
 
         page.Setup.SelectedModeIndex = 2;
         await page.Rows.PendingRebuild;
@@ -133,6 +143,12 @@ public class SyncPlanFreshnessTests
         Assert.That(resets, Is.EqualTo(1));
         Assert.That(page.Operations.HasPending, Is.False);
         Assert.That(page.Operations.SyncCommand.CanExecute(null), Is.True);
+        Assert.That(statisticsChanges, Is.EqualTo(1));
+
+        page.Rows.Rows.Single(x => x.Name == "b.txt").SkipCommand.Execute(null);
+        Assert.That(page.Ledger.SyncIsPrimary, Is.False);
+        Assert.That(page.Operations.SyncCommand.CanExecute(null), Is.False);
+        Assert.That(statisticsChanges, Is.EqualTo(1));
     }
 
     [Test]

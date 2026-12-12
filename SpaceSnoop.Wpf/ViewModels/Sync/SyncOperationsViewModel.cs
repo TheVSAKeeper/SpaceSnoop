@@ -85,6 +85,7 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
 
     public void NotifyPlanChanged()
     {
+        HasPending = _ledger.HasPending;
         SyncCommand.NotifyCanExecuteChanged();
         HashCommand.NotifyCanExecuteChanged();
     }
@@ -113,11 +114,6 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
         {
             ClearComparison();
         }
-    }
-
-    internal void RefreshPending()
-    {
-        HasPending = Result?.HasPendingResolution() ?? false;
     }
 
     internal void ClearComparison()
@@ -385,7 +381,7 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
             && Result is not null
             && _planState.IsExecutable
             && !HasPending
-            && _ledger.HasActionableChanges();
+            && _ledger.SyncIsPrimary;
     }
 
     [RelayCommand(CanExecute = nameof(HasPending))]

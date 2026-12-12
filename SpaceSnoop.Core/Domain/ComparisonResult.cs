@@ -65,8 +65,14 @@ public sealed class ComparisonResult(string leftPath, string rightPath, Director
 
     public PlannedActions CountPlannedActions()
     {
+        return CountPlannedActions(out _);
+    }
+
+    internal PlannedActions CountPlannedActions(out bool hasPending)
+    {
         var tally = new PlanTally();
         CountPlannedRecursive(Root, tally);
+        hasPending = tally.HasPending;
 
         return new(tally.NewCopies, tally.ModifiedCopies, tally.Deletes, tally.DirCopies, tally.DirDeletes)
         {
@@ -101,6 +107,7 @@ public sealed class ComparisonResult(string leftPath, string rightPath, Director
 
     private static void AddFilePlan(FileComparison file, PlanTally tally)
     {
+        tally.HasPending |= NeedsResolution(file);
         if (file.Action is SyncAction.CopyToRight or SyncAction.CopyToLeft)
         {
             tally.AddCopy(file);
@@ -143,8 +150,13 @@ public sealed class ComparisonResult(string leftPath, string rightPath, Director
 
     private static bool HasPendingResolutionRecursive(DirectoryComparison dir)
     {
-        return dir.Files.Any(x => x.Status != ComparisonStatus.Identical && x.Action == SyncAction.None)
+        return dir.Files.Any(NeedsResolution)
             || dir.SubDirectories.Any(HasPendingResolutionRecursive);
+    }
+
+    private static bool NeedsResolution(FileComparison file)
+    {
+        return file.Status != ComparisonStatus.Identical && file.Action == SyncAction.None;
     }
 
     private static int ResolveAllConflictsRecursive(DirectoryComparison dir, SyncAction action)
@@ -394,6 +406,7 @@ public sealed class ComparisonResult(string leftPath, string rightPath, Director
 
     private sealed class PlanTally
     {
+        public bool HasPending { get; set; }
         public int NewCopies { get; private set; }
         public int ModifiedCopies { get; private set; }
         public int Deletes { get; private set; }
@@ -445,6 +458,7 @@ public sealed class ComparisonResult(string leftPath, string rightPath, Director
 
         public void AddSubtreeFileBytes(SyncAction action, FileComparison file)
         {
+            HasPending |= NeedsResolution(file);
             DeleteDirBytes += SideBytes(action, file);
         }
 
