@@ -2,6 +2,8 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:SpaceSnoop.Wpf.ViewModels.Settings"
+             xmlns:l="clr-namespace:SpaceSnoop.Wpf.Localization"
+             xmlns:iconPacks="http://metro.mahapps.com/winfx/xaml/iconpacks"
              xmlns:settings="clr-namespace:SpaceSnoop.Wpf.Views.Settings"
              xmlns:keepshell="https://schemas.keepshell.dev/wpf"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -20,6 +22,8 @@
             <Style x:Key="SectionScroll"
                    TargetType="ScrollViewer"
                    BasedOn="{StaticResource {x:Type ScrollViewer}}">
+                <Setter Property="AutomationProperties.Name"
+                        Value="{Binding Sections.Selected.Title}" />
                 <Setter Property="VerticalScrollBarVisibility"
                         Value="Auto" />
                 <Setter Property="HorizontalScrollBarVisibility"
@@ -37,19 +41,127 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <Grid>
+    <Grid SizeChanged="OnAreaSizeChanged">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*"
                               MaxWidth="{StaticResource Setting.ContentWidth}" />
         </Grid.ColumnDefinitions>
 
-        <keepshell:SettingsRail Sections="{Binding Sections}" />
+        <keepshell:SettingsRail x:Name="Rail"
+                                Grid.RowSpan="2"
+                                Sections="{Binding Sections}">
+            <keepshell:SettingsRail.Style>
+                <Style TargetType="keepshell:SettingsRail">
+                    <Setter Property="NavWidth" Value="320" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding FontSize, RelativeSource={RelativeSource Self}, Converter={StaticResource IsLessThan}, ConverterParameter=18}"
+                                     Value="True">
+                            <Setter Property="NavWidth" Value="264" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding FontSize, RelativeSource={RelativeSource Self}, Converter={StaticResource IsLessThan}, ConverterParameter=15}"
+                                     Value="True">
+                            <Setter Property="NavWidth" Value="220" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </keepshell:SettingsRail.Style>
+        </keepshell:SettingsRail>
+
+        <Grid Grid.Column="1"
+              Margin="0,0,0,8">
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Visibility, ElementName=Rail}" Value="Collapsed">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="1.25*" />
+            </Grid.ColumnDefinitions>
+
+            <Grid>
+                <TextBox x:Name="SectionSearch"
+                         Style="{StaticResource TextBox.IconField}"
+                         Tag="{x:Static iconPacks:PackIconLucideKind.Search}"
+                         AutomationProperties.Name="{x:Static l:Strings.Settings_Navigation_Search}"
+                         Text="{Binding SearchText, ElementName=Rail, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <TextBlock Text="{x:Static l:Strings.Settings_Navigation_Search}"
+                           Margin="36,0,8,0"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource Fg.Muted}"
+                           IsHitTestVisible="False"
+                           Visibility="{Binding Text, ElementName=SectionSearch, Converter={StaticResource NullToVisibility}, ConverterParameter=Inverse}" />
+            </Grid>
+            <Button Grid.Column="1"
+                    Margin="4,0,0,0"
+                    Style="{StaticResource Button.Icon}"
+                    AutomationProperties.Name="{x:Static l:Strings.Settings_Navigation_Clear}"
+                    ToolTip="{x:Static l:Strings.Settings_Navigation_Clear}"
+                    Visibility="{Binding Text, ElementName=SectionSearch, Converter={StaticResource NullToVisibility}}"
+                    Click="OnClearSearch">
+                <keepshell:VectorIcon Glyph="{x:Static keepshell:IconKind.X}" Width="16" Height="16" />
+            </Button>
+            <ComboBox x:Name="SectionPicker"
+                      Grid.Column="2"
+                      Margin="8,0,0,0"
+                      Style="{StaticResource ComboBox.Form}"
+                      AutomationProperties.Name="{x:Static l:Strings.Settings_Navigation_Section}"
+                      DisplayMemberPath="Title"
+                      IsSynchronizedWithCurrentItem="False"
+                      SelectionChanged="OnSectionPicked"
+                      Visibility="{Binding Sections.NoMatches, Converter={StaticResource InverseBoolToVisibility}}" />
+            <TextBlock Grid.Column="2"
+                       VerticalAlignment="Center"
+                       Margin="8,0,0,0"
+                       Style="{StaticResource TextBlock.Subtle}"
+                       Text="{x:Static l:Strings.Settings_Navigation_NoMatches}"
+                       TextWrapping="Wrap"
+                       Visibility="{Binding Sections.NoMatches, Converter={StaticResource BoolToVisibility}}" />
+
+            <ComboBox x:Name="SubsectionPicker"
+                      Grid.Row="1"
+                      Grid.ColumnSpan="3"
+                      Margin="0,6,0,0"
+                      Style="{StaticResource ComboBox.Form}"
+                      AutomationProperties.Name="{x:Static l:Strings.Settings_Navigation_Subsection}"
+                      DisplayMemberPath="Title"
+                      IsSynchronizedWithCurrentItem="False"
+                      ItemsSource="{Binding Sections.Selected.Children}"
+                      SelectedItem="{Binding Sections.SelectedChild, Mode=OneWay}"
+                      SelectionChanged="OnSubsectionPicked"
+                      Visibility="{Binding Sections.Selected.HasChildren, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
+        </Grid>
 
         <Grid x:Name="CardHost"
+              Grid.Row="1"
               Grid.Column="1"
-              Margin="16,0,0,0"
               ScrollViewer.ScrollChanged="OnCardsScrolled">
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Setter Property="Margin" Value="16,0,0,0" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Visibility, ElementName=Rail}" Value="Collapsed">
+                            <Setter Property="Margin" Value="0" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
             <ScrollViewer Style="{StaticResource SectionScroll}"
                           Visibility="{Binding DataContext.Sections[appearance].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
                 <ContentPresenter Content="{Binding}"

@@ -6,6 +6,23 @@
 
     <conv:IsLessThanConverter x:Key="IsLessThan" />
 
+    <!-- Сохраняем крупный шрифт и ширину рабочей области при раскрытом меню. -->
+    <Style x:Key="Nav.RailItem"
+           TargetType="Button"
+           BasedOn="{StaticResource Nav.RailItem}">
+        <Style.Triggers>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding FontSize, RelativeSource={RelativeSource Self}, Converter={StaticResource IsLessThan}, ConverterParameter=21}"
+                               Value="False" />
+                    <Condition Binding="{Binding HorizontalContentAlignment, RelativeSource={RelativeSource Self}}"
+                               Value="Stretch" />
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Padding" Value="3,6" />
+            </MultiDataTrigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- Полный путь всегда остаётся в TextBox, в том числе для копирования и UI Automation. -->
     <Style x:Key="PathEditor"
            TargetType="TextBox"
