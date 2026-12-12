@@ -17,4 +17,9 @@ public sealed class DeleteProgressDialogFactory(
     {
         return new(items, permanent, monitor, operations, preferences, uiDispatcher, logger, unmark, withoutRecycleBin);
     }
+
+    internal DeleteProgressDialogViewModel CreatePrepared(bool permanent, DeleteRowViewModel[] rows, Action<SpaceBase> unmark)
+    {
+        return new(permanent, rows, monitor, operations, preferences, uiDispatcher, logger, unmark);
+    }
 }

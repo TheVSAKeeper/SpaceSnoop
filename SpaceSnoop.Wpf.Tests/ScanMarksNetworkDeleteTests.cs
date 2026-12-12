@@ -76,6 +76,80 @@ public class ScanMarksNetworkDeleteTests
         }
     }
 
+    [TestCase(nameof(DirectorySpace.AbsolutePath))]
+    [TestCase(nameof(DirectorySpace.TotalSize))]
+    [TestCase(nameof(OperationPreferences.DeleteMode))]
+    public async Task Изменение_условий_во_время_проверки_корзины_отбрасывает_список_удаления(string property)
+    {
+        var originalProbe = ScanMarksViewModel.SupportsRecycleBin;
+        var folder = new MovingFolder(Path.Combine(_root, "before"));
+        folder.Delete();
+        var settings = new MemorySettings();
+        var preferences = new OperationPreferences(settings) { ConfirmBeforeDelete = true, DeleteMode = DeleteMode.RecycleBin };
+        var factory = new ScanNodeFactory(new(settings), new(settings), new FakeShellLauncher());
+        ObservableCollection<ScanNodeViewModel> roots = [factory.CreateRoot(folder, new(), null)];
+        var probed = false;
+        var shown = false;
+        var dialogs = new NoopDialogs(show: _ =>
+        {
+            shown = true;
+            return false;
+        });
+        var marks = new ScanMarksViewModel(
+            dialogs,
+            _services.GetRequiredService<DeleteProgressDialogFactory>(),
+            preferences,
+            NullLogger.Instance,
+            factory,
+            roots,
+            new ScanSummaryViewModel(),
+            new ScanTreemapViewModel(roots),
+            static () => null,
+            static _ => { },
+            static () => { },
+            static () => false,
+            static () => { });
+        marks.RecountMarked();
+        try
+        {
+            ScanMarksViewModel.SupportsRecycleBin = _ =>
+            {
+                switch (property)
+                {
+                    case nameof(DirectorySpace.AbsolutePath):
+                        folder.CurrentPath = Path.Combine(_root, "after");
+                        break;
+                    case nameof(DirectorySpace.TotalSize):
+                        folder.AddFile("new.txt", 1, DateTime.Today, DateTime.Today);
+                        break;
+                    case nameof(OperationPreferences.DeleteMode):
+                        preferences.DeleteMode = DeleteMode.Permanent;
+                        break;
+                    default:
+                        throw new ArgumentOutOfRangeException(nameof(property));
+                }
+
+                probed = true;
+                return true;
+            };
+            await marks.DeleteMarkedCommand.ExecuteAsync(null);
+            Assert.That(probed, Is.True);
+            Assert.That(shown, Is.False);
+            Assert.That(marks.MarkedCount, Is.EqualTo(1));
+        }
+        finally
+        {
+            ScanMarksViewModel.SupportsRecycleBin = originalProbe;
+        }
+    }
+
+    private sealed class MovingFolder(string path) : DirectorySpace(path, null, DateTime.Today, DateTime.Today)
+    {
+        public string CurrentPath { get; set; } = path;
+
+        protected override string GetAbsolutePath() => CurrentPath;
+    }
+
     [Test]
     public async Task Пометка_на_сети_отменяет_автозапуск_диалога_и_показывает_предупреждение_без_корзины()
     {

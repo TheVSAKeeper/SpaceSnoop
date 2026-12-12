@@ -272,21 +272,23 @@ public sealed partial class ScanMarksViewModel : ObservableObject
         }
 
         var probe = SupportsRecycleBin;
-        var withoutRecycleBin = await Task.Run(() =>
-            marked.Where(item => !probe(item.AbsolutePath)).ToHashSet<SpaceBase>(ReferenceEqualityComparer.Instance));
+        var mode = _operations.DeleteMode;
+        var modePermanent = mode == DeleteMode.Permanent;
+        var confirm = _operations.ConfirmBeforeDelete;
+        var rows = await Task.Run(() =>
+            marked.Select(item => new DeleteRowViewModel(item, modePermanent, probe)).ToArray());
 
-        if (!CanDeleteMarked() || !marked.SequenceEqual(ScanTreeEditor.CollectMarked(_roots), ReferenceEqualityComparer.Instance))
+        if (!CanDeleteMarked() || mode != _operations.DeleteMode
+            || !marked.SequenceEqual(ScanTreeEditor.CollectMarked(_roots), ReferenceEqualityComparer.Instance)
+            || rows.Any(row => row.SizeBytes != row.Space.TotalSize || !string.Equals(row.Path, row.Space.AbsolutePath, StringComparison.Ordinal)))
         {
             return;
         }
 
-        var modePermanent = _operations.DeleteMode == DeleteMode.Permanent;
-        var forcedByNetwork = withoutRecycleBin.Count > 0;
-        var permanent = modePermanent || forcedByNetwork;
-        _logger.DeletionRequested(marked.Count, permanent);
-        var dialog = _deleteDialogFactory.Create(marked, modePermanent, UnmarkFromDialog, withoutRecycleBin);
+        var dialog = _deleteDialogFactory.CreatePrepared(modePermanent, rows, UnmarkFromDialog);
+        _logger.DeletionRequested(marked.Count, modePermanent || dialog.ForcedByNetwork);
 
-        if (!_operations.ConfirmBeforeDelete && !forcedByNetwork)
+        if (!confirm && !_operations.ConfirmBeforeDelete && !dialog.ForcedByNetwork)
         {
             dialog.StartCommand.Execute(null);
         }

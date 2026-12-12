@@ -130,6 +130,27 @@ public sealed partial class DeleteProgressDialogViewModel : OperationDialogViewM
         ILogger logger,
         Action<SpaceBase>? unmark = null,
         IReadOnlySet<SpaceBase>? withoutRecycleBin = null)
+        : this(
+            permanent,
+            items.Select(item => new DeleteRowViewModel(item, permanent, withoutRecycleBin?.Contains(item) == true)).ToArray(),
+            monitor,
+            operations,
+            preferences,
+            uiDispatcher,
+            logger,
+            unmark)
+    {
+    }
+
+    internal DeleteProgressDialogViewModel(
+        bool permanent,
+        DeleteRowViewModel[] rows,
+        PerformanceMonitor monitor,
+        PerformanceOperations operations,
+        ShellPreferences preferences,
+        IUiDispatcher uiDispatcher,
+        ILogger logger,
+        Action<SpaceBase>? unmark)
     {
         _basePermanent = permanent;
         _monitor = monitor;
@@ -139,24 +160,17 @@ public sealed partial class DeleteProgressDialogViewModel : OperationDialogViewM
         _logger = logger;
         _unmark = unmark;
 
-        var count = items.Count;
-        var rows = new DeleteRowViewModel[count];
+        var count = rows.Length;
         var widestSizeText = string.Empty;
 
-        for (var i = 0; i < count; i++)
+        foreach (var row in rows)
         {
-            var item = items[i];
-            var isWithoutRecycleBin = withoutRecycleBin?.Contains(item) ?? false;
-            var isRowPermanent = permanent || isWithoutRecycleBin;
-            var row = new DeleteRowViewModel(item, isRowPermanent, isWithoutRecycleBin);
-            rows[i] = row;
-
-            if (isWithoutRecycleBin)
+            if (row.IsWithoutRecycleBin)
             {
                 _networkCount++;
             }
 
-            if (isRowPermanent)
+            if (row.IsPermanent)
             {
                 _permanentCount++;
                 _permanentBytes += row.SizeBytes;

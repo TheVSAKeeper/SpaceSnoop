@@ -1,11 +1,26 @@
 ﻿namespace SpaceSnoop.Wpf.ViewModels.Dialogs;
 
-public sealed partial class DeleteRowViewModel(
-    SpaceBase space,
-    bool isPermanent = false,
-    bool isWithoutRecycleBin = false) : ObservableObject
+public sealed partial class DeleteRowViewModel : ObservableObject
 {
     private const int ErrorSummaryLimit = 100;
+
+    public DeleteRowViewModel(SpaceBase space, bool isPermanent = false, bool isWithoutRecycleBin = false)
+    {
+        Space = space;
+        Path = space.AbsolutePath;
+        Name = space.Name;
+        SizeBytes = space.TotalSize;
+        SizeText = SizeFormatter.Format(SizeBytes);
+        IsWithoutRecycleBin = isWithoutRecycleBin;
+        IsPermanent = isPermanent || isWithoutRecycleBin;
+    }
+
+    internal DeleteRowViewModel(SpaceBase space, bool isPermanent, Func<string, bool> supportsRecycleBin)
+        : this(space, isPermanent)
+    {
+        IsWithoutRecycleBin = !supportsRecycleBin(Path);
+        IsPermanent = isPermanent || IsWithoutRecycleBin;
+    }
 
     [ObservableProperty]
     private DeleteRowState _state;
@@ -15,23 +30,23 @@ public sealed partial class DeleteRowViewModel(
     [NotifyPropertyChangedFor(nameof(ErrorSummary))]
     private string? _error;
 
-    public SpaceBase Space { get; } = space;
+    public SpaceBase Space { get; }
 
-    public string Path { get; } = space.AbsolutePath;
+    public string Path { get; }
 
-    public string Name { get; } = space.Name;
+    public string Name { get; }
 
-    public string ParentPath { get; } = System.IO.Path.GetDirectoryName(space.AbsolutePath) ?? string.Empty;
+    public string ParentPath => field ??= System.IO.Path.GetDirectoryName(Path) ?? string.Empty;
 
-    public long SizeBytes { get; } = space.TotalSize;
+    public long SizeBytes { get; }
 
-    public string SizeText { get; } = SizeFormatter.Format(space.TotalSize);
+    public string SizeText { get; }
 
-    public bool IsDirectory { get; } = space is DirectorySpace;
+    public bool IsDirectory => Space is DirectorySpace;
 
-    public bool IsPermanent { get; } = isPermanent;
+    public bool IsPermanent { get; }
 
-    public bool IsWithoutRecycleBin { get; } = isWithoutRecycleBin;
+    public bool IsWithoutRecycleBin { get; }
 
     public string ModeBadgeText => IsPermanent ? Strings.Dialog_Delete_BadgePerm : Strings.Dialog_Delete_BadgeBin;
 
