@@ -25,6 +25,22 @@ public class PathTrimmerTests
         Assert.That(reference.IsAlive, Is.False);
     }
 
+    [TestCase(@"\\files\archive\Проекты\Резервные копии\Рабочие материалы\Документы")]
+    [TestCase(@"C:\Проекты\Каталог для обмена\Исходные файлы")]
+    public void PathTrimmer_в_узкой_колонке_сокращает_исходный_путь_один_раз(string path)
+    {
+        for (var width = 60; width <= 240; width += 10)
+        {
+            var block = new TextBlock { Width = width, FontSize = 18 };
+            block.Measure(new(width, 30));
+            block.Arrange(new(0, 0, width, 30));
+            PathTrimmer.SetFullPath(block, path);
+
+            Assert.That(block.Text.Count(c => c == '…'), Is.EqualTo(1), $"{width} — {block.Text}");
+            Assert.That(PathTrimmer.GetFullPath(block), Is.EqualTo(path));
+        }
+    }
+
     [Test]
     public void PathTrimmer_при_сокращении_не_разрывает_суррогатную_пару_UTF16()
     {

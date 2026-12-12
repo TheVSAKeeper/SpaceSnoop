@@ -163,14 +163,14 @@ public static class PathTrimmer
 
             if (separator <= rootEnd)
             {
-                return TrimMiddle(path);
+                return TrimMiddle(path, path.Length);
             }
 
             var prefix = $"{path.AsSpan(0, rootEnd)}{Path.DirectorySeparatorChar}{Ellipsis}{Path.DirectorySeparatorChar}";
             var best = string.Concat(prefix, path.AsSpan(separator + 1));
             if (!Fits(best))
             {
-                return TrimMiddle(best);
+                return TrimMiddle(path, best.Length);
             }
 
             while (separator > rootEnd)
@@ -218,10 +218,10 @@ public static class PathTrimmer
             return Fits(path);
         }
 
-        private string TrimMiddle(string text)
+        private string TrimMiddle(string text, int maxLength)
         {
             var low = 0;
-            var high = text.Length;
+            var high = maxLength;
             var result = Ellipsis;
 
             while (low <= high)
