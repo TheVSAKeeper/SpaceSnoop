@@ -18,7 +18,7 @@ public static class FullScanExport
         CancellationToken cancel,
         Action<Exception, string>? reportCleanupFailure = null)
     {
-        ExportFile.Save(
+        AtomicStreamFile.Save(
             destination,
             x => WriteJson(x, root, root.AbsolutePath, options, version, notes, progress, cancel),
             cancel,

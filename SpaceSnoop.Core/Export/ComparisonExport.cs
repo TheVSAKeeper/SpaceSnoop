@@ -143,7 +143,7 @@ public static class ComparisonExport
         CancellationToken cancel,
         Action<Exception, string>? reportCleanupFailure = null)
     {
-        ExportFile.Save(
+        AtomicStreamFile.Save(
             destination,
             x => JsonSerializer.Serialize(x, model, ExportJson.Options),
             cancel,

@@ -25,6 +25,21 @@ public class ChatHistoryTests
     }
 
     [Test]
+    public void Сбой_замены_сохраняет_предыдущую_историю_до_успешной_повторной_записи()
+    {
+        var store = new ChatHistoryStore(NullLogger<ChatHistoryStore>.Instance, _path);
+        store.Save([Conversation("first", "Первый")]);
+        using (File.Open(_path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            store.Save([Conversation("second", "Второй")]);
+            Assert.That(store.Load().Single().Id, Is.EqualTo("first"));
+        }
+
+        store.Save([Conversation("second", "Второй")]);
+        Assert.That(store.Load().Single().Id, Is.EqualTo("second"));
+    }
+
+    [Test]
     public void Битая_история_не_роняет_чат()
     {
         File.WriteAllText(_path, "{ не json");

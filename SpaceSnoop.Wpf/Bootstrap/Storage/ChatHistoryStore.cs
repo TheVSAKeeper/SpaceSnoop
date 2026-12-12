@@ -118,7 +118,11 @@ public sealed class ChatHistoryStore
                 return;
             }
 
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(document, Options));
+            AtomicStreamFile.Save(
+                FilePath,
+                output => JsonSerializer.Serialize(output, document, Options),
+                CancellationToken.None,
+                _logger.ChatHistoryTemporaryFileCleanupFailed);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

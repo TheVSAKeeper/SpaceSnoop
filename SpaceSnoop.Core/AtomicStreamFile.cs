@@ -1,6 +1,6 @@
-﻿namespace SpaceSnoop.Core.Export;
+﻿namespace SpaceSnoop.Core;
 
-internal static class ExportFile
+internal static class AtomicStreamFile
 {
     internal static void Save(
         string destination,

@@ -577,6 +577,9 @@ internal static partial class AppLog
     [LoggerMessage(EventId = 2126, Level = LogLevel.Debug, Message = "Navigation to page \"{Page}\" deferred until agent turn completes")]
     public static partial void AgentNavigationDeferred(this ILogger logger, string page);
 
+    [LoggerMessage(EventId = 2130, Level = LogLevel.Warning, Message = "Failed to clean up temporary chat history file \"{Path}\"")]
+    public static partial void ChatHistoryTemporaryFileCleanupFailed(this ILogger logger, Exception exception, string path);
+
     [LoggerMessage(EventId = 2200, Level = LogLevel.Information, Message = "Capture saved: {Path} ({Width}x{Height})")]
     public static partial void ViewCaptured(this ILogger logger, string path, int width, int height);
 
