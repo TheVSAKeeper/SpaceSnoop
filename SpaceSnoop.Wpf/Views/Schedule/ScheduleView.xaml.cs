@@ -15,6 +15,14 @@ public partial class ScheduleView : UserControl, IView<ScheduleViewModel>
         };
     }
 
+    private void OnCleanUpVirtualizedItem(object sender, CleanUpVirtualizedItemEventArgs e)
+    {
+        if (e.Value is SyncProfileViewModel { IsEditing: true })
+        {
+            e.Cancel = true;
+        }
+    }
+
     private void SuppressAutoScroll(object sender, RequestBringIntoViewEventArgs e)
     {
         if (e.OriginalSource is not TextBox)

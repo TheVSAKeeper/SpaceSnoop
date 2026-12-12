@@ -42,7 +42,7 @@
     <Border Style="{StaticResource Card.Inset}"
             BorderBrush="{DynamicResource Accent.Primary}"
             Margin="0,0,0,10"
-            Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
+            Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
         <StackPanel>
             <Grid>
                 <Grid.ColumnDefinitions>
