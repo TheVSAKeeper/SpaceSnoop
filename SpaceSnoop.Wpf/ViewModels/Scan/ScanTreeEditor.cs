@@ -142,36 +142,33 @@ internal static partial class ScanTreeEditor
 
     internal static List<ScanNodeViewModel> FilterTopLevelNodes(IEnumerable<ScanNodeViewModel> nodes)
     {
-        var materialized = nodes.Where(static n => n.Space is not null).ToList();
-
-        if (materialized.Count <= 1)
-        {
-            return materialized;
-        }
-
-        var selectedSpaces = materialized.Select(static n => n.Space!).ToHashSet<SpaceBase>(ReferenceEqualityComparer.Instance);
-        var seen = new HashSet<SpaceBase>(ReferenceEqualityComparer.Instance);
-
-        return materialized
-            .Where(node => !HasAncestorInSet(node.Space!, selectedSpaces) && seen.Add(node.Space!))
-            .ToList();
+        return FilterTopLevel(nodes, static node => node.Space);
     }
 
     internal static List<(SpaceBase Root, SpaceBase Scope)> FilterTopLevelScopes(IEnumerable<(SpaceBase Root, SpaceBase Scope)> candidates)
     {
-        var list = candidates.ToList();
+        return FilterTopLevel(candidates, static item => item.Scope);
+    }
 
-        if (list.Count <= 1)
+    private static List<T> FilterTopLevel<T>(IEnumerable<T> items, Func<T, SpaceBase?> spaceOf)
+    {
+        items.TryGetNonEnumeratedCount(out var count);
+        var selected = new HashSet<SpaceBase>(count, ReferenceEqualityComparer.Instance);
+        var unique = new List<T>(count);
+        foreach (var item in items)
         {
-            return list;
+            if (spaceOf(item) is { } space && selected.Add(space))
+            {
+                unique.Add(item);
+            }
         }
 
-        var scopeSet = list.Select(static item => item.Scope).ToHashSet<SpaceBase>(ReferenceEqualityComparer.Instance);
-        var seen = new HashSet<SpaceBase>(ReferenceEqualityComparer.Instance);
+        if (unique.Count > 1)
+        {
+            unique.RemoveAll(item => HasAncestorInSet(spaceOf(item)!, selected));
+        }
 
-        return list
-            .Where(item => !HasAncestorInSet(item.Scope, scopeSet) && seen.Add(item.Scope))
-            .ToList();
+        return unique;
     }
 
     internal static bool IsSelfOrDescendantOfAny(SpaceBase space, IReadOnlySet<SpaceBase> targets)

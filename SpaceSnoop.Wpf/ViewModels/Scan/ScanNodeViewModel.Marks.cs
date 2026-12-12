@@ -2,6 +2,23 @@
 
 public sealed partial class ScanNodeViewModel
 {
+    private static readonly System.ComponentModel.PropertyChangedEventArgs[] SelectionProperties =
+    [
+        new(nameof(IsMultiSelected)),
+        new(nameof(IsSingleSelection)),
+        new(nameof(SelectionSummaryText)),
+        new(nameof(CanMarkDeletedSelection)),
+        new(nameof(CanUnmarkDeletedSelection)),
+        new(nameof(CanShowMarkContentsDeleted)),
+        new(nameof(CanShowUnmarkContents)),
+        new(nameof(CanShowDirectorySingleActions)),
+        new(nameof(CanShowAskAgent)),
+        new(nameof(CopyPathCaption)),
+        new(nameof(CanIgnoreSelection)),
+        new(nameof(CanUnignoreSelection)),
+        new(nameof(EffectiveUnignoreCaption)),
+    ];
+
     public bool IsMultiSelected => IsSelected && _factory?.SelectionCount?.Invoke() > 1;
 
     public bool IsSingleSelection => !IsMultiSelected;
@@ -136,19 +153,10 @@ public sealed partial class ScanNodeViewModel
 
     internal void RefreshSelectionState()
     {
-        OnPropertyChanged(nameof(IsMultiSelected));
-        OnPropertyChanged(nameof(IsSingleSelection));
-        OnPropertyChanged(nameof(SelectionSummaryText));
-        OnPropertyChanged(nameof(CanMarkDeletedSelection));
-        OnPropertyChanged(nameof(CanUnmarkDeletedSelection));
-        OnPropertyChanged(nameof(CanShowMarkContentsDeleted));
-        OnPropertyChanged(nameof(CanShowUnmarkContents));
-        OnPropertyChanged(nameof(CanShowDirectorySingleActions));
-        OnPropertyChanged(nameof(CanShowAskAgent));
-        OnPropertyChanged(nameof(CopyPathCaption));
-        OnPropertyChanged(nameof(CanIgnoreSelection));
-        OnPropertyChanged(nameof(CanUnignoreSelection));
-        OnPropertyChanged(nameof(EffectiveUnignoreCaption));
+        foreach (var property in SelectionProperties)
+        {
+            OnPropertyChanged(property);
+        }
     }
 
     internal void RefreshSubtreeAndAncestorMarks()

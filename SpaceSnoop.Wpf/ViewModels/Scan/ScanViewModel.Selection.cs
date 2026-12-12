@@ -5,6 +5,9 @@ public sealed partial class ScanViewModel
     private readonly List<ScanNodeViewModel> _selectedNodes = [];
     private readonly HashSet<ScanNodeViewModel> _selectedSet = [];
     private ScanNodeViewModel? _selectionAnchor;
+    private List<ScanNodeViewModel>? _selectionTargets;
+
+    private List<ScanNodeViewModel> SelectionTargets => _selectionTargets ??= ActiveTopLevelNodes();
 
     public IReadOnlyList<ScanNodeViewModel> SelectedNodes => _selectedNodes;
 
@@ -161,6 +164,12 @@ public sealed partial class ScanViewModel
 
         foreach (var child in node.RealizedChildren)
         {
+            if (!child.IsExpanded)
+            {
+                yield return child;
+                continue;
+            }
+
             foreach (var descendant in EnumerateVisibleSubtree(child))
             {
                 yield return descendant;
@@ -216,10 +225,10 @@ public sealed partial class ScanViewModel
         _nodeFactory.CopyPathRequested += OnCopyPathRequested;
         _nodeFactory.SelectionCount = () => _selectedNodes.Count;
         _nodeFactory.SelectionSummary = () => SelectionSummaryText;
-        _nodeFactory.CanIgnoreSelected = () => ActiveTopLevelNodes().Any(static n => n.CanIgnore);
-        _nodeFactory.CanUnignoreSelected = () => ActiveTopLevelNodes().Any(static n => n.IsIgnored);
-        _nodeFactory.CanMarkSelectedDeleted = () => ActiveTopLevelNodes().Any(static n => n.Space is { State: SpaceState.Added });
-        _nodeFactory.CanUnmarkSelectedDeleted = () => ActiveTopLevelNodes().Any(static n => n.HasMarkedSelfOrContents);
+        _nodeFactory.CanIgnoreSelected = () => SelectionTargets.Exists(static n => n.CanIgnore);
+        _nodeFactory.CanUnignoreSelected = () => SelectionTargets.Exists(static n => n.IsIgnored);
+        _nodeFactory.CanMarkSelectedDeleted = () => SelectionTargets.Exists(static n => n.Space is { State: SpaceState.Added });
+        _nodeFactory.CanUnmarkSelectedDeleted = () => SelectionTargets.Exists(static n => n.HasMarkedSelfOrContents);
         _nodeFactory.MarkSelectedDeleted = MarkSelectedDeleted;
         _nodeFactory.UnmarkSelectedDeleted = UnmarkSelectedDeleted;
         _nodeFactory.MarksChanged += _ => RefreshSelectedNodesState();
@@ -243,19 +252,21 @@ public sealed partial class ScanViewModel
                 _selectionAnchor = primary;
             }
 
-            var nextSet = new HashSet<ScanNodeViewModel>(nodes);
-
-            foreach (var previous in _selectedNodes.Where(previous => !nextSet.Contains(previous)))
-            {
-                previous.IsSelected = false;
-            }
-
+            var previous = _selectedNodes.ToArray();
+            _selectionTargets = null;
             _selectedNodes.Clear();
             _selectedSet.Clear();
+            _selectedSet.EnsureCapacity(nodes.Count);
+            _selectedNodes.EnsureCapacity(nodes.Count);
 
             foreach (var item in nodes.Where(_selectedSet.Add))
             {
                 _selectedNodes.Add(item);
+            }
+
+            foreach (var item in previous.Where(item => !_selectedSet.Contains(item)))
+            {
+                item.IsSelected = false;
             }
 
             var fallback = _selectedNodes.Count > 0 ? _selectedNodes[^1] : null;
@@ -334,6 +345,7 @@ public sealed partial class ScanViewModel
 
     private void RetainSelectionRoots()
     {
+        _selectionTargets = null;
         var activeRoots = ActiveRootSpaces();
         if (_selectionAnchor is { Root: { } anchorRoot } && !activeRoots.Contains(anchorRoot))
         {
@@ -345,6 +357,7 @@ public sealed partial class ScanViewModel
 
     private void PruneDeletedSelection(IReadOnlySet<SpaceBase> deleted)
     {
+        _selectionTargets = null;
         RetainSelectionWhere(node => node.Space is not null && !ScanTreeEditor.IsSelfOrDescendantOfAny(node.Space, deleted));
     }
 

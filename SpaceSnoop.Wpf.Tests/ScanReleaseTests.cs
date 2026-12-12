@@ -305,6 +305,39 @@ public class ScanReleaseTests
     }
 
     [Test]
+    public void Команды_выделения_учитывают_замену_набора_родительскую_папку_и_смену_состояния()
+    {
+        var root = ArrangeDisplayTree();
+        var branch = root.Children.Single(child => child.IsDirectory);
+        branch.IsExpanded = true;
+        var file = branch.Children[0];
+        var other = root.Children.Single(child => !child.IsDirectory);
+        _scan.SelectSingle(file);
+        _scan.ToggleSelection(branch);
+        _scan.ToggleSelection(other);
+        Assert.That(file.CanIgnoreSelection, Is.True);
+        Assert.That(file.CanUnignoreSelection, Is.False);
+        Assert.That(ScanTreeEditor.FilterTopLevelNodes([file, branch, other, branch, file]), Is.EqualTo(new[] { branch, other }));
+        Assert.That(_scan.ActiveTopLevelNodes(), Is.EqualTo(new[] { branch, other }));
+
+        _scan.ToggleSelection(root);
+        Assert.That(file.CanIgnoreSelection, Is.False);
+        _scan.ToggleSelection(root);
+        Assert.That(file.CanIgnoreSelection, Is.True);
+        file.IgnoreCommand.Execute(null);
+        Assert.That(file.CanIgnoreSelection, Is.False);
+        Assert.That(file.CanUnignoreSelection, Is.True);
+        _scan.ResetIgnoredCommand.Execute(null);
+        Assert.That(file.CanUnignoreSelection, Is.False);
+
+        _scan.Marks.ApplyDeletionResult([branch.Space!]);
+        Assert.That(_scan.SelectedNodes, Is.EqualTo(new[] { other }));
+        Assert.That(other.CanIgnoreSelection, Is.True);
+        _scan.Roots.Clear();
+        Assert.That(_scan.ActiveTopLevelNodes(), Is.Empty);
+    }
+
+    [Test]
     public void Пометка_содержимого_обновляет_команды_файлов_один_раз_и_доступность_у_родителя()
     {
         var root = ArrangeDisplayTree();
