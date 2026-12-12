@@ -19,8 +19,8 @@ public sealed partial class ProjectCleanupViewModel
 
         _dispatcher.Invoke(() =>
         {
-            foreach (var row in new[]
-            {
+            PublishRows(
+            [
                 new ProjectArtifactViewModel(
                     ProjectArtifactKind.Bin,
                     @"C:\Sources\Projects\App\bin",
@@ -59,13 +59,7 @@ public sealed partial class ProjectCleanupViewModel
                     string.Empty,
                     @"C:\Sources\Projects\Legacy",
                     [new(@"C:\Sources\Projects\Legacy\artifacts\report.json", 8_000_000)]),
-            })
-            {
-                row.PropertyChanged += OnSelectionChanged;
-                Artifacts.Add(row);
-            }
-
-            RowsView.Refresh();
+            ]);
             StatusText = Strings.Cleanup_Dev_DemoSearch;
             NotifySelection();
         });

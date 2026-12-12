@@ -24,7 +24,6 @@ using SpaceSnoop.Wpf.Views.Cleanup;
 using SpaceSnoop.Wpf.Views.Dialogs;
 using SpaceSnoop.Wpf.Views.Scan;
 using SpaceSnoop.Wpf.Views.Settings;
-using System.ComponentModel;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -1277,17 +1276,17 @@ public partial class BindingSmokeTests
             var view = Descendant<ProjectCleanupView>(_window)!;
             Assert.That(view.IsVisible, Is.True);
             var projects = page.Development.Projects;
-            Assert.That(
-                ((PropertyGroupDescription)projects.RowsView.GroupDescriptions.Single()).PropertyName,
-                Is.EqualTo(nameof(ProjectArtifactViewModel.ProjectDirectory)));
-
-            Assert.That(projects.RowsView.Groups!.Count, Is.GreaterThan(1));
+            var groups = projects.RowsView.Groups!;
+            Assert.That(groups.Count, Is.GreaterThan(1));
+            foreach (var group in groups.Cast<CollectionViewGroup>())
+            {
+                Assert.That(group.Items.Cast<ProjectArtifactViewModel>().Select(row => row.ProjectDirectory), Is.All.EqualTo(group.Name));
+            }
             var appRows = projects.Artifacts.Where(x => x.ProjectDirectory == @"C:\Sources\Projects\App").ToArray();
             Assert.That(appRows.Select(x => x.ProjectBytes), Is.All.EqualTo(appRows.Sum(x => x.Bytes)));
-            Assert.That(projects.RowsView.SortDescriptions[0].PropertyName, Is.EqualTo(nameof(ProjectArtifactViewModel.ProjectBytes)));
-            Assert.That(projects.RowsView.SortDescriptions[0].Direction, Is.EqualTo(ListSortDirection.Descending));
+            Assert.That(projects.RowsView.Cast<ProjectArtifactViewModel>().Select(row => row.ProjectBytes), Is.Ordered.Descending);
             projects.LargestFirst = false;
-            Assert.That(projects.RowsView.SortDescriptions[0].Direction, Is.EqualTo(ListSortDirection.Ascending));
+            Assert.That(projects.RowsView.Cast<ProjectArtifactViewModel>().Select(row => row.ProjectBytes), Is.Ordered.Ascending);
             projects.LargestFirst = true;
             var list = Descendants<ListBox>(view).Single(x => x.Name == "ProjectArtifacts");
             Assert.That(list.Items.Count, Is.EqualTo(projects.Artifacts.Count));

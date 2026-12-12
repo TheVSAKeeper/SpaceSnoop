@@ -4,6 +4,9 @@ namespace SpaceSnoop.Wpf.ViewModels.Cleanup;
 
 public sealed partial class ProjectArtifactViewModel : ObservableObject
 {
+    private string _lastQuery = string.Empty;
+    private bool _matches = true;
+
     [ObservableProperty]
     private bool _isSelected;
 
@@ -37,6 +40,26 @@ public sealed partial class ProjectArtifactViewModel : ObservableObject
     public string Hint => Kind is ProjectArtifactKind.TestResults or ProjectArtifactKind.Benchmarks or ProjectArtifactKind.Coverage
         ? Strings.Cleanup_Proj_OptInHint
         : string.Empty;
+
+    internal bool Matches(string query)
+    {
+        if (_lastQuery == query)
+        {
+            return _matches;
+        }
+
+        if (_matches || !query.Contains(_lastQuery, StringComparison.OrdinalIgnoreCase))
+        {
+            _matches = query.Length == 0
+                || Path.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || ProjectDirectory.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || Contents.Any(file => file.Path.Contains(query, StringComparison.OrdinalIgnoreCase));
+        }
+
+        _lastQuery = query;
+        return _matches;
+    }
 
     public ProjectArtifactViewModel(ProjectArtifactScan scan, long projectBytes = 0)
         : this(

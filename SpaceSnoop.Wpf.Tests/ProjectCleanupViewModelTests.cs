@@ -63,6 +63,66 @@ public sealed class ProjectCleanupViewModelTests
     }
 
     [Test]
+    public async Task Поиск_и_смена_сортировки_публикуют_готовые_группы_одним_обновлением()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_root, "obj", "more.txt"), "ещё данные");
+        var vm = Create();
+        vm.RootPath = _root;
+        var changes = 0;
+        vm.RowsView.CollectionChanged += (_, _) => changes++;
+
+        await vm.FindCommand.ExecuteAsync(null);
+
+        Assert.That(changes, Is.EqualTo(1));
+        Assert.That(vm.RowsView.Groups, Has.Count.EqualTo(1));
+        changes = 0;
+        vm.LargestFirst = false;
+        Assert.That(changes, Is.EqualTo(1));
+        Assert.That(vm.RowsView.Cast<ProjectArtifactViewModel>().Select(x => x.Bytes), Is.Ordered);
+    }
+
+    [Test]
+    public void Уточнение_поиска_с_теми_же_строками_сохраняет_текущую_группу_и_выбор()
+    {
+        var vm = Create();
+        vm.ShowForAutomation();
+        vm.SearchText = "data.";
+        var row = vm.RowsView.Cast<ProjectArtifactViewModel>().Single();
+        row.IsSelected = true;
+        var group = vm.RowsView.Groups!.Single();
+        var changes = 0;
+        vm.RowsView.CollectionChanged += (_, _) => changes++;
+
+        vm.SearchText = " Data.bIN ";
+        Assert.That(changes, Is.Zero);
+        Assert.That(vm.RowsView.Groups!.Single(), Is.SameAs(group));
+        Assert.That(vm.HasHiddenSelection, Is.False);
+        vm.SearchText = "data.bin2";
+        Assert.That(changes, Is.EqualTo(1));
+        Assert.That(vm.HasHiddenSelection, Is.True);
+        vm.SearchText = "app.dll";
+        Assert.That(vm.RowsView.Cast<ProjectArtifactViewModel>().Single().Kind, Is.EqualTo(ProjectArtifactKind.Bin));
+        vm.SearchText = "";
+        Assert.That(row.IsSelected, Is.True);
+        Assert.That(vm.HasHiddenSelection, Is.False);
+    }
+
+    [TestCase(true, "c1 a2 a1 b1 b2")]
+    [TestCase(false, "a1 a2 b1 b2 c1")]
+    public void Группы_упорядочены_по_итогу_а_при_равенстве_по_пути(bool largestFirst, string expected)
+    {
+        var vm = Create();
+        vm.LargestFirst = largestFirst;
+        foreach (var (path, size, total) in new[] { ("b2", 5, 10), ("a2", 8, 10), ("b1", 5, 10), ("c1", 11, 11), ("a1", 2, 10) })
+        {
+            vm.Artifacts.Add(new(ProjectArtifactKind.Bin, path, size, 1, true, string.Empty, path[..1], projectBytes: total));
+        }
+
+        Assert.That(vm.RowsView.Groups, Has.Count.EqualTo(3));
+        Assert.That(vm.RowsView.Cast<ProjectArtifactViewModel>().Select(row => row.Path), Is.EqualTo(expected.Split(' ')));
+    }
+
+    [Test]
     public void Массовый_выбор_показывает_только_итог_и_учитывает_фильтр()
     {
         var vm = Create();
@@ -306,8 +366,8 @@ public sealed class ProjectCleanupViewModelTests
 
         var bin = vm.Artifacts.Single(x => x.Kind == ProjectArtifactKind.Bin);
         bin.IsSelected = true;
-        var hiddenChanged = false;
-        vm.PropertyChanged += (_, args) => hiddenChanged |= args.PropertyName == nameof(vm.HiddenSelectionText);
+        var hiddenChanges = 0;
+        vm.PropertyChanged += (_, args) => hiddenChanges += args.PropertyName == nameof(vm.HiddenSelectionText) ? 1 : 0;
         vm.SearchText = "нет совпадений";
         Assert.Multiple(() =>
         {
@@ -315,7 +375,7 @@ public sealed class ProjectCleanupViewModelTests
             Assert.That(vm.TotalText, Is.Not.Empty);
             Assert.That(vm.SelectedText, Is.Not.Empty);
             Assert.That(vm.HasHiddenSelection, Is.True);
-            Assert.That(hiddenChanged, Is.True);
+            Assert.That(hiddenChanges, Is.EqualTo(1));
         });
 
         await vm.CleanCommand.ExecuteAsync(null);

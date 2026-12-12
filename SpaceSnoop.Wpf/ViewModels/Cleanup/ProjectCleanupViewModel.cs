@@ -2,6 +2,7 @@
 using MahApps.Metro.IconPacks;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using System.Windows.Data;
 
 namespace SpaceSnoop.Wpf.ViewModels.Cleanup;
@@ -17,7 +18,9 @@ public sealed partial class ProjectCleanupViewModel : ObservableObject
     private readonly ILogger<ProjectCleanupViewModel> _logger;
     private readonly CleanupOperation _operation = new();
     private readonly SelectionNotifications _selection;
+    private readonly ListCollectionView _rows;
     private ProjectCleanupPlan? _plan;
+    private string _query = string.Empty;
     private long _inputVersion;
     private bool _restoring;
 
@@ -58,8 +61,6 @@ public sealed partial class ProjectCleanupViewModel : ObservableObject
     private string _rootPath = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HiddenSelectionText))]
-    [NotifyPropertyChangedFor(nameof(HasHiddenSelection))]
     private string _searchText = string.Empty;
 
     [ObservableProperty]
@@ -74,8 +75,8 @@ public sealed partial class ProjectCleanupViewModel : ObservableObject
 
     public ObservableCollection<string> AdditionalRoots { get; } = [];
     public ObservableCollection<string> CustomOutputs { get; } = [];
-    public ObservableCollection<ProjectArtifactViewModel> Artifacts { get; } = [];
-    public ICollectionView RowsView { get; }
+    public RangeObservableCollection<ProjectArtifactViewModel> Artifacts { get; } = [];
+    public ICollectionView RowsView => _rows;
     public bool IsIdle => !IsBusy && !IsHostBusy;
     public bool HasArtifacts => Artifacts.Count > 0;
     public bool HasResult => !string.IsNullOrEmpty(ResultText);
@@ -85,11 +86,9 @@ public sealed partial class ProjectCleanupViewModel : ObservableObject
     public string SelectionText => Strings.Format_Cleanup_Proj_Selection(Artifacts.Count(x => x.IsSelected && x.CanSelect), Artifacts.Count);
     public bool HasSelectedBytes => Artifacts.Any(x => x.IsSelected && x.CanSelect && x.Bytes > 0);
 
-    public string HiddenSelectionText => Artifacts.Any(x => x.IsSelected && x.CanSelect && !FilterArtifact(x))
-        ? Strings.Cleanup_Proj_HiddenSelected
-        : string.Empty;
+    public string HiddenSelectionText => HasHiddenSelection ? Strings.Cleanup_Proj_HiddenSelected : string.Empty;
 
-    public bool HasHiddenSelection => HiddenSelectionText.Length > 0;
+    public bool HasHiddenSelection => _query.Length > 0 && Artifacts.Any(x => x.IsSelected && x.CanSelect && !x.Matches(_query));
 
     public ProjectCleanupViewModel(
         ProjectCleanupService service,
@@ -108,13 +107,10 @@ public sealed partial class ProjectCleanupViewModel : ObservableObject
         _settings = settings;
         _logger = logger;
         _selection = new(NotifySelection);
-        RowsView = CollectionViewSource.GetDefaultView(Artifacts);
-        RowsView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ProjectArtifactViewModel.ProjectDirectory)));
-        RowsView.SortDescriptions.Add(new(nameof(ProjectArtifactViewModel.ProjectBytes), ListSortDirection.Descending));
-        RowsView.SortDescriptions.Add(new(nameof(ProjectArtifactViewModel.ProjectDirectory), ListSortDirection.Ascending));
-        RowsView.SortDescriptions.Add(new(nameof(ProjectArtifactViewModel.Bytes), ListSortDirection.Descending));
-        RowsView.SortDescriptions.Add(new(nameof(ProjectArtifactViewModel.Path), ListSortDirection.Ascending));
-        RowsView.Filter = FilterArtifact;
+        _rows = new ListCollectionView(Artifacts) { IsDataInGroupOrder = true };
+        RowsView.GroupDescriptions.Add(new ProjectGroupDescription());
+        ApplySort();
+        RowsView.Filter = item => item is ProjectArtifactViewModel row && row.Matches(_query);
         AdditionalRoots.CollectionChanged += (_, _) => InputChanged();
         CustomOutputs.CollectionChanged += (_, _) => InputChanged();
         RestoreInputs();
@@ -122,33 +118,61 @@ public sealed partial class ProjectCleanupViewModel : ObservableObject
 
     partial void OnSearchTextChanged(string value)
     {
-        RowsView.Refresh();
-        OnPropertyChanged(nameof(HiddenSelectionText));
-        OnPropertyChanged(nameof(HasHiddenSelection));
+        var query = value.Trim();
+        if (string.Equals(_query, query, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var changed = Artifacts.Any(row => row.Matches(_query) != row.Matches(query));
+        _query = query;
+        if (changed)
+        {
+            RowsView.Refresh();
+            OnPropertyChanged(nameof(HiddenSelectionText));
+            OnPropertyChanged(nameof(HasHiddenSelection));
+        }
     }
 
     partial void OnLargestFirstChanged(bool value)
     {
-        RowsView.SortDescriptions.Clear();
-        RowsView.SortDescriptions.Add(new(nameof(ProjectArtifactViewModel.ProjectBytes), value ? ListSortDirection.Descending : ListSortDirection.Ascending));
-        RowsView.SortDescriptions.Add(new(nameof(ProjectArtifactViewModel.ProjectDirectory), ListSortDirection.Ascending));
-        RowsView.SortDescriptions.Add(new(nameof(ProjectArtifactViewModel.Bytes), value ? ListSortDirection.Descending : ListSortDirection.Ascending));
-        RowsView.SortDescriptions.Add(new(nameof(ProjectArtifactViewModel.Path), ListSortDirection.Ascending));
+        ApplySort();
     }
 
-    private bool FilterArtifact(object item)
+    private void ApplySort()
     {
-        if (item is not ProjectArtifactViewModel row)
+        var direction = LargestFirst ? -1 : 1;
+        var paths = StringComparer.CurrentCulture;
+        _rows.CustomSort = Comparer<ProjectArtifactViewModel>.Create((left, right) =>
         {
-            return false;
-        }
+            var total = left.ProjectBytes.CompareTo(right.ProjectBytes);
+            if (total != 0)
+            {
+                return direction * total;
+            }
 
-        var query = SearchText.Trim();
-        return query.Length == 0
-            || row.Path.Contains(query, StringComparison.OrdinalIgnoreCase)
-            || row.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
-            || row.ProjectDirectory.Contains(query, StringComparison.OrdinalIgnoreCase)
-            || row.Contents.Any(file => file.Path.Contains(query, StringComparison.OrdinalIgnoreCase));
+            var project = paths.Compare(left.ProjectDirectory, right.ProjectDirectory);
+            if (project == 0)
+            {
+                project = string.CompareOrdinal(left.ProjectDirectory, right.ProjectDirectory);
+            }
+
+            if (project != 0)
+            {
+                return project;
+            }
+
+            var bytes = left.Bytes.CompareTo(right.Bytes);
+            return bytes == 0 ? paths.Compare(left.Path, right.Path) : direction * bytes;
+        });
+    }
+
+    private sealed class ProjectGroupDescription : GroupDescription
+    {
+        public override object GroupNameFromItem(object item, int level, CultureInfo culture)
+        {
+            return ((ProjectArtifactViewModel)item).ProjectDirectory;
+        }
     }
 
     private bool CanFind()
@@ -194,8 +218,10 @@ public sealed partial class ProjectCleanupViewModel : ObservableObject
         var version = _inputVersion;
         StatusText = Strings.Cleanup_Proj_Searching;
         var plan = await _service.ScanAsync(roots, outputs, token);
-        _dispatcher.Invoke(() =>
+        var rows = await Task.Run(() => BuildRows(plan), token);
+        await _dispatcher.InvokeAsync(() =>
         {
+            token.ThrowIfCancellationRequested();
             if (version != _inputVersion || !SameInputs(roots, outputs))
             {
                 StatusText = Strings.Cleanup_Proj_PathsChanged;
@@ -203,17 +229,7 @@ public sealed partial class ProjectCleanupViewModel : ObservableObject
             }
 
             _plan = plan;
-            var totals = plan.Artifacts.GroupBy(x => x.ProjectDirectory, StringComparer.OrdinalIgnoreCase)
-                .ToDictionary(x => x.Key, x => x.Sum(row => row.Bytes), StringComparer.OrdinalIgnoreCase);
-
-            foreach (var scan in plan.Artifacts)
-            {
-                var row = new ProjectArtifactViewModel(scan, totals.GetValueOrDefault(scan.ProjectDirectory));
-                row.PropertyChanged += OnSelectionChanged;
-                Artifacts.Add(row);
-            }
-
-            RowsView.Refresh();
+            PublishRows(rows);
             StatusText = plan.Artifacts.Count == 0
                 ? Strings.Cleanup_Proj_NoneFound
                 : Strings.Cleanup_Proj_FoundReady;
@@ -225,6 +241,24 @@ public sealed partial class ProjectCleanupViewModel : ObservableObject
 
             NotifySelection();
         });
+    }
+
+    private static ProjectArtifactViewModel[] BuildRows(ProjectCleanupPlan plan)
+    {
+        var totals = plan.Artifacts.GroupBy(x => x.ProjectDirectory, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(x => x.Key, x => x.Sum(row => row.Bytes), StringComparer.OrdinalIgnoreCase);
+
+        return plan.Artifacts.Select(x => new ProjectArtifactViewModel(x, totals[x.ProjectDirectory])).ToArray();
+    }
+
+    private void PublishRows(ProjectArtifactViewModel[] rows)
+    {
+        foreach (var row in rows)
+        {
+            row.PropertyChanged += OnSelectionChanged;
+        }
+
+        Artifacts.ReplaceAll(rows);
     }
 
     [RelayCommand(CanExecute = nameof(CanClean))]
@@ -339,7 +373,7 @@ public sealed partial class ProjectCleanupViewModel : ObservableObject
 
         var visible = Artifacts.Where(row => row.CanSelect
             && row.Kind is ProjectArtifactKind.Bin or ProjectArtifactKind.Obj
-            && FilterArtifact(row));
+            && row.Matches(_query));
         _selection.Apply(visible, static row => row.IsSelected = true);
     }
 
@@ -367,13 +401,17 @@ public sealed partial class ProjectCleanupViewModel : ObservableObject
     {
         _dispatcher.Invoke(() =>
         {
+            if (Artifacts.Count == 0)
+            {
+                return;
+            }
+
             foreach (var row in Artifacts)
             {
                 row.PropertyChanged -= OnSelectionChanged;
             }
 
             Artifacts.Clear();
-            RowsView.Refresh();
             NotifySelection();
         });
     }
