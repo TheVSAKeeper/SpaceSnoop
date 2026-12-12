@@ -111,13 +111,27 @@ public sealed partial class ScanNodeViewModel
             return;
         }
 
-        IsMarkedDeleted = Space.IsDeleted;
-        OnPropertyChanged(nameof(CanMarkContentsDeleted));
-        OnPropertyChanged(nameof(CanUnmarkContents));
-        OnPropertyChanged(nameof(CanMarkDeletedSelection));
-        OnPropertyChanged(nameof(CanUnmarkDeletedSelection));
-        OnPropertyChanged(nameof(CanShowMarkContentsDeleted));
-        OnPropertyChanged(nameof(CanShowUnmarkContents));
+        var marked = Space.IsDeleted;
+        var changed = IsMarkedDeleted != marked;
+        IsMarkedDeleted = marked;
+
+        if (IsDirectory)
+        {
+            OnPropertyChanged(nameof(CanMarkContentsDeleted));
+            OnPropertyChanged(nameof(CanUnmarkContents));
+
+            if (!changed)
+            {
+                OnPropertyChanged(nameof(CanShowMarkContentsDeleted));
+                OnPropertyChanged(nameof(CanShowUnmarkContents));
+            }
+        }
+
+        if (!changed && IsMultiSelected)
+        {
+            OnPropertyChanged(nameof(CanMarkDeletedSelection));
+            OnPropertyChanged(nameof(CanUnmarkDeletedSelection));
+        }
     }
 
     internal void RefreshSelectionState()
@@ -150,14 +164,6 @@ public sealed partial class ScanNodeViewModel
     partial void OnIsSelectedChanged(bool value)
     {
         RefreshSelectionState();
-    }
-
-    partial void OnIsMarkedDeletedChanged(bool value)
-    {
-        OnPropertyChanged(nameof(CanMarkDeletedSelection));
-        OnPropertyChanged(nameof(CanUnmarkDeletedSelection));
-        OnPropertyChanged(nameof(CanShowMarkContentsDeleted));
-        OnPropertyChanged(nameof(CanShowUnmarkContents));
     }
 
     [RelayCommand]

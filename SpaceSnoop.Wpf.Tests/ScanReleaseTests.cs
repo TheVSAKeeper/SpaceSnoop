@@ -305,6 +305,40 @@ public class ScanReleaseTests
     }
 
     [Test]
+    public void Пометка_содержимого_обновляет_команды_файлов_один_раз_и_доступность_у_родителя()
+    {
+        var root = ArrangeDisplayTree();
+        var branch = root.Children.Single(static child => child.IsDirectory);
+        branch.EnsureLoaded();
+        var file = branch.Children[0];
+        var changes = new List<string?>();
+        file.PropertyChanged += (_, args) => changes.Add(args.PropertyName);
+        foreach (var marked in new[] { true, false })
+        {
+            changes.Clear();
+            if (marked)
+            {
+                branch.MarkContentsDeletedCommand.Execute(null);
+            }
+            else
+            {
+                branch.UnmarkContentsCommand.Execute(null);
+            }
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(changes.Count(name => name == nameof(file.CanMarkDeletedSelection)), Is.EqualTo(1));
+                Assert.That(changes.Count(name => name == nameof(file.CanUnmarkDeletedSelection)), Is.EqualTo(1));
+                Assert.That(file.IsMarkedDeleted, Is.EqualTo(marked));
+                Assert.That(file.CanMarkDeletedSelection, Is.EqualTo(!marked));
+                Assert.That(file.CanUnmarkDeletedSelection, Is.EqualTo(marked));
+                Assert.That(branch.CanShowUnmarkContents, Is.EqualTo(marked));
+                Assert.That(root.CanShowUnmarkContents, Is.EqualTo(marked));
+            }
+        }
+    }
+
+    [Test]
     public void Игнорирование_файла_пересчитывает_дерево_карту_и_инспектор_без_изменения_скана()
     {
         _scan.ViewMode = ScanViewMode.Treemap;

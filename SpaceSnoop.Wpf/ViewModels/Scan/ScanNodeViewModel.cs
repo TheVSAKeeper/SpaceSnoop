@@ -15,6 +15,10 @@ public sealed partial class ScanNodeViewModel : ObservableObject
     private bool _isExpanded;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanMarkDeletedSelection))]
+    [NotifyPropertyChangedFor(nameof(CanUnmarkDeletedSelection))]
+    [NotifyPropertyChangedFor(nameof(CanShowMarkContentsDeleted))]
+    [NotifyPropertyChangedFor(nameof(CanShowUnmarkContents))]
     private bool _isMarkedDeleted;
 
     [ObservableProperty]
