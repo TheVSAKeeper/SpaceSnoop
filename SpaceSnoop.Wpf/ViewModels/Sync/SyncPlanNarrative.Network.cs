@@ -1,10 +1,13 @@
-﻿using System.IO;
+﻿using System.Collections.Concurrent;
+using System.IO;
 using System.Security;
 
 namespace SpaceSnoop.Wpf.ViewModels.Sync;
 
 internal static partial class SyncPlanNarrative
 {
+    private const int RecycleProbeParallelism = 4;
+
     internal static string NetworkDeleteWarning => Strings.Sync_Plan_NetworkDeleteWarning;
 
     private static readonly Func<string, bool> DefaultSupportsRecycleBin = RecycleBin.SupportsRecycleBin;
@@ -27,14 +30,76 @@ internal static partial class SyncPlanNarrative
     internal static bool HasNetworkDeleteOrOverwrite(ComparisonResult result, bool recycleOverwritten, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        using var targets = RecycleTargets(result, recycleOverwritten, cancellationToken).GetEnumerator();
+
+        if (!targets.MoveNext())
+        {
+            return false;
+        }
+
         var probe = SupportsRecycleBin;
         var isDefaultProbe = ReferenceEquals(probe, DefaultSupportsRecycleBin);
-        var cache = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
-        var leftNoBin = !SupportsPath(result.LeftPath, cache, probe);
-        cancellationToken.ThrowIfCancellationRequested();
-        var rightNoBin = !SupportsPath(result.RightPath, cache, probe);
+        var cache = new ConcurrentDictionary<string, Lazy<bool>>(RecycleProbeParallelism, RecycleProbeParallelism, StringComparer.OrdinalIgnoreCase);
 
-        return HasNetworkAction(result.Root, result.LeftPath, result.RightPath, leftNoBin, rightNoBin, recycleOverwritten, cache, probe, isDefaultProbe, cancellationToken);
+        bool Supported(string path)
+        {
+            return cache.GetOrAdd(path, static (key, read) => new(() => read(key)), probe).Value;
+        }
+
+        var leftNoBin = !Supported(result.LeftPath);
+        cancellationToken.ThrowIfCancellationRequested();
+        var rightNoBin = !Supported(result.RightPath);
+
+        bool Permanent(RecycleTarget target)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if ((target.Left ? leftNoBin : rightNoBin) || !Supported(target.Directory))
+            {
+                return true;
+            }
+
+            return target.File is { } file && (!isDefaultProbe || IsReparsePoint(file)) && !Supported(file);
+        }
+
+        if (Permanent(targets.Current))
+        {
+            return true;
+        }
+
+        if (!targets.MoveNext())
+        {
+            return false;
+        }
+
+        IEnumerable<RecycleTarget> Remaining()
+        {
+            do
+            {
+                yield return targets.Current;
+            }
+            while (targets.MoveNext());
+        }
+
+        if (cancellationToken.CanBeCanceled || leftNoBin || rightNoBin)
+        {
+            return Remaining().Any(Permanent);
+        }
+
+        var options = new ParallelOptions
+        {
+            MaxDegreeOfParallelism = Math.Min(Environment.ProcessorCount, RecycleProbeParallelism),
+        };
+
+        var check = Parallel.ForEach(Remaining(), options, (target, loop) =>
+        {
+            if (Permanent(target))
+            {
+                loop.Stop();
+            }
+        });
+
+        return !check.IsCompleted;
     }
 
     internal static bool HasUnblockedNetworkDelete(ComparisonResult result)
@@ -134,84 +199,62 @@ internal static partial class SyncPlanNarrative
         return false;
     }
 
-    private static bool HasNetworkAction(
-        DirectoryComparison dir,
-        string leftBase,
-        string rightBase,
-        bool leftNoBin,
-        bool rightNoBin,
+    private static IEnumerable<RecycleTarget> RecycleTargets(
+        ComparisonResult result,
         bool recycleOverwritten,
-        Dictionary<string, bool> cache,
-        Func<string, bool> probe,
-        bool isDefaultProbe,
         CancellationToken cancellationToken)
     {
-        string? dirLeft = null;
-        string? dirRight = null;
+        var pending = new Stack<DirectoryComparison>();
+        pending.Push(result.Root);
 
-        foreach (var file in dir.Files)
+        while (pending.TryPop(out var dir))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if ((file.Action == SyncAction.DeleteLeft || (recycleOverwritten && file.Action == SyncAction.CopyToLeft && file.Status == ComparisonStatus.Modified))
-                && (leftNoBin || !SupportsChild(dirLeft ??= CombineBase(leftBase, dir.RelativePath), Path.Combine(leftBase, file.RelativePath), cache, probe, isDefaultProbe)))
+            string? left = null;
+            string? right = null;
+
+            if (!ReferenceEquals(dir, result.Root))
             {
-                return true;
+                if (dir.Action == SyncAction.DeleteLeft)
+                {
+                    left = Path.Combine(result.LeftPath, dir.RelativePath);
+                    yield return new(left, null, Left: true);
+                }
+                else if (dir.Action == SyncAction.DeleteRight)
+                {
+                    right = Path.Combine(result.RightPath, dir.RelativePath);
+                    yield return new(right, null, Left: false);
+                }
             }
 
-            if ((file.Action == SyncAction.DeleteRight || (recycleOverwritten && file.Action == SyncAction.CopyToRight && file.Status == ComparisonStatus.Modified))
-                && (rightNoBin || !SupportsChild(dirRight ??= CombineBase(rightBase, dir.RelativePath), Path.Combine(rightBase, file.RelativePath), cache, probe, isDefaultProbe)))
+            foreach (var file in dir.Files)
             {
-                return true;
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (file.Action == SyncAction.DeleteLeft || (recycleOverwritten && file.Action == SyncAction.CopyToLeft && file.Status == ComparisonStatus.Modified))
+                {
+                    left ??= CombineBase(result.LeftPath, dir.RelativePath);
+                    yield return new(left, Path.Combine(result.LeftPath, file.RelativePath), Left: true);
+                }
+                else if (file.Action == SyncAction.DeleteRight || (recycleOverwritten && file.Action == SyncAction.CopyToRight && file.Status == ComparisonStatus.Modified))
+                {
+                    right ??= CombineBase(result.RightPath, dir.RelativePath);
+                    yield return new(right, Path.Combine(result.RightPath, file.RelativePath), Left: false);
+                }
+            }
+
+            for (var index = dir.SubDirectories.Count - 1; index >= 0; index--)
+            {
+                pending.Push(dir.SubDirectories[index]);
             }
         }
-
-        foreach (var sub in dir.SubDirectories)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (sub.Action == SyncAction.DeleteLeft
-                && (leftNoBin || !SupportsPath(Path.Combine(leftBase, sub.RelativePath), cache, probe)))
-            {
-                return true;
-            }
-
-            if (sub.Action == SyncAction.DeleteRight
-                && (rightNoBin || !SupportsPath(Path.Combine(rightBase, sub.RelativePath), cache, probe)))
-            {
-                return true;
-            }
-
-            if (HasNetworkAction(sub, leftBase, rightBase, leftNoBin, rightNoBin, recycleOverwritten, cache, probe, isDefaultProbe, cancellationToken))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
+
+    private readonly record struct RecycleTarget(string Directory, string? File, bool Left);
 
     private static string CombineBase(string basePath, string relativePath)
     {
         return string.IsNullOrEmpty(relativePath) ? basePath : Path.Combine(basePath, relativePath);
-    }
-
-    private static bool SupportsChild(
-        string dirPath,
-        string filePath,
-        Dictionary<string, bool> cache,
-        Func<string, bool> probe,
-        bool isDefaultProbe)
-    {
-        if (!SupportsPath(dirPath, cache, probe))
-        {
-            return false;
-        }
-
-        if (!isDefaultProbe)
-        {
-            return SupportsPath(filePath, cache, probe);
-        }
-
-        return !IsReparsePoint(filePath) || SupportsPath(filePath, cache, probe);
     }
 
     private static bool SupportsPath(string path, Dictionary<string, bool> cache, Func<string, bool> probe)
