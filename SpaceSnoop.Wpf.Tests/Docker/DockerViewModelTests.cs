@@ -1,6 +1,7 @@
 ﻿using KeepShell.Services.Platform;
 using Microsoft.Extensions.Logging.Abstractions;
 using SpaceSnoop.Core.Docker;
+using SpaceSnoop.Wpf.Localization;
 using SpaceSnoop.Wpf.ViewModels.Docker;
 
 namespace SpaceSnoop.Wpf.Tests;
@@ -10,6 +11,39 @@ public sealed class DockerViewModelTests
     private const string VhdxPath = @"C:\Docker\wsl\disk\docker_data.vhdx";
     private const string BasePath = @"C:\Docker\wsl";
 
+    [TestCase(2, -1, false, DockerFailureKind.CommandNotFound)]
+    [TestCase(3, -1, false, DockerFailureKind.CommandNotFound)]
+    [TestCase(5, -1, false, DockerFailureKind.AccessDenied)]
+    [TestCase(740, -1, false, DockerFailureKind.AccessDenied)]
+    [TestCase(null, 740, false, DockerFailureKind.AccessDenied)]
+    [TestCase(null, -1, true, DockerFailureKind.TimedOut)]
+    [TestCase(null, 2, false, DockerFailureKind.Unknown)]
+    [TestCase(null, 5, false, DockerFailureKind.Unknown)]
+    public async Task Подсказка_при_сбое_Docker_зависит_от_источника_кода_ошибки(
+        int? launchCode, int exitCode, bool timeout, DockerFailureKind expected)
+    {
+        const string details = "pipe dockerDesktopLinuxEngine: error 740\r\n";
+        var runner = new ScriptedProcessRunner((_, _) => new(exitCode, string.Empty,
+            launchCode.HasValue ? string.Empty : details, launchCode.HasValue ? details : null, TimedOut: timeout)
+        {
+            LaunchErrorCode = launchCode,
+        });
+        var clipboard = new FakeClipboard { Succeeds = false };
+        var vm = new DockerViewModel(IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), clipboard, NullLogger<DockerViewModel>.Instance);
+        await vm.EnsureLoadedAsync();
+        var hint = expected switch
+        {
+            DockerFailureKind.CommandNotFound => Strings.Docker_Unavailable_Missing,
+            DockerFailureKind.AccessDenied => Strings.Docker_Unavailable_Denied,
+            DockerFailureKind.TimedOut => Strings.Docker_Unavailable_Timeout,
+            _ => Strings.Docker_Unavailable_Desc,
+        };
+        Assert.That(vm.UnavailableHint, Is.EqualTo(hint));
+        vm.CopyErrorCommand.Execute(null);
+        Assert.That(clipboard.LastText, Is.EqualTo(details));
+        Assert.That(vm.StatusText, Is.EqualTo(Strings.Docker_Unavailable_CopyFailed));
+    }
+
     [Test]
     public async Task Вход_во_время_другой_операции_не_помечает_снимок_загруженным()
     {
@@ -18,7 +52,7 @@ public sealed class DockerViewModelTests
             Pause = false,
         };
 
-        var vm = new DockerViewModel(IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), NullLogger<DockerViewModel>.Instance);
+        var vm = new DockerViewModel(IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), new FakeClipboard(), NullLogger<DockerViewModel>.Instance);
         vm.IsBusy = true;
         await vm.EnsureLoadedAsync();
         Assert.That(runner.Calls, Is.Zero);
@@ -39,7 +73,7 @@ public sealed class DockerViewModelTests
             Pause = false,
         };
 
-        var vm = new DockerViewModel(IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), NullLogger<DockerViewModel>.Instance);
+        var vm = new DockerViewModel(IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), new FakeClipboard(), NullLogger<DockerViewModel>.Instance);
         await vm.EnsureLoadedAsync();
         vm.ForgetSnapshot();
         Assert.Multiple(() =>
@@ -91,7 +125,7 @@ public sealed class DockerViewModelTests
     public async Task Недоступность_показывается_только_после_неудачного_опроса()
     {
         var runner = new ScriptedProcessRunner((_, _) => new(-1, string.Empty, "Docker offline"));
-        var vm = new DockerViewModel(IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), NullLogger<DockerViewModel>.Instance);
+        var vm = new DockerViewModel(IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), new FakeClipboard(), NullLogger<DockerViewModel>.Instance);
         Assert.That(vm.ShowUnavailable, Is.False);
         await vm.EnsureLoadedAsync();
         Assert.Multiple(() =>
@@ -111,7 +145,7 @@ public sealed class DockerViewModelTests
             Pause = firstLoad,
         };
 
-        var vm = new DockerViewModel(IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), NullLogger<DockerViewModel>.Instance);
+        var vm = new DockerViewModel(IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), new FakeClipboard(), NullLogger<DockerViewModel>.Instance);
         if (!firstLoad)
         {
             await vm.EnsureLoadedAsync();
@@ -173,6 +207,7 @@ public sealed class DockerViewModelTests
             new(runner, files, new StaticSettingsProvider(new(BasePath, true, null))),
             new NoopDialogs(),
             new FakeUiDispatcher(),
+            new FakeClipboard(),
             NullLogger<DockerViewModel>.Instance);
 
         var run = vm.EnsureLoadedAsync();
@@ -199,7 +234,7 @@ public sealed class DockerViewModelTests
     public async Task Повторный_вход_дожидается_уже_запущенного_опроса()
     {
         var runner = new PausedRunner();
-        var vm = new DockerViewModel(IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), NullLogger<DockerViewModel>.Instance);
+        var vm = new DockerViewModel(IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), new FakeClipboard(), NullLogger<DockerViewModel>.Instance);
         var first = vm.EnsureLoadedAsync();
         var second = Task.CompletedTask;
         try
@@ -229,12 +264,14 @@ public sealed class DockerViewModelTests
             new(new PausedRunner(), new FakeFileSystem([]), new StaticSettingsProvider(new(BasePath, false, null)), administratorCheck: static () => false),
             new NoopDialogs(),
             new FakeUiDispatcher(),
+            new FakeClipboard(),
             NullLogger<DockerViewModel>.Instance);
 
         var elevated = new DockerViewModel(
             new(new PausedRunner(), new FakeFileSystem([]), new StaticSettingsProvider(new(BasePath, false, null)), administratorCheck: static () => true),
             new NoopDialogs(),
             new FakeUiDispatcher(),
+            new FakeClipboard(),
             NullLogger<DockerViewModel>.Instance);
 
         using (Assert.EnterMultipleScope())
@@ -321,7 +358,7 @@ public sealed class DockerViewModelTests
             },
             administratorCheck: () => true);
 
-        return new(service, new NoopDialogs(showResult: true), dispatcher ?? new FakeUiDispatcher(), NullLogger<DockerViewModel>.Instance)
+        return new(service, new NoopDialogs(showResult: true), dispatcher ?? new FakeUiDispatcher(), new FakeClipboard(), NullLogger<DockerViewModel>.Instance)
         {
             IsAvailable = true,
         };

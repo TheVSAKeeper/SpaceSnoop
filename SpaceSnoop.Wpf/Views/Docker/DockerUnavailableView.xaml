@@ -44,16 +44,12 @@
                            Style="{StaticResource Docker.SectionTitle}"
                            VerticalAlignment="Center" />
             </StackPanel>
-            <TextBlock Text="{Binding UnavailableReason}"
+            <TextBlock Text="{Binding UnavailableHint}"
                        Style="{StaticResource TextBlock.Subtle}"
                        TextWrapping="Wrap"
                        Margin="0,8,0,0" />
-            <TextBlock Text="{x:Static l:Strings.Docker_Unavailable_Desc}"
-                       Style="{StaticResource TextBlock.Subtle}"
-                       Foreground="{DynamicResource Fg.Muted}"
-                       TextWrapping="Wrap"
-                       Margin="0,4,0,0" />
-            <Button Style="{StaticResource Button.Base}"
+            <Button AutomationProperties.Name="{x:Static l:Strings.Docker_RefreshButton}"
+                    Style="{StaticResource Button.Base}"
                     Command="{Binding RefreshCommand}"
                     IsEnabled="{Binding IsIdle}"
                     HorizontalAlignment="Left"
@@ -65,6 +61,25 @@
                                VerticalAlignment="Center" />
                 </StackPanel>
             </Button>
+            <Expander Style="{StaticResource Expander.Section}"
+                      Header="{x:Static l:Strings.Docker_Unavailable_Details}"
+                      IsExpanded="{Binding ShowErrorDetails, Mode=TwoWay}"
+                      Margin="0,10,0,0">
+                <StackPanel>
+                    <Button Style="{StaticResource Button.Base}"
+                            Command="{Binding CopyErrorCommand}"
+                            Content="{x:Static l:Strings.Docker_Unavailable_Copy}"
+                            HorizontalAlignment="Left"
+                            Margin="0,2,0,8" />
+                    <TextBox AutomationProperties.Name="{x:Static l:Strings.Docker_Unavailable_Details}"
+                             Text="{Binding UnavailableReason, Mode=OneWay}"
+                             IsReadOnly="True"
+                             TextWrapping="Wrap"
+                             MaxLines="6"
+                             AcceptsReturn="True"
+                             VerticalScrollBarVisibility="Auto" />
+                </StackPanel>
+            </Expander>
         </StackPanel>
     </Border>
 </UserControl>

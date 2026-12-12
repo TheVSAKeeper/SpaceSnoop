@@ -2,9 +2,11 @@
 
 public sealed record DockerSnapshot(bool Available, IReadOnlyList<DockerUsage> Buckets, string? Error)
 {
-    public static DockerSnapshot Unavailable(string error)
+    public DockerFailureKind FailureKind { get; init; }
+
+    public static DockerSnapshot Unavailable(string error, DockerFailureKind kind = DockerFailureKind.Unknown)
     {
-        return new(false, [], error);
+        return new(false, [], error) { FailureKind = kind };
     }
 
     public static DockerSnapshot Ok(IReadOnlyList<DockerUsage> buckets)

@@ -40,9 +40,23 @@ public sealed class DockerService
     {
         var run = await RunAsync(DockerExecutable, "system df --format \"{{json .}}\"", cancel: cancel);
 
-        return run.Failed
-            ? DockerSnapshot.Unavailable(DescribeFailure(run, "docker system df"))
-            : DockerSnapshot.Ok(DockerUsage.Parse(run.StdOut));
+        if (run.Succeeded)
+        {
+            return DockerSnapshot.Ok(DockerUsage.Parse(run.StdOut));
+        }
+
+        // Only launch failures carry Win32 codes. Docker's own exit codes can mean something else.
+        var kind = run switch
+        {
+            { TimedOut: true } => DockerFailureKind.TimedOut,
+            { LaunchErrorCode: 2 or 3 } => DockerFailureKind.CommandNotFound,
+            { LaunchErrorCode: 5 or 740 } or { ExitCode: 740 } => DockerFailureKind.AccessDenied,
+            _ => DockerFailureKind.Unknown,
+        };
+        var detail = run.LaunchError ?? run.StdErr;
+        return DockerSnapshot.Unavailable(
+            string.IsNullOrWhiteSpace(detail) ? DescribeFailure(run, "docker system df") : detail,
+            kind);
     }
 
     public async Task<IReadOnlyList<DockerObject>> GetInventoryAsync(CancellationToken cancel = default)

@@ -29,6 +29,7 @@ public sealed class DockerRefreshThreadTests
             new(new YieldingRunner()),
             new NoopDialogs(),
             new DispatcherUiDispatcher(Dispatcher.CurrentDispatcher),
+            new FakeClipboard(),
             NullLogger<DockerViewModel>.Instance);
 
         var buckets = CollectionViewSource.GetDefaultView(view.Buckets);

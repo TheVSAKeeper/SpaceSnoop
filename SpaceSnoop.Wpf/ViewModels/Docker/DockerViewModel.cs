@@ -9,6 +9,7 @@ public sealed partial class DockerViewModel : ObservableObject, IPageHeader, IPa
     private readonly DockerService _docker;
     private readonly IDialogService _dialogs;
     private readonly IUiDispatcher _uiDispatcher;
+    private readonly IClipboardService _clipboard;
     private readonly ILogger<DockerViewModel> _logger;
     private readonly object _refreshLock = new();
 
@@ -34,6 +35,12 @@ public sealed partial class DockerViewModel : ObservableObject, IPageHeader, IPa
     [NotifyPropertyChangedFor(nameof(ShowUnavailable))]
     [NotifyPropertyChangedFor(nameof(CompactHint))]
     private string? _unavailableReason;
+
+    [ObservableProperty]
+    private string _unavailableHint = Strings.Docker_Unavailable_Desc;
+
+    [ObservableProperty]
+    private bool _showErrorDetails;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusCaption))]
@@ -93,11 +100,17 @@ public sealed partial class DockerViewModel : ObservableObject, IPageHeader, IPa
 
     ICommand IPageRefresh.RefreshCommand => RefreshCommand;
 
-    public DockerViewModel(DockerService docker, IDialogService dialogs, IUiDispatcher uiDispatcher, ILogger<DockerViewModel> logger)
+    public DockerViewModel(
+        DockerService docker,
+        IDialogService dialogs,
+        IUiDispatcher uiDispatcher,
+        IClipboardService clipboard,
+        ILogger<DockerViewModel> logger)
     {
         _docker = docker;
         _dialogs = dialogs;
         _uiDispatcher = uiDispatcher;
+        _clipboard = clipboard;
         _logger = logger;
 
         Compact = new(this, docker, dialogs, uiDispatcher, logger);
@@ -177,6 +190,17 @@ public sealed partial class DockerViewModel : ObservableObject, IPageHeader, IPa
     }
 
     [RelayCommand]
+    private void CopyError()
+    {
+        if (ShowUnavailable)
+        {
+            StatusText = _clipboard.TrySetText(UnavailableReason)
+                ? Strings.Docker_Unavailable_Copied
+                : Strings.Docker_Unavailable_CopyFailed;
+        }
+    }
+
+    [RelayCommand]
     private async Task RefreshAsync()
     {
         CancellationTokenSource cancellation;
@@ -196,6 +220,7 @@ public sealed partial class DockerViewModel : ObservableObject, IPageHeader, IPa
             _uiDispatcher.Invoke(() =>
             {
                 IsBusy = true;
+                ShowErrorDetails = false;
                 NotifyCancelChanged();
                 StatusText = Strings.Docker_MeasuringVhdx;
             });
@@ -237,8 +262,7 @@ public sealed partial class DockerViewModel : ObservableObject, IPageHeader, IPa
         }
         catch (Exception ex)
         {
-            _logger.DockerUnavailable(ex.Message);
-            _uiDispatcher.Invoke(() => ApplyUnavailable(ex.Message));
+            _uiDispatcher.Invoke(() => ApplySnapshot(DockerSnapshot.Unavailable(ex.Message), []));
         }
         finally
         {
@@ -270,6 +294,13 @@ public sealed partial class DockerViewModel : ObservableObject, IPageHeader, IPa
         Buckets.Clear();
         IsAvailable = snapshot.Available;
         UnavailableReason = snapshot.Error;
+        UnavailableHint = snapshot.FailureKind switch
+        {
+            DockerFailureKind.CommandNotFound => Strings.Docker_Unavailable_Missing,
+            DockerFailureKind.AccessDenied => Strings.Docker_Unavailable_Denied,
+            DockerFailureKind.TimedOut => Strings.Docker_Unavailable_Timeout,
+            _ => Strings.Docker_Unavailable_Desc,
+        };
 
         Groups.Clear();
 
@@ -286,15 +317,6 @@ public sealed partial class DockerViewModel : ObservableObject, IPageHeader, IPa
 
         _logger.DockerSnapshotLoaded(snapshot.Buckets.Count);
         StatusText = Strings.Format_Docker_RefreshedStatus(snapshot.Buckets.Count);
-    }
-
-    private void ApplyUnavailable(string reason)
-    {
-        IsAvailable = false;
-        UnavailableReason = reason;
-        Buckets.Clear();
-        Groups.Clear();
-        StatusText = Strings.Docker_UnavailableStatus;
     }
 
     private void FillGroups(IReadOnlyList<DockerObject> inventory)

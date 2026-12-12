@@ -17,6 +17,8 @@ public sealed record DockerProcessResult(
     bool TimedOut = false,
     bool Canceled = false)
 {
+    public int? LaunchErrorCode { get; init; }
+
     public bool Succeeded => LaunchError is null && ExitCode == 0 && !TimedOut && !Canceled;
 
     public bool Failed => !Succeeded;
@@ -100,7 +102,10 @@ public sealed class SystemDockerProcessRunner : IDockerProcessRunner
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or ArgumentException)
         {
-            return new(-1, string.Empty, string.Empty, ex.Message);
+            return new(-1, string.Empty, string.Empty, ex.Message)
+            {
+                LaunchErrorCode = !started && ex is Win32Exception error ? error.NativeErrorCode : null,
+            };
         }
     }
 

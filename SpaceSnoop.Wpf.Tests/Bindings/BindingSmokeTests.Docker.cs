@@ -15,12 +15,59 @@ namespace SpaceSnoop.Wpf.Tests;
 public partial class BindingSmokeTests
 {
     [Test]
+    public void При_сбое_Docker_повторная_проверка_видна_до_раскрытия_длинного_ответа()
+    {
+        var runner = new DockerViewModelTests.PausedRunner();
+        var error = string.Join(Environment.NewLine, Enumerable.Repeat(new string('x', 240), 30));
+        runner.Completion.SetResult(new(1, string.Empty, error));
+        var clipboard = new FakeClipboard();
+        var vm = new DockerViewModel(DockerViewModelTests.IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), clipboard, NullLogger<DockerViewModel>.Instance);
+        var view = new DockerView { DataContext = vm };
+        using var sink = BindingErrorSink.Attach();
+        using var host = VisualTestHost.Show(new() { Content = view }, 530, 380);
+
+        VisualTestHost.Run(vm.EnsureLoadedAsync);
+        host.Settle();
+        var unavailable = Descendant<DockerUnavailableView>(view)!;
+        var retry = Descendants<Button>(unavailable).Single(button => ReferenceEquals(button.Command, vm.RefreshCommand));
+        Assert.That(retry.TranslatePoint(new(0, retry.ActualHeight), view).Y, Is.LessThanOrEqualTo(view.ActualHeight));
+        var expander = Descendant<Expander>(unavailable)!;
+        Assert.That(expander.IsExpanded, Is.False);
+        expander.IsExpanded = true;
+        host.Settle();
+        var response = Descendant<TextBox>(expander)!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(response.Text, Is.EqualTo(error));
+            Assert.That(response.IsReadOnly, Is.True);
+            Assert.That(response.TextWrapping, Is.EqualTo(TextWrapping.Wrap));
+            Assert.That(response.ViewportHeight, Is.LessThan(response.ExtentHeight));
+        }
+
+        var copy = Descendants<Button>(expander).Single(button => ReferenceEquals(button.Command, vm.CopyErrorCommand));
+        copy.Command!.Execute(null);
+        Assert.That(clipboard.LastText, Is.EqualTo(error));
+        runner.Pause = false;
+        VisualTestHost.Run(() => vm.RefreshCommand.ExecuteAsync(null));
+        host.Settle();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(expander.IsExpanded, Is.False);
+            Assert.That(unavailable.IsVisible, Is.False);
+            Assert.That(vm.IsAvailable, Is.True);
+            Assert.That(vm.UnavailableReason, Is.Null);
+            Assert.That(sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, sink.Errors));
+        }
+    }
+
+    [Test]
     public void Длинная_группа_Docker_создаёт_только_видимые_строки_и_сохраняет_цель_подтверждения()
     {
         var vm = new DockerViewModel(
             DockerViewModelTests.IsolatedService(new DockerViewModelTests.PausedRunner()),
             new NoopDialogs(),
             new FakeUiDispatcher(),
+            new FakeClipboard(),
             NullLogger<DockerViewModel>.Instance)
         {
             IsAvailable = true,
@@ -97,7 +144,7 @@ public partial class BindingSmokeTests
         };
 
         var service = new DockerService(runner, administratorCheck: static () => true);
-        var vm = new DockerViewModel(service, new NoopDialogs(), new FakeUiDispatcher(), NullLogger<DockerViewModel>.Instance);
+        var vm = new DockerViewModel(service, new NoopDialogs(), new FakeUiDispatcher(), new FakeClipboard(), NullLogger<DockerViewModel>.Instance);
         var view = new DockerView
         {
             DataContext = vm,
@@ -154,7 +201,7 @@ public partial class BindingSmokeTests
     {
         ThemeManager.Apply(theme);
         var runner = new DockerViewModelTests.PausedRunner();
-        var vm = new DockerViewModel(DockerViewModelTests.IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), NullLogger<DockerViewModel>.Instance);
+        var vm = new DockerViewModel(DockerViewModelTests.IsolatedService(runner), new NoopDialogs(), new FakeUiDispatcher(), new FakeClipboard(), NullLogger<DockerViewModel>.Instance);
         var view = new DockerView
         {
             DataContext = vm,

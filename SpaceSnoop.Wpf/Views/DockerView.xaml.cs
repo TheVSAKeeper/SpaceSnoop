@@ -9,7 +9,7 @@ public partial class DockerView : UserControl, IView<DockerViewModel>
 
     private void SuppressAutoScroll(object sender, RequestBringIntoViewEventArgs e)
     {
-        if (e.OriginalSource is not TextBox)
+        if (e.OriginalSource is not TextBox && !Unavailable.IsKeyboardFocusWithin)
         {
             e.Handled = true;
         }
