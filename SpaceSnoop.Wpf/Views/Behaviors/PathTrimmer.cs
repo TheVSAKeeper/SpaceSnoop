@@ -1,8 +1,8 @@
 ﻿using System.Buffers;
-using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
+using System.Windows.Data;
 using System.Windows.Media;
 
 namespace SpaceSnoop.Wpf.Views.Behaviors;
@@ -13,8 +13,13 @@ public static class PathTrimmer
 
     private static readonly char[] PathSeparators = [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar];
     private static readonly SearchValues<char> PathSeparatorSearch = SearchValues.Create(PathSeparators);
-    private static readonly DependencyPropertyDescriptor? TextTrimmingDescriptor = DependencyPropertyDescriptor.FromProperty(TextBlock.TextTrimmingProperty, typeof(TextBlock));
     private static readonly ConditionalWeakTable<TextBlock, TrimState> States = new();
+
+    private static readonly DependencyProperty ObservedTrimmingProperty = DependencyProperty.RegisterAttached(
+        "ObservedTrimming",
+        typeof(TextTrimming),
+        typeof(PathTrimmer),
+        new(TextTrimming.None, static (target, _) => Apply((TextBlock)target)));
 
     public static readonly DependencyProperty FullPathProperty = DependencyProperty.RegisterAttached(
         "FullPath",
@@ -40,58 +45,9 @@ public static class PathTrimmer
         }
     }
 
-    private static void OnTextTrimmingChanged(object? sender, EventArgs e)
-    {
-        if (sender is TextBlock textBlock)
-        {
-            Apply(textBlock);
-        }
-    }
-
     private static void OnLoaded(object sender, RoutedEventArgs e)
     {
-        if (sender is TextBlock textBlock)
-        {
-            WatchTextTrimming(textBlock);
-            Apply(textBlock);
-        }
-    }
-
-    private static void OnUnloaded(object sender, RoutedEventArgs e)
-    {
-        if (sender is TextBlock textBlock)
-        {
-            UnwatchTextTrimming(textBlock);
-        }
-    }
-
-    private static void WatchTextTrimming(TextBlock textBlock)
-    {
-        if (TextTrimmingDescriptor is null)
-        {
-            return;
-        }
-
-        var state = States.GetOrCreateValue(textBlock);
-
-        if (state.WatchingTextTrimming)
-        {
-            return;
-        }
-
-        TextTrimmingDescriptor.AddValueChanged(textBlock, OnTextTrimmingChanged);
-        state.WatchingTextTrimming = true;
-    }
-
-    private static void UnwatchTextTrimming(TextBlock textBlock)
-    {
-        if (TextTrimmingDescriptor is null || !States.TryGetValue(textBlock, out var state) || !state.WatchingTextTrimming)
-        {
-            return;
-        }
-
-        TextTrimmingDescriptor.RemoveValueChanged(textBlock, OnTextTrimmingChanged);
-        state.WatchingTextTrimming = false;
+        Apply((TextBlock)sender);
     }
 
     private static void OnFullPathChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -101,20 +57,22 @@ public static class PathTrimmer
             return;
         }
 
-        textBlock.SizeChanged -= OnSizeChanged;
-        textBlock.Loaded -= OnLoaded;
-        textBlock.Unloaded -= OnUnloaded;
-
-        if (!string.IsNullOrEmpty(e.NewValue as string))
+        if (string.IsNullOrEmpty(e.NewValue as string))
+        {
+            textBlock.SizeChanged -= OnSizeChanged;
+            textBlock.Loaded -= OnLoaded;
+            BindingOperations.ClearBinding(textBlock, ObservedTrimmingProperty);
+            States.Remove(textBlock);
+        }
+        else if (string.IsNullOrEmpty(e.OldValue as string))
         {
             textBlock.SizeChanged += OnSizeChanged;
             textBlock.Loaded += OnLoaded;
-            textBlock.Unloaded += OnUnloaded;
-            WatchTextTrimming(textBlock);
-        }
-        else
-        {
-            UnwatchTextTrimming(textBlock);
+            textBlock.SetBinding(ObservedTrimmingProperty, new Binding(nameof(TextBlock.TextTrimming))
+            {
+                RelativeSource = RelativeSource.Self,
+                Mode = BindingMode.OneWay,
+            });
         }
 
         Apply(textBlock);
@@ -287,8 +245,6 @@ public static class PathTrimmer
         private double _pixelsPerDip;
 
         public string? Result { get; private set; }
-
-        public bool WatchingTextTrimming { get; set; }
 
         public bool Matches(
             string full,

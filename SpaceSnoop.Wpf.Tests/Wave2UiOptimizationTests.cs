@@ -10,6 +10,7 @@ using SpaceSnoop.Wpf.Views.Behaviors;
 using SpaceSnoop.Wpf.Views.Scan;
 using System.Globalization;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -75,6 +76,29 @@ public class Wave2UiOptimizationTests
         }
 
         Assert.That(keptCount, Is.EqualTo(4));
+    }
+
+    [Test]
+    public void PathTrimmer_освобождает_строку_для_которой_загрузку_отменили_до_показа()
+    {
+        var reference = CreateDetachedPath();
+
+#pragma warning disable S1215
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+#pragma warning restore S1215
+
+        Assert.That(reference.IsAlive, Is.False);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference CreateDetachedPath()
+    {
+        var block = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
+        PathTrimmer.SetFullPath(block, @"D:\Data\Projects\file.txt");
+
+        return new(block);
     }
 
     [Test]
