@@ -19,6 +19,18 @@
                     Source="pack://application:,,,/SpaceSnoop.Wpf;component/Views/Sync/SyncDiffRowTemplate.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
+            <Style x:Key="FilterCaption"
+                   TargetType="TextBlock">
+                <Setter Property="Margin"
+                        Value="6,0,0,0" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding ActualWidth, ElementName=Filters, Converter={StaticResource IsLessThan}, ConverterParameter=850}"
+                                 Value="True">
+                        <Setter Property="Visibility"
+                                Value="Collapsed" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
             <Style x:Key="FilterDivider"
                    TargetType="Border">
                 <Setter Property="Width"
@@ -70,14 +82,30 @@
                     BorderThickness="0,1,0,0"
                     BorderBrush="{DynamicResource Border.Subtle}"
                     Padding="10,5">
-                <Grid>
+                <Grid x:Name="Filters">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="3*" />
+                        <ColumnDefinition>
+                            <ColumnDefinition.Style>
+                                <Style TargetType="ColumnDefinition">
+                                    <Setter Property="Width"
+                                            Value="3*" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ActualWidth, ElementName=Filters, Converter={StaticResource IsLessThan}, ConverterParameter=850}"
+                                                     Value="True">
+                                            <Setter Property="Width"
+                                                    Value="Auto" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ColumnDefinition.Style>
+                        </ColumnDefinition>
                     </Grid.ColumnDefinitions>
 
                     <TextBlock Grid.Column="0"
                                Text="{Binding SummaryText}"
+                               ToolTip="{Binding SummaryText}"
+                               Visibility="{Binding IsBusy, Converter={StaticResource InverseBoolToVisibility}}"
                                FontSize="{DynamicResource Font.Size.XS}"
                                Foreground="{DynamicResource Fg.Muted}"
                                VerticalAlignment="Center"
@@ -95,9 +123,9 @@
                                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.List}"
                                                   Width="14"
                                                   Height="14"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,6,0" />
-                                <TextBlock Text="{x:Static l:Strings.Sync_Diff_Flat}"
+                                                  VerticalAlignment="Center" />
+                                <TextBlock Style="{StaticResource FilterCaption}"
+                                           Text="{x:Static l:Strings.Sync_Diff_Flat}"
                                            VerticalAlignment="Center" />
                             </StackPanel>
                         </ToggleButton>
@@ -112,9 +140,9 @@
                                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.Equal}"
                                                   Width="14"
                                                   Height="14"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,6,0" />
-                                <TextBlock Text="{x:Static l:Strings.Sync_Diff_ShowIdentical}"
+                                                  VerticalAlignment="Center" />
+                                <TextBlock Style="{StaticResource FilterCaption}"
+                                           Text="{x:Static l:Strings.Sync_Diff_ShowIdentical}"
                                            VerticalAlignment="Center" />
                             </StackPanel>
                         </ToggleButton>
@@ -126,9 +154,9 @@
                                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.CheckCheck}"
                                                   Width="14"
                                                   Height="14"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,6,0" />
-                                <TextBlock Text="{x:Static l:Strings.Sync_Diff_ShowApplied}"
+                                                  VerticalAlignment="Center" />
+                                <TextBlock Style="{StaticResource FilterCaption}"
+                                           Text="{x:Static l:Strings.Sync_Diff_ShowApplied}"
                                            VerticalAlignment="Center" />
                             </StackPanel>
                         </ToggleButton>
@@ -143,9 +171,9 @@
                                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.Ruler}"
                                                   Width="14"
                                                   Height="14"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,6,0" />
-                                <TextBlock Text="{x:Static l:Strings.Sync_Diff_Size}"
+                                                  VerticalAlignment="Center" />
+                                <TextBlock Style="{StaticResource FilterCaption}"
+                                           Text="{x:Static l:Strings.Sync_Diff_Size}"
                                            VerticalAlignment="Center" />
                             </StackPanel>
                         </ToggleButton>
@@ -157,9 +185,9 @@
                                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.Clock}"
                                                   Width="14"
                                                   Height="14"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,6,0" />
-                                <TextBlock Text="{x:Static l:Strings.Sync_Diff_Date}"
+                                                  VerticalAlignment="Center" />
+                                <TextBlock Style="{StaticResource FilterCaption}"
+                                           Text="{x:Static l:Strings.Sync_Diff_Date}"
                                            VerticalAlignment="Center" />
                             </StackPanel>
                         </ToggleButton>
@@ -172,9 +200,9 @@
                                 <icons:VectorIcon Glyph="{x:Static icons:IconKind.EyeOff}"
                                                   Width="14"
                                                   Height="14"
-                                                  VerticalAlignment="Center"
-                                                  Margin="0,0,6,0" />
-                                <TextBlock Text="{x:Static l:Strings.Sync_Diff_BlankAbsent}"
+                                                  VerticalAlignment="Center" />
+                                <TextBlock Style="{StaticResource FilterCaption}"
+                                           Text="{x:Static l:Strings.Sync_Diff_BlankAbsent}"
                                            VerticalAlignment="Center" />
                             </StackPanel>
                         </ToggleButton>

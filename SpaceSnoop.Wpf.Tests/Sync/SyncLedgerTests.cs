@@ -7,6 +7,30 @@ namespace SpaceSnoop.Wpf.Tests;
 public class SyncLedgerTests
 {
     [Test]
+    public void Сводка_считает_удаляемый_каталог_один_раз_и_обновляется_после_правки()
+    {
+        var file = File("del.txt", ComparisonStatus.RightOnly, SyncAction.DeleteRight);
+        var folder = Dir(
+            "dir",
+            ComparisonStatus.RightOnly,
+            SyncAction.DeleteRight,
+            File("dir/child.txt", ComparisonStatus.RightOnly, SyncAction.DeleteRight));
+        var root = Dir("", ComparisonStatus.Identical, SyncAction.None, file);
+        root.SubDirectories.Add(folder);
+        var ledger = new SyncLedgerViewModel(
+            new(new KeepShell.Testing.MemorySettings(), new NoopDialogs(), Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance),
+            () => new(MahApps.Metro.IconPacks.PackIconLucideKind.ArrowRight, "слева направо", false));
+
+        ledger.Update(new(@"C:\left", @"C:\right", root), false);
+        Assert.That(ledger.DeleteCount, Is.EqualTo(2));
+        file.Action = SyncAction.Skip;
+        ledger.RefreshActions();
+        Assert.That(ledger.DeleteCount, Is.EqualTo(1));
+        ledger.Update(null, false);
+        Assert.That(ledger.DeleteCount, Is.Zero);
+    }
+
+    [Test]
     public void Применённые_копии_становятся_одинаковыми_а_удаления_исчезают_из_леджера()
     {
         var copied = File("new.txt", ComparisonStatus.LeftOnly, SyncAction.CopyToRight);

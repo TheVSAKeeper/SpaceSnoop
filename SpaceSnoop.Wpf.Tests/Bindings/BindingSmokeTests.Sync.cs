@@ -2,14 +2,72 @@
 using Microsoft.Extensions.DependencyInjection;
 using SpaceSnoop.Core.Domain;
 using SpaceSnoop.Wpf.Bootstrap.Schedule;
+using SpaceSnoop.Wpf.ViewModels;
 using SpaceSnoop.Wpf.ViewModels.Sync;
+using SpaceSnoop.Wpf.Views;
 using SpaceSnoop.Wpf.Views.Sync;
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 
 namespace SpaceSnoop.Wpf.Tests;
 
 public partial class BindingSmokeTests
 {
+    [TestCase(1.0, 463)]
+    [TestCase(1.6, 448)]
+    public void В_узком_окне_доступны_различия_и_возврат_к_параметрам(double scale, double height)
+    {
+        var preferences = _services.GetRequiredService<ShellPreferences>();
+        var oldScale = preferences.FontScale;
+        try
+        {
+            preferences.FontScale = scale;
+            var (page, _) = PrepareDiffPage();
+            var view = new SyncView { DataContext = page };
+            using var host = VisualTestHost.Show(new() { Content = view }, 618, height, keyboardFocus: true);
+            host.Settle();
+            var list = Descendant<SyncDiffListBox>(view)!;
+            var first = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
+            var second = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(1);
+            Assert.That(list.ActualHeight, Is.Positive);
+            Assert.That(second, Is.Not.Null);
+            var bounds = second.TransformToAncestor(view).TransformBounds(new(second.RenderSize));
+            Assert.That(bounds.Bottom, Is.LessThanOrEqualTo(view.ActualHeight));
+            Assert.That(bounds.Bottom, Is.LessThanOrEqualTo(list.TranslatePoint(new(0, list.ActualHeight), view).Y + 1));
+            Assert.That(first.Focus(), Is.True);
+            first.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(first)!, Environment.TickCount, Key.End)
+            {
+                RoutedEvent = Keyboard.KeyDownEvent,
+            });
+            host.Settle();
+            var last = page.Rows.Rows[^1];
+            Assert.That(list.SelectedItem, Is.SameAs(last));
+            var action = last.Action;
+            last.CycleActionCommand.Execute(null);
+            Assert.That(last.Action, Is.Not.EqualTo(action));
+
+            var settings = (ToggleButton)view.FindName("ParametersToggle");
+            Assert.That(settings.IsVisible, Is.True);
+            Assert.That(settings.Focus(), Is.True);
+            settings.IsChecked = true;
+            host.Settle();
+            Assert.That(Descendant<SyncEndpointsRow>(view)!.IsVisible, Is.True);
+            settings.IsChecked = false;
+            host.Settle();
+            Assert.That(list.IsVisible, Is.True);
+            Assert.That(list.SelectedItem, Is.SameAs(last));
+            Assert.That(list.ItemContainerGenerator.ContainerFromItem(last), Is.Not.Null);
+            Assert.That(page.Rows.Rows.RealizedCount, Is.LessThan(page.Rows.Rows.Count));
+            Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+        }
+        finally
+        {
+            preferences.FontScale = oldScale;
+        }
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public void Готовое_сравнение_не_возвращается_после_смены_пути_или_профиля(bool editPath)

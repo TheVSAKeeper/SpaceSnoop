@@ -6,4 +6,12 @@ public partial class SyncView : UserControl, IView<SyncViewModel>
     {
         InitializeComponent();
     }
+
+    private void OnParametersVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is false && DataContext is SyncViewModel page && (page.IsBusy || !page.Ledger.HasResult))
+        {
+            ParametersToggle.IsChecked = false;
+        }
+    }
 }

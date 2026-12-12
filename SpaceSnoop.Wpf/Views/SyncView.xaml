@@ -1,6 +1,9 @@
 ﻿<UserControl x:Class="SpaceSnoop.Wpf.Views.SyncView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:SpaceSnoop.Wpf.Localization"
+             xmlns:icons="https://schemas.keepshell.dev/wpf"
+             xmlns:behaviors="clr-namespace:SpaceSnoop.Wpf.Views.Behaviors"
              xmlns:vm="clr-namespace:SpaceSnoop.Wpf.ViewModels.Sync"
              xmlns:sync="clr-namespace:SpaceSnoop.Wpf.Views.Sync"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -13,16 +16,206 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <sync:SyncToolbar Grid.Row="0" />
-        <sync:SyncLedgerStrip Grid.Row="1" />
-        <sync:SyncGitStrip Grid.Row="2" />
-        <sync:SyncProgressStrip Grid.Row="3" />
-        <sync:SyncDiffPanel Grid.Row="4" />
+        <sync:SyncProgressStrip />
+        <Grid x:Name="Workspace"
+              Grid.Row="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Border x:Name="PlanBar"
+                    Margin="0,0,0,6"
+                    Padding="8,5">
+                <Border.Style>
+                    <Style TargetType="Border"
+                           BasedOn="{StaticResource Card.Inset}">
+                        <Setter Property="Visibility"
+                                Value="Collapsed" />
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Ledger.HasResult}"
+                                               Value="True" />
+                                    <Condition Binding="{Binding ActualHeight, ElementName=Workspace, Converter={StaticResource IsLessThan}, ConverterParameter=630}"
+                                               Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility"
+                                        Value="Visible" />
+                            </MultiDataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding Ledger.HasResult}"
+                                               Value="True" />
+                                    <Condition Binding="{Binding ActualWidth, ElementName=Workspace, Converter={StaticResource IsLessThan}, ConverterParameter=900}"
+                                               Value="True" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility"
+                                        Value="Visible" />
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid Margin="4,0,4,5">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock behaviors:PathTrimmer.FullPath="{Binding Setup.LeftPath}"
+                                   TextAlignment="Right"
+                                   FontSize="{DynamicResource Font.Size.S}"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center"
+                                   AutomationProperties.Name="{Binding Setup.LeftPathName}"
+                                   ToolTip="{Binding Setup.LeftPath}" />
+                        <icons:VectorIcon Grid.Column="1"
+                                          Kind="{Binding Setup.DirectionIconKind}"
+                                          Width="16"
+                                          Height="16"
+                                          Margin="8,0"
+                                          VerticalAlignment="Center"
+                                          Foreground="{DynamicResource Accent.Text}" />
+                        <TextBlock Grid.Column="2"
+                                   behaviors:PathTrimmer.FullPath="{Binding Setup.RightPath}"
+                                   TextAlignment="Left"
+                                   FontSize="{DynamicResource Font.Size.S}"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center"
+                                   AutomationProperties.Name="{Binding Setup.RightPathName}"
+                                   ToolTip="{Binding Setup.RightPath}" />
+                        <TextBlock Grid.Column="3"
+                                   Text="{Binding Ledger.DeleteCount, StringFormat={x:Static l:Strings.Sync_Ledger_DeleteCount}}"
+                                   Margin="10,0,0,0"
+                                   ToolTip="{Binding Ledger.PlanVolumeHint}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock"
+                                       BasedOn="{StaticResource Caption}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Ledger.SyncIsDestructive}"
+                                                     Value="True">
+                                            <Setter Property="Foreground"
+                                                    Value="{DynamicResource State.ErrorText}" />
+                                            <Setter Property="FontWeight"
+                                                    Value="{DynamicResource Font.Weight.Bold}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                    <Grid Grid.Row="1"
+                          Visibility="{Binding IsBusy, Converter={StaticResource InverseBoolToVisibility}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ToggleButton x:Name="ParametersToggle"
+                                      Padding="10,0"
+                                      BorderBrush="{DynamicResource Border.Strong}"
+                                      IsVisibleChanged="OnParametersVisibilityChanged">
+                            <ToggleButton.Style>
+                                <Style TargetType="ToggleButton"
+                                       BasedOn="{StaticResource ToggleButton.Toolbar}">
+                                    <Setter Property="Content"
+                                            Value="{x:Static l:Strings.Sync_Toolbar_Parameters}" />
+                                    <Setter Property="ToolTip"
+                                            Value="{x:Static l:Strings.Sync_Toolbar_ParametersTip}" />
+                                    <Style.Triggers>
+                                        <Trigger Property="IsChecked"
+                                                 Value="True">
+                                            <Setter Property="Content"
+                                                    Value="{x:Static l:Strings.Sync_Toolbar_BackToResults}" />
+                                            <Setter Property="ToolTip"
+                                                    Value="{x:Static l:Strings.Sync_Toolbar_BackToResults}" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ToggleButton.Style>
+                        </ToggleButton>
+                        <StackPanel Grid.Column="2"
+                                    Orientation="Horizontal"
+                                    Visibility="{Binding IsChecked, ElementName=ParametersToggle, Converter={StaticResource InverseBoolToVisibility}}">
+                            <Button Command="{Binding Operations.CompareCommand}"
+                                    Content="{x:Static l:Strings.Sync_Toolbar_Compare}"
+                                    AutomationProperties.Name="{x:Static l:Strings.Sync_Toolbar_CompareName}"
+                                    Style="{StaticResource Button.Secondary}"
+                                    Padding="12,4"
+                                    Margin="8,0"
+                                    ToolTip="{Binding Ledger.CompareCommandHint}" />
+                            <Button Command="{Binding Operations.SyncCommand}"
+                                    Content="{x:Static l:Strings.Settings_Option_Git_Keep}"
+                                    AutomationProperties.Name="{x:Static l:Strings.Sync_Toolbar_SyncName}"
+                                    Style="{StaticResource Button.Primary}"
+                                    Padding="12,4"
+                                    ToolTip="{Binding Ledger.SyncCommandHint}"
+                                    ToolTipService.ShowOnDisabled="True" />
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <Grid x:Name="WorkArea"
+                  Grid.Row="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <ScrollViewer Focusable="False"
+                              MaxHeight="{Binding ActualHeight, ElementName=WorkArea}"
+                              HorizontalScrollBarVisibility="Disabled"
+                              VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer.Style>
+                        <Style TargetType="ScrollViewer">
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding Visibility, ElementName=PlanBar}"
+                                                   Value="Visible" />
+                                        <Condition Binding="{Binding IsChecked, ElementName=ParametersToggle}"
+                                                   Value="False" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility"
+                                            Value="Collapsed" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ScrollViewer.Style>
+                    <StackPanel>
+                        <sync:SyncToolbar />
+                        <sync:SyncLedgerStrip />
+                        <sync:SyncGitStrip />
+                    </StackPanel>
+                </ScrollViewer>
+
+                <sync:SyncDiffPanel Grid.Row="1">
+                    <sync:SyncDiffPanel.Style>
+                        <Style TargetType="sync:SyncDiffPanel">
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding Visibility, ElementName=PlanBar}"
+                                                   Value="Visible" />
+                                        <Condition Binding="{Binding IsChecked, ElementName=ParametersToggle}"
+                                                   Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility"
+                                            Value="Collapsed" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </sync:SyncDiffPanel.Style>
+                </sync:SyncDiffPanel>
+            </Grid>
+        </Grid>
     </Grid>
 </UserControl>

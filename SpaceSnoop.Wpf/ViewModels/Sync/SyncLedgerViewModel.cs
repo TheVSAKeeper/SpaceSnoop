@@ -53,7 +53,9 @@ public sealed class SyncLedgerViewModel : ObservableObject
 
     public double ConflictFraction => Fraction(ComparisonStatus.Conflict);
 
-    public bool SyncIsDestructive => (_plan.Deletes + _plan.DirDeletes) > 0;
+    public int DeleteCount => _plan.Deletes + _plan.DirDeletes;
+
+    public bool SyncIsDestructive => DeleteCount > 0;
 
     public string CompareCommandHint => HasResult
         ? Strings.Sync_Ledger_CompareAgainHint
@@ -445,6 +447,7 @@ public sealed class SyncLedgerViewModel : ObservableObject
 
     private void NotifyPlanChanged()
     {
+        OnPropertyChanged(nameof(DeleteCount));
         OnPropertyChanged(nameof(SyncIsDestructive));
         OnPropertyChanged(nameof(SyncCommandHint));
         OnPropertyChanged(nameof(HasPlanVolume));
