@@ -9,6 +9,43 @@ namespace SpaceSnoop.Wpf.Tests;
 public class SyncSubtreeActionTests
 {
     [Test]
+    public void Сводка_ветки_меняется_только_при_смене_общего_действия()
+    {
+        var root = new DirectoryComparison("", "");
+        var dir = new DirectoryComparison("dir", "dir") { Status = ComparisonStatus.Modified };
+        var nested = new DirectoryComparison("sub", @"dir\sub") { Status = ComparisonStatus.Modified };
+        root.SubDirectories.Add(dir);
+        dir.SubDirectories.Add(nested);
+        dir.Files.Add(new("same", @"dir\same") { Status = ComparisonStatus.Identical });
+        dir.Files.Add(new("one", @"dir\one") { Status = ComparisonStatus.Modified, Action = SyncAction.Skip });
+        nested.Files.Add(new("two", @"dir\sub\two") { Status = ComparisonStatus.Modified, Action = SyncAction.Skip });
+        var rows = Rows();
+        rows.Update(new("left", "right", root), [], null);
+        var parent = rows.Rows[0];
+        var changes = new List<SyncAction?>();
+        parent.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(parent.Action))
+            {
+                changes.Add(parent.Action);
+            }
+        };
+
+        Assert.That(parent.Action, Is.EqualTo(SyncAction.Skip));
+        var child = rows.Rows.Single(row => row.Name == "two");
+        child.CopyToLeftCommand.Execute(null);
+        child.CopyToRightCommand.Execute(null);
+        child.SkipCommand.Execute(null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(changes, Is.EqualTo(new SyncAction?[] { null, SyncAction.Skip }));
+            Assert.That(parent.CanCycle, Is.True);
+            Assert.That(rows.Rows[1].Action, Is.EqualTo(SyncAction.Skip));
+        }
+    }
+
+    [Test]
     public void Встречное_копирование_снимает_удаление_каталога()
     {
         var dir = new DirectoryComparison("orphan", "orphan")

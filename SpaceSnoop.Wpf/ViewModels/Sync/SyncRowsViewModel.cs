@@ -39,10 +39,7 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
     [ObservableProperty]
     private bool _flatView;
 
-    [ObservableProperty]
     private SyncSortField _rowSort = AppDefaults.SyncFlatSortDefault;
-
-    [ObservableProperty]
     private bool _rowSortDescending;
 
     [ObservableProperty]
@@ -61,6 +58,18 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
     }
 
     public bool SearchTextEmpty => string.IsNullOrWhiteSpace(SearchText);
+
+    public SyncSortField RowSort
+    {
+        get => _rowSort;
+        set => SetSort(value, RowSortDescending);
+    }
+
+    public bool RowSortDescending
+    {
+        get => _rowSortDescending;
+        set => SetSort(RowSort, value);
+    }
 
     public bool SortByPath => RowSort is SyncSortField.Path or SyncSortField.None;
 
@@ -285,14 +294,8 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
     [RelayCommand]
     private void SortByColumn(SyncSortField field)
     {
-        if (RowSort == field)
-        {
-            RowSortDescending = !RowSortDescending;
-            return;
-        }
-
-        RowSort = field;
-        RowSortDescending = field is SyncSortField.Size or SyncSortField.Modified;
+        var descending = RowSort == field ? !RowSortDescending : field is SyncSortField.Size or SyncSortField.Modified;
+        SetSort(field, descending);
     }
 
     partial void OnShowIdenticalChanged(bool value)
@@ -330,16 +333,23 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
         RebuildIfResult();
     }
 
-    partial void OnRowSortChanged(SyncSortField value)
+    private void SetSort(SyncSortField field, bool descending)
     {
-        Persist(SettingsKeys.SyncFlatSort, value.ToString());
-        NotifySortChanged();
-        RebuildIfResult();
-    }
+        if (field == RowSort && descending == RowSortDescending)
+        {
+            return;
+        }
 
-    partial void OnRowSortDescendingChanged(bool value)
-    {
-        Persist(SettingsKeys.SyncFlatSortDesc, value);
+        if (SetProperty(ref _rowSort, field, nameof(RowSort)))
+        {
+            Persist(SettingsKeys.SyncFlatSort, field.ToString());
+        }
+
+        if (SetProperty(ref _rowSortDescending, descending, nameof(RowSortDescending)))
+        {
+            Persist(SettingsKeys.SyncFlatSortDesc, descending);
+        }
+
         NotifySortChanged();
         RebuildIfResult();
     }
@@ -376,8 +386,9 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
         BlankAbsent = _settings.GetBool(SettingsKeys.SyncBlankAbsent);
         HideApplied = _settings.GetBool(SettingsKeys.SyncHideApplied);
         FlatView = _settings.GetBool(SettingsKeys.SyncFlatView);
-        RowSort = _settings.GetEnum(SettingsKeys.SyncFlatSort, AppDefaults.SyncFlatSortDefault);
-        RowSortDescending = _settings.GetBool(SettingsKeys.SyncFlatSortDesc);
+        SetSort(
+            _settings.GetEnum(SettingsKeys.SyncFlatSort, AppDefaults.SyncFlatSortDefault),
+            _settings.GetBool(SettingsKeys.SyncFlatSortDesc));
 
         _suppressPersist = false;
     }

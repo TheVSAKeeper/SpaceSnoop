@@ -9,8 +9,9 @@ public sealed partial class SyncNodeViewModel : ObservableObject
     private readonly ISyncRowHost _owner;
     private readonly bool _flat;
     private readonly string? _groupKey;
-    private bool _subtreeActionable;
-    private SyncAction? _subtreeAction;
+    private readonly long? _leftSize;
+    private readonly long? _rightSize;
+    private (bool Actionable, SyncAction? Uniform)? _subtree;
 
     public int Indent { get; }
 
@@ -40,13 +41,13 @@ public sealed partial class SyncNodeViewModel : ObservableObject
 
     public bool RightAbsent => Status == ComparisonStatus.LeftOnly;
 
-    public string LeftSizeText { get; } = string.Empty;
+    public string LeftSizeText => _leftSize is { } size ? SizeFormatter.Format(size) : string.Empty;
 
-    public string RightSizeText { get; } = string.Empty;
+    public string RightSizeText => _rightSize is { } size ? SizeFormatter.Format(size) : string.Empty;
 
-    public string LeftModifiedText { get; } = string.Empty;
+    public string LeftModifiedText => SyncNodeText.FormatModified(_file?.LeftModified ?? (LeftAbsent ? null : _dir?.LeftModified));
 
-    public string RightModifiedText { get; } = string.Empty;
+    public string RightModifiedText => SyncNodeText.FormatModified(_file?.RightModified ?? (RightAbsent ? null : _dir?.RightModified));
 
     public bool LeftIsNewer { get; }
 
@@ -70,22 +71,22 @@ public sealed partial class SyncNodeViewModel : ObservableObject
                 return SyncNodeText.IconFor(_dir!.Action);
             }
 
-            if (!_subtreeActionable)
+            if (!Subtree.Actionable)
             {
                 return PackIconLucideKind.None;
             }
 
-            return _subtreeAction is { } action ? SyncNodeText.IconFor(action) : PackIconLucideKind.Minus;
+            return Subtree.Uniform is { } action ? SyncNodeText.IconFor(action) : PackIconLucideKind.Minus;
         }
     }
 
-    public SyncAction? Action => _file?.Action ?? (IsOneSidedDir ? _dir!.Action : _subtreeAction);
+    public SyncAction? Action => _file?.Action ?? (IsOneSidedDir ? _dir!.Action : Subtree.Uniform);
 
     public string DiffReason => _file is null ? string.Empty : SyncNodeText.DescribeDiff(_file);
 
-    public bool CanCycle => _file is not null ? Status != ComparisonStatus.Identical : _subtreeActionable || IsOneSidedDir;
+    public bool CanCycle => _file is not null ? Status != ComparisonStatus.Identical : IsOneSidedDir || Subtree.Actionable;
 
-    public bool ShowAction => IsFile || _subtreeActionable || IsOneSidedDir;
+    public bool ShowAction => IsFile || IsOneSidedDir || Subtree.Actionable;
 
     public bool LeftContentVisible => !(LeftAbsent && _owner.BlankAbsent);
 
@@ -150,7 +151,7 @@ public sealed partial class SyncNodeViewModel : ObservableObject
                     return SyncNodeText.OneSidedDirectoryHint(_dir!.Action);
                 }
 
-                return _subtreeActionable ? SyncNodeText.SubtreeHint(_subtreeAction) : Strings.Sync_Node_FolderKind;
+                return Subtree.Actionable ? SyncNodeText.SubtreeHint(Subtree.Uniform) : Strings.Sync_Node_FolderKind;
             }
 
             if (Status == ComparisonStatus.Identical)
@@ -167,6 +168,10 @@ public sealed partial class SyncNodeViewModel : ObservableObject
 
     private bool IsOneSidedDir => _dir is { Status: ComparisonStatus.LeftOnly or ComparisonStatus.RightOnly };
 
+    private (bool Actionable, SyncAction? Uniform) Subtree => _dir is null
+        ? default
+        : _subtree ??= SyncActionCycles.ComputeSubtree(_dir);
+
     internal SyncNodeViewModel(DirectoryComparison dir, int indent, bool isExpanded, long leftSize, long rightSize, ISyncRowHost owner, bool flat = false)
     {
         _dir = dir;
@@ -175,18 +180,14 @@ public sealed partial class SyncNodeViewModel : ObservableObject
         Indent = indent;
         IsExpanded = isExpanded;
 
-        LeftSizeText = LeftAbsent ? string.Empty : SizeFormatter.Format(leftSize);
-        RightSizeText = RightAbsent ? string.Empty : SizeFormatter.Format(rightSize);
-        LeftModifiedText = LeftAbsent ? string.Empty : SyncNodeText.FormatModified(dir.LeftModified);
-        RightModifiedText = RightAbsent ? string.Empty : SyncNodeText.FormatModified(dir.RightModified);
+        _leftSize = LeftAbsent ? null : leftSize;
+        _rightSize = RightAbsent ? null : rightSize;
 
         if (dir is { LeftModified: { } leftTime, RightModified: { } rightTime })
         {
             LeftIsNewer = leftTime > rightTime;
             RightIsNewer = rightTime > leftTime;
         }
-
-        (_subtreeActionable, _subtreeAction) = SyncActionCycles.ComputeSubtree(dir);
     }
 
     internal SyncNodeViewModel(FileComparison file, int indent, ISyncRowHost owner, bool flat = false)
@@ -196,10 +197,8 @@ public sealed partial class SyncNodeViewModel : ObservableObject
         _flat = flat;
         Indent = indent;
 
-        LeftSizeText = file.LeftSize is { } left ? SizeFormatter.Format(left) : string.Empty;
-        RightSizeText = file.RightSize is { } right ? SizeFormatter.Format(right) : string.Empty;
-        LeftModifiedText = SyncNodeText.FormatModified(file.LeftModified);
-        RightModifiedText = SyncNodeText.FormatModified(file.RightModified);
+        _leftSize = file.LeftSize;
+        _rightSize = file.RightSize;
 
         if (file is { LeftModified: { } leftTime, RightModified: { } rightTime })
         {
@@ -221,12 +220,18 @@ public sealed partial class SyncNodeViewModel : ObservableObject
 
     public void RefreshSubtreeAction()
     {
-        if (_dir is null)
+        if (_dir is null || _subtree is not { } previous)
         {
             return;
         }
 
-        (_subtreeActionable, _subtreeAction) = SyncActionCycles.ComputeSubtree(_dir);
+        _subtree = SyncActionCycles.ComputeSubtree(_dir);
+
+        if (_subtree == previous)
+        {
+            return;
+        }
+
         OnPropertyChanged(nameof(ActionIconKind));
         OnPropertyChanged(nameof(Action));
         OnPropertyChanged(nameof(ActionHint));
@@ -327,9 +332,9 @@ public sealed partial class SyncNodeViewModel : ObservableObject
             return;
         }
 
-        if (_subtreeActionable)
+        if (Subtree.Actionable)
         {
-            ApplyToSubtree(SyncActionCycles.Next(SyncActionCycles.Directory, _subtreeAction));
+            ApplyToSubtree(SyncActionCycles.Next(SyncActionCycles.Directory, Subtree.Uniform));
         }
     }
 

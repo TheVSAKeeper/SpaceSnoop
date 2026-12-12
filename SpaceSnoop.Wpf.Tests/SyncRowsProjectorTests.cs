@@ -1,4 +1,7 @@
-﻿using SpaceSnoop.Core.Domain;
+﻿using KeepShell.Bootstrap;
+using KeepShell.Testing;
+using SpaceSnoop.Core;
+using SpaceSnoop.Core.Domain;
 using SpaceSnoop.Wpf.ViewModels.Sync;
 
 namespace SpaceSnoop.Wpf.Tests;
@@ -6,6 +9,62 @@ namespace SpaceSnoop.Wpf.Tests;
 [TestFixture]
 public class SyncRowsProjectorTests
 {
+    [Test]
+    public void Щелчок_по_столбцу_сразу_показывает_итоговый_порядок()
+    {
+        var root = Dir("", ComparisonStatus.Modified);
+        root.Files.Add(new("a", "a") { Status = ComparisonStatus.LeftOnly, LeftSize = 1 });
+        root.Files.Add(new("b", "b") { Status = ComparisonStatus.RightOnly, RightSize = 2 });
+        ISettingsStore settings = new MemorySettings();
+        var vm = new SyncRowsViewModel(settings, new(settings), new(settings), _ => Task.CompletedTask, _ => { })
+        {
+            RowSort = SyncSortField.Path,
+        };
+
+        vm.Update(Comparison(root), [], null);
+        var orders = new List<string>();
+        vm.Rows.CollectionChanged += (_, _) => orders.Add(string.Concat(vm.Rows.Select(row => row.Name)));
+        vm.SortByColumnCommand.Execute(SyncSortField.Size);
+        vm.SortByColumnCommand.Execute(SyncSortField.Path);
+        vm.SortByColumnCommand.Execute(SyncSortField.Path);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(orders, Is.EqualTo(new[] { "ba", "ab", "ba" }));
+            Assert.That(vm.SortByPath, Is.True);
+            Assert.That(vm.RowSortDescending, Is.True);
+        }
+    }
+
+    [Test]
+    public void Подписи_сохраняют_размер_каталога_и_пропуски_отсутствующей_стороны()
+    {
+        var modified = new DateTime(2026, 1, 2, 3, 4, 5);
+        var child = File("a", "docs/a", ComparisonStatus.LeftOnly);
+        child.LeftSize = 42;
+        child.LeftModified = modified;
+        var sub = Dir("docs", ComparisonStatus.LeftOnly, child);
+        sub.LeftModified = modified;
+        var root = Dir("", ComparisonStatus.Modified);
+        root.SubDirectories.Add(sub);
+        var rows = SyncRowsProjector.Build(
+            new()
+            {
+                Result = Comparison(root),
+                DirSizeCache = SyncRowsProjector.BuildDirSizeCache(root),
+            },
+            new RowHost());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(rows, Has.Count.EqualTo(2));
+            Assert.That(rows.Select(row => row.LeftSizeText), Is.All.EqualTo(SizeFormatter.Format(42)));
+            Assert.That(rows.Select(row => row.RightSizeText), Is.All.Empty);
+            Assert.That(rows.Select(row => row.LeftModifiedText), Is.All.EqualTo("2026-01-02 03:04:05"));
+            Assert.That(rows.Select(row => row.RightModifiedText), Is.All.Empty);
+        }
+    }
+
     [Test]
     public void Плоский_вид_даёт_файлы_путями_а_дерево_каталоги_и_вложенные_строки()
     {

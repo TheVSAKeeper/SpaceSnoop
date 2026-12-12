@@ -48,18 +48,18 @@ internal static class SyncActionCycles
 
     internal static (bool Actionable, SyncAction? Uniform) ComputeSubtree(DirectoryComparison root)
     {
-        var actionable = false;
-        var mixed = false;
         SyncAction? uniform = null;
+        return IsUniform(root, ref uniform) ? (uniform.HasValue, uniform) : (true, null);
+    }
 
-        foreach (var file in EnumerateFiles(root))
+    private static bool IsUniform(DirectoryComparison dir, ref SyncAction? uniform)
+    {
+        foreach (var file in dir.Files)
         {
             if (file.Status == ComparisonStatus.Identical)
             {
                 continue;
             }
-
-            actionable = true;
 
             if (uniform is null)
             {
@@ -67,26 +67,18 @@ internal static class SyncActionCycles
             }
             else if (file.Action != uniform)
             {
-                mixed = true;
+                return false;
             }
-        }
-
-        return (actionable, mixed ? null : uniform);
-    }
-
-    private static IEnumerable<FileComparison> EnumerateFiles(DirectoryComparison dir)
-    {
-        foreach (var file in dir.Files)
-        {
-            yield return file;
         }
 
         foreach (var sub in dir.SubDirectories)
         {
-            foreach (var file in EnumerateFiles(sub))
+            if (!IsUniform(sub, ref uniform))
             {
-                yield return file;
+                return false;
             }
         }
+
+        return true;
     }
 }
