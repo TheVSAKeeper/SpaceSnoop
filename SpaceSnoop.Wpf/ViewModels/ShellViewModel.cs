@@ -94,7 +94,11 @@ public sealed partial class ShellViewModel : ShellViewModelBase, IAppNavigator
         Preferences.PropertyChanged += OnPreferencesPropertyChanged;
         AppUpdate = appUpdate;
 
-        var scanItem = new NavigationItem(Strings.Shell_Nav_Scan, PackIconLucideKind.HardDrive, scan, key: SectionKey.Scan);
+        var scanItem = new NavigationItem(Strings.Shell_Nav_Scan, PackIconLucideKind.HardDrive, scan, key: SectionKey.Scan)
+        {
+            KeepAlive = true,
+        };
+
         var syncItem = new NavigationItem(Strings.Settings_Section_Sync, PackIconLucideKind.FolderSync, sync, key: SectionKey.Sync)
         {
             KeepAlive = true,

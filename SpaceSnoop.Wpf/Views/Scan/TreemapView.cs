@@ -155,6 +155,7 @@ public sealed class TreemapView : FrameworkElement
         _toolTip.CustomPopupPlacementCallback = PlaceTooltip;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+        IsVisibleChanged += OnIsVisibleChanged;
     }
 
     public ToolTip? ShowTooltipForAutomation(Point point)
@@ -421,6 +422,15 @@ public sealed class TreemapView : FrameworkElement
         InvalidateVisual();
     }
 
+    private void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is false)
+        {
+            ClearTooltip();
+            ClearMenu();
+        }
+    }
+
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         if (!_isLoaded)
@@ -680,7 +690,7 @@ public sealed class TreemapView : FrameworkElement
 
     private void RefreshHover()
     {
-        if (!IsMouseOver)
+        if (!IsVisible || !IsMouseOver)
         {
             return;
         }

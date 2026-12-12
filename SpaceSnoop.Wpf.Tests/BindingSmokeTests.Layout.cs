@@ -10,6 +10,7 @@ using SpaceSnoop.Wpf.Bootstrap.Storage;
 using SpaceSnoop.Wpf.ViewModels;
 using SpaceSnoop.Wpf.ViewModels.Cleanup;
 using SpaceSnoop.Wpf.ViewModels.Overview;
+using SpaceSnoop.Wpf.ViewModels.Scan;
 using SpaceSnoop.Wpf.ViewModels.Schedule;
 using SpaceSnoop.Wpf.ViewModels.Settings;
 using SpaceSnoop.Wpf.ViewModels.Sync;
@@ -28,6 +29,47 @@ namespace SpaceSnoop.Wpf.Tests;
 
 public partial class BindingSmokeTests
 {
+    [Test]
+    public void Карта_скрывает_подсказку_и_сохраняет_плитки_при_переходе_на_другую_страницу()
+    {
+        var scan = _services.GetRequiredService<ScanViewModel>();
+        var previousMode = scan.ViewMode;
+        Assert.That(_shell.TryNavigate(SectionKey.Scan), Is.True);
+
+        try
+        {
+            scan.ViewMode = ScanViewMode.Treemap;
+            Settle();
+            var view = Descendants<ScanView>(_window).Single(static page => page.IsVisible);
+            var map = Descendants<TreemapView>(view).Single(static item => item.IsVisible);
+            var point = new Point(map.ActualWidth / 2, map.ActualHeight / 2);
+            var tooltip = map.ShowTooltipForAutomation(point);
+            Assert.That(tooltip, Is.Not.Null);
+            var tile = tooltip!.Content;
+
+            Assert.That(_shell.TryNavigate(SectionKey.Sync), Is.True);
+            Settle();
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(view.IsVisible, Is.False);
+                Assert.That(tooltip.IsOpen, Is.False);
+                Assert.That(tooltip.Content, Is.Null);
+            }
+
+            Assert.That(_shell.TryNavigate(SectionKey.Scan), Is.True);
+            Settle();
+            Assert.That(Descendants<ScanView>(_window).Single(), Is.SameAs(view));
+            Assert.That(map.ShowTooltipForAutomation(point)?.Content, Is.SameAs(tile));
+        }
+        finally
+        {
+            Descendant<TreemapView>(_window)?.HideTooltipForAutomation();
+            scan.ViewMode = previousMode;
+            _shell.TryNavigate(SectionKey.Scan);
+            Settle();
+        }
+    }
+
     [TestCase(1000, false)]
     [TestCase(620, true)]
     public void Направление_синхронизации_остаётся_между_полями_при_переносе(double width, bool wraps)
