@@ -176,6 +176,8 @@ public sealed partial class SyncProfileViewModel : ObservableObject
 
     internal bool HasConfirmedSchedule => _confirmedEnabled;
 
+    internal int StatusVersion { get; private set; }
+
     public bool IsRemoving { get; private set; }
 
     internal string TaskName => SyncScheduler.TaskNameFor(Id);
@@ -236,6 +238,7 @@ public sealed partial class SyncProfileViewModel : ObservableObject
 
     public void ApplyStatus(ScheduleStatus status)
     {
+        StatusVersion++;
         IsScheduled = status.Exists;
         OsEnabled = !status.Exists || status.Enabled;
         NextRun = status.Exists ? status.NextRun : "–";

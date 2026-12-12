@@ -20,6 +20,22 @@ internal static class ScheduleWork
         return Writes.StartNew(() => scheduler.Remove(taskName), CancellationToken.None);
     }
 
+    internal static Task<ScheduleOutcome> ReplaceLegacyAsync(this IScheduleRunner scheduler, ScheduleRequest replacement)
+    {
+        return Writes.StartNew(
+            () =>
+            {
+                var outcome = scheduler.Apply(replacement);
+                if (outcome.Ok)
+                {
+                    scheduler.Remove(SyncScheduler.LegacyTaskName);
+                }
+
+                return outcome;
+            },
+            CancellationToken.None);
+    }
+
     internal static void FinishPendingWrites()
     {
         Queue.Complete();

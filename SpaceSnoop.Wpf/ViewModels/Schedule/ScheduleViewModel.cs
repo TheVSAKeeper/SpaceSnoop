@@ -1,6 +1,6 @@
 ﻿using KeepShell.Services;
 using MahApps.Metro.IconPacks;
-using System.Collections.ObjectModel;
+using System.IO;
 using System.Windows.Input;
 
 namespace SpaceSnoop.Wpf.ViewModels.Schedule;
@@ -13,6 +13,10 @@ public sealed partial class ScheduleViewModel : ObservableObject, IPageHeader, I
 
     private bool _migrated;
     private bool _persisting;
+    private Task? _refresh;
+    private int _profileRevision;
+
+    internal string? HistoryDirectory { get; set; }
 
     public ISettingsStore Settings { get; }
 
@@ -41,7 +45,7 @@ public sealed partial class ScheduleViewModel : ObservableObject, IPageHeader, I
 
     public RangeObservableCollection<SyncProfileViewModel> Profiles { get; } = [];
 
-    public ObservableCollection<ScheduleRunEntry> History { get; } = [];
+    public RangeObservableCollection<ScheduleRunEntry> History { get; } = [];
 
     public bool HasProfiles => Profiles.Count > 0;
 
@@ -79,6 +83,7 @@ public sealed partial class ScheduleViewModel : ObservableObject, IPageHeader, I
 
         Profiles.CollectionChanged += (_, _) =>
         {
+            _profileRevision++;
             OnPropertyChanged(nameof(HasProfiles));
             Bulk.NotifySelectionChanged();
         };
@@ -91,19 +96,47 @@ public sealed partial class ScheduleViewModel : ObservableObject, IPageHeader, I
         _ = RefreshAsync();
     }
 
-    public async Task RefreshAsync()
+    public Task RefreshAsync()
     {
-        EnsureMigrated();
-
-        var profiles = Profiles.ToArray();
-        var statuses = await Task.Run(() => Array.ConvertAll(profiles, profile => SyncScheduler.Query(profile.TaskName)));
-
-        for (var i = 0; i < profiles.Length; i++)
+        if (_refresh is not { IsCompleted: false })
         {
-            profiles[i].ApplyStatus(statuses[i]);
+            _refresh = Task.WhenAll(LoadHistoryAsync(), RefreshProfilesAsync());
         }
 
-        LoadHistory();
+        return _refresh;
+    }
+
+    private async Task RefreshProfilesAsync()
+    {
+        await EnsureMigratedAsync();
+
+        var checkedProfiles = new HashSet<SyncProfileViewModel>();
+        int revision;
+        do
+        {
+            revision = _profileRevision;
+            foreach (var profile in Profiles.ToArray())
+            {
+                if (!checkedProfiles.Add(profile) || profile.IsRemoving)
+                {
+                    continue;
+                }
+
+                var name = profile.TaskName;
+                var version = profile.StatusVersion;
+                var status = await Task.Run(() => Scheduler.Query(name));
+                if (version == profile.StatusVersion && !profile.IsRemoving)
+                {
+                    profile.ApplyStatus(status);
+                }
+
+                if (revision != _profileRevision)
+                {
+                    break;
+                }
+            }
+        }
+        while (revision != _profileRevision);
     }
 
     public void Persist()
@@ -218,7 +251,7 @@ public sealed partial class ScheduleViewModel : ObservableObject, IPageHeader, I
         return RefreshAsync();
     }
 
-    private void EnsureMigrated()
+    private async Task EnsureMigratedAsync()
     {
         if (_migrated)
         {
@@ -227,7 +260,14 @@ public sealed partial class ScheduleViewModel : ObservableObject, IPageHeader, I
 
         _migrated = true;
 
-        if (Profiles.Count > 0 || ScheduleMigration.BuildLegacyProfile(Settings) is not { } model)
+        if (Profiles.Count > 0)
+        {
+            return;
+        }
+
+        var revision = _profileRevision;
+        var legacyExists = await Task.Run(() => Scheduler.Exists(SyncScheduler.LegacyTaskName));
+        if (revision != _profileRevision || Profiles.Count > 0 || ScheduleMigration.BuildLegacyProfile(Settings, legacyExists) is not { } model)
         {
             return;
         }
@@ -240,20 +280,38 @@ public sealed partial class ScheduleViewModel : ObservableObject, IPageHeader, I
             return;
         }
 
-        ScheduleMigration.ReplaceLegacyTask(model);
+        var outcome = await Scheduler.ReplaceLegacyAsync(ScheduleMigration.Replacement(model));
+        if (!outcome.Ok)
+        {
+            LogTaskFailed(model.Name, outcome.Error);
+            return;
+        }
+
         _logger.ScheduleProfileMigrated(model.Name);
     }
 
-    private void LoadHistory()
+    private async Task LoadHistoryAsync()
     {
-        History.Clear();
+        var entries = await Task.Run(ReadHistory);
+        History.ReplaceAll(entries);
+        OnPropertyChanged(nameof(HasHistory));
+    }
 
-        var runs = SyncLog.ReadTail(
-            AppStorage.DataDirectory,
-            SyncLogOrigin.Scheduled,
-            40,
-            _logger);
+    private List<ScheduleRunEntry> ReadHistory()
+    {
+        var directory = HistoryDirectory ?? AppStorage.DataDirectory;
+        IReadOnlyList<SyncLogRun> runs;
+        try
+        {
+            runs = SyncLog.ReadTail(directory, SyncLogOrigin.Scheduled, 40, _logger);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _logger.SyncLogFileUnreadable(exception, directory);
+            return [];
+        }
 
+        var entries = new List<ScheduleRunEntry>(runs.Count);
         foreach (var run in runs)
         {
             var name = string.IsNullOrEmpty(run.Name) ? string.Empty : $" [{run.Name}]";
@@ -262,10 +320,10 @@ public sealed partial class ScheduleViewModel : ObservableObject, IPageHeader, I
             var text = Strings.Format_SyncLog_Header(
                 run.Timestamp, Strings.SyncLog_Origin_Scheduled, name,
                 run.SuccessCount, run.ErrorCount, verify, cancelled);
-            History.Add(new(text, run.HasErrors));
+            entries.Add(new(text, run.HasErrors));
         }
 
-        OnPropertyChanged(nameof(HasHistory));
+        return entries;
     }
 
     private void ReloadProfiles()

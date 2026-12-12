@@ -12,6 +12,18 @@ internal sealed class FakeScheduleRunner : IScheduleRunner
 
     public Func<ScheduleRequest, bool>? Fails { get; set; }
 
+    public Func<string, ScheduleStatus>? OnQuery { get; set; }
+
+    public bool Exists(string taskName)
+    {
+        return Query(taskName).Exists;
+    }
+
+    public ScheduleStatus Query(string taskName)
+    {
+        return OnQuery?.Invoke(taskName) ?? ScheduleStatus.Missing;
+    }
+
     public ScheduleOutcome Apply(ScheduleRequest request)
     {
         Applied.Add(request);

@@ -2,11 +2,10 @@
 
 internal static class ScheduleMigration
 {
-    internal static SyncProfile? BuildLegacyProfile(ISettingsStore settings)
+    internal static SyncProfile? BuildLegacyProfile(ISettingsStore settings, bool legacyExists)
     {
         var left = (settings.GetStringValue(SettingsKeys.SyncLeft) ?? string.Empty).Trim();
         var right = (settings.GetStringValue(SettingsKeys.SyncRight) ?? string.Empty).Trim();
-        var legacyExists = SyncScheduler.Exists(SyncScheduler.LegacyTaskName);
 
         if (!legacyExists && (left.Length == 0 || right.Length == 0))
         {
@@ -34,9 +33,8 @@ internal static class ScheduleMigration
         };
     }
 
-    internal static void ReplaceLegacyTask(SyncProfile model)
+    internal static ScheduleRequest Replacement(SyncProfile model)
     {
-        SyncScheduler.Remove(SyncScheduler.LegacyTaskName, out _);
-        SyncScheduler.Create(SyncScheduler.TaskNameFor(model.Id), ScheduleInterval.Daily, new(3, 0, 0), $"{AppInfo.SyncArgument} {model.Id}", out _);
+        return new(true, SyncScheduler.TaskNameFor(model.Id), ScheduleInterval.Daily, new(3, 0, 0), $"{AppInfo.SyncArgument} {model.Id}");
     }
 }

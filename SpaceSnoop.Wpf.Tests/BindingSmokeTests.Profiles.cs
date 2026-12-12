@@ -1,11 +1,15 @@
 ﻿using KeepShell.Bootstrap;
 using KeepShell.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using SpaceSnoop.Core;
 using SpaceSnoop.Wpf.Bootstrap.Schedule;
+using SpaceSnoop.Wpf.Bootstrap.Storage;
 using SpaceSnoop.Wpf.ViewModels.Overview;
 using SpaceSnoop.Wpf.ViewModels.Schedule;
+using SpaceSnoop.Wpf.ViewModels.Sync;
 using SpaceSnoop.Wpf.Views.Overview;
 using SpaceSnoop.Wpf.Views.Schedule;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -28,6 +32,107 @@ public partial class BindingSmokeTests
 
         Assert.That(onDispatcher, Is.False);
         Assert.That(scheduler.Applied.Single().TaskName, Is.EqualTo(first.TaskName));
+    }
+
+    [Test]
+    public void Обновление_расписания_показывает_историю_сразу_и_не_затирает_новый_статус()
+    {
+        var dispatcher = _window.Dispatcher;
+        using var release = new ManualResetEventSlim();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var history = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var queries = 0;
+        var scheduler = new FakeScheduleRunner
+        {
+            OnQuery = _ =>
+            {
+                if (Interlocked.Increment(ref queries) == 1)
+                {
+                    entered.SetResult();
+                    if (!dispatcher.CheckAccess())
+                    {
+                        release.Wait();
+                    }
+                }
+
+                return ScheduleStatus.Missing;
+            },
+        };
+        var page = ActivatorUtilities.CreateInstance<ScheduleViewModel>(_services, ProfileSettings(), scheduler);
+        page.HistoryDirectory = _fixture.Root;
+        SyncLog.Append(Path.Combine(_fixture.Root, "sync-log.jsonl"), SyncLogOrigin.Scheduled, "Пример", new SyncReport(), SyncVerifyState.None, DateTimeOffset.Now);
+        page.History.CollectionChanged += (_, _) => history.TrySetResult();
+
+        VisualTestHost.Run(async () =>
+        {
+            var refresh = page.RefreshAsync();
+            try
+            {
+                await entered.Task;
+                await history.Task;
+                Assert.That(page.History.Single().Text, Does.Contain("Пример"));
+                Assert.That(page.RefreshAsync(), Is.SameAs(refresh));
+                page.Profiles[0].ApplyStatus(new() { Exists = true, NextRun = "14:00" });
+            }
+            finally
+            {
+                release.Set();
+            }
+
+            await refresh;
+        });
+
+        Assert.That(page.Profiles[0].NextRun, Is.EqualTo("14:00"));
+        Assert.That(queries, Is.EqualTo(page.Profiles.Count));
+    }
+
+    [TestCase(true, false)]
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    public void Планировщик_переносит_старую_задачу_в_фоне_только_если_профили_не_изменились(bool addProfile, bool fails)
+    {
+        var dispatcher = _window.Dispatcher;
+        var onDispatcher = false;
+        using var release = new ManualResetEventSlim();
+        var scheduler = new FakeScheduleRunner
+        {
+            OnQuery = name =>
+            {
+                onDispatcher |= dispatcher.CheckAccess();
+                if (!onDispatcher && name == SyncScheduler.LegacyTaskName)
+                {
+                    release.Wait();
+                }
+
+                return new() { Exists = true };
+            },
+            OnCall = _ => onDispatcher |= dispatcher.CheckAccess(),
+            Fails = _ => fails,
+        };
+        var page = ActivatorUtilities.CreateInstance<ScheduleViewModel>(_services, new MemorySettings(), scheduler);
+        page.HistoryDirectory = _fixture.Root;
+        VisualTestHost.Run(async () =>
+        {
+            var refresh = page.RefreshAsync();
+            try
+            {
+                if (addProfile)
+                {
+                    page.AddProfileCommand.Execute(null);
+                }
+            }
+            finally
+            {
+                release.Set();
+            }
+
+            await refresh;
+        });
+
+        Assert.That(onDispatcher, Is.False);
+        Assert.That(page.Profiles.Single().IsEditing, Is.EqualTo(addProfile));
+        Assert.That(scheduler.Removed, Is.EqualTo(addProfile || fails ? Array.Empty<string>() : [SyncScheduler.LegacyTaskName]));
+        Assert.That(scheduler.Applied.Count, Is.EqualTo(addProfile ? 0 : 1));
     }
 
     [Test]

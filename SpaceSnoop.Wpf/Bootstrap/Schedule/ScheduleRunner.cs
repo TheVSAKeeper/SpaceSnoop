@@ -6,6 +6,10 @@ public readonly record struct ScheduleOutcome(bool Ok, string Error, ScheduleSta
 
 public interface IScheduleRunner
 {
+    bool Exists(string taskName);
+
+    ScheduleStatus Query(string taskName);
+
     ScheduleOutcome Apply(ScheduleRequest request);
 
     void Remove(string taskName);
@@ -13,6 +17,16 @@ public interface IScheduleRunner
 
 public sealed class ScheduleRunner : IScheduleRunner
 {
+    public bool Exists(string taskName)
+    {
+        return SyncScheduler.Exists(taskName);
+    }
+
+    public ScheduleStatus Query(string taskName)
+    {
+        return SyncScheduler.Query(taskName);
+    }
+
     public ScheduleOutcome Apply(ScheduleRequest request)
     {
         if (request.Enabled)
@@ -22,12 +36,12 @@ public sealed class ScheduleRunner : IScheduleRunner
                 return new(false, error, ScheduleStatus.Missing);
             }
         }
-        else if (SyncScheduler.Exists(request.TaskName) && !SyncScheduler.Disable(request.TaskName, out var failure))
+        else if (Exists(request.TaskName) && !SyncScheduler.Disable(request.TaskName, out var failure))
         {
             return new(false, failure, ScheduleStatus.Missing);
         }
 
-        return new(true, string.Empty, SyncScheduler.Query(request.TaskName));
+        return new(true, string.Empty, Query(request.TaskName));
     }
 
     public void Remove(string taskName)
