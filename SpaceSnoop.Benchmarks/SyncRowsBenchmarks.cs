@@ -9,7 +9,6 @@ namespace SpaceSnoop.Benchmarks;
 public class SyncRowsBenchmarks
 {
     private readonly BenchSyncRowHost _host = new();
-    private readonly HashSet<DirectoryComparison> _collapsed = [];
 
     private ComparisonResult _result = null!;
     private Dictionary<DirectoryComparison, (long Left, long Right)> _dirSizes = null!;
@@ -34,18 +33,13 @@ public class SyncRowsBenchmarks
     [Benchmark]
     public int Build()
     {
-        if (CollapseAll)
-        {
-            SyncRowsProjector.CollapseAllDirectories(_collapsed, _result.Root);
-        }
-
         var request = new SyncRowsRequest
         {
             Result = _result,
             FlatView = FlatView,
             ShowIdentical = true,
             DirSizeCache = _dirSizes,
-            Collapsed = _collapsed,
+            ExpandedByDefault = !CollapseAll,
             GroupFolders = AppDefaults.SyncGroupFoldersDefault,
         };
 

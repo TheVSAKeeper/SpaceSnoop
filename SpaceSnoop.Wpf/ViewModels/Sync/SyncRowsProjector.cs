@@ -20,7 +20,9 @@ internal sealed record SyncRowsRequest
 
     public Dictionary<DirectoryComparison, (long Left, long Right)>? DirSizeCache { get; init; }
 
-    public HashSet<DirectoryComparison> Collapsed { get; init; } = [];
+    public bool ExpandedByDefault { get; init; } = true;
+
+    public HashSet<DirectoryComparison> ExpansionOverrides { get; init; } = [];
 
     public HashSet<string> CollapsedSubGroups { get; init; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -143,36 +145,6 @@ internal static partial class SyncRowsProjector
         return cache;
     }
 
-    internal static void CollapseAllDirectories(HashSet<DirectoryComparison> collapsed, DirectoryComparison root)
-    {
-        collapsed.Clear();
-        AddCollapsedChildren(collapsed, root);
-    }
-
-    internal static void AddCollapsed(HashSet<DirectoryComparison> collapsed, DirectoryComparison dir)
-    {
-        collapsed.Add(dir);
-        AddCollapsedChildren(collapsed, dir);
-    }
-
-    internal static void RemoveCollapsed(HashSet<DirectoryComparison> collapsed, DirectoryComparison dir)
-    {
-        collapsed.Remove(dir);
-
-        foreach (var sub in dir.SubDirectories)
-        {
-            RemoveCollapsed(collapsed, sub);
-        }
-    }
-
-    private static void AddCollapsedChildren(HashSet<DirectoryComparison> collapsed, DirectoryComparison dir)
-    {
-        foreach (var sub in dir.SubDirectories)
-        {
-            AddCollapsed(collapsed, sub);
-        }
-    }
-
     private static (long Left, long Right) Accumulate(DirectoryComparison dir, Dictionary<DirectoryComparison, (long Left, long Right)> cache)
     {
         long left = 0;
@@ -277,7 +249,7 @@ internal static partial class SyncRowsProjector
         for (var i = 0; i < visible.Count; i++)
         {
             var sub = visible[i];
-            var expanded = searchHits is not null || !request.Collapsed.Contains(sub);
+            var expanded = searchHits is not null || request.ExpandedByDefault != request.ExpansionOverrides.Contains(sub);
             buffer.Add(new(sub, indent, expanded));
 
             if (expanded)

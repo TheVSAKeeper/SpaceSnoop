@@ -185,6 +185,52 @@ public class SyncRowsProjectorTests
             });
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Поиск_и_смена_вида_не_меняют_выборочно_раскрытые_ветки(bool collapseAll)
+    {
+        var root = BuildRoot();
+        var docs = root.SubDirectories[0];
+        var nested = Dir("archive", ComparisonStatus.LeftOnly, File("old.txt", "docs/archive/old.txt", ComparisonStatus.LeftOnly));
+        docs.SubDirectories.Add(nested);
+        var vm = CreateRows(new FakeUiDispatcher());
+        vm.Update(Comparison(root), [], null, collapseAll);
+        await vm.PendingRebuild;
+
+        bool Has(string name) => vm.Rows.Any(item => item.Name == name);
+
+        Assert.That(Has("old.txt"), Is.EqualTo(!collapseAll));
+        vm.CollapseSubtree(docs);
+        await vm.PendingRebuild;
+        vm.ToggleExpand(docs);
+        await vm.PendingRebuild;
+        Assert.That(Has("archive"), Is.True);
+        Assert.That(Has("old.txt"), Is.False);
+        Assert.That(Has("main.cs"), Is.EqualTo(!collapseAll));
+
+        vm.SearchText = "old";
+        await vm.PendingRebuild;
+        Assert.That(Has("old.txt"), Is.True);
+        vm.SearchText = "";
+        vm.FlatView = true;
+        await vm.PendingRebuild;
+        Assert.That(Has("old.txt"), Is.True);
+        vm.FlatView = false;
+        await vm.PendingRebuild;
+        Assert.That(Has("old.txt"), Is.False);
+
+        vm.ExpandSubtree(docs);
+        await vm.PendingRebuild;
+        Assert.That(Has("old.txt"), Is.True);
+        vm.CollapseAll();
+        await vm.PendingRebuild;
+        Assert.That(Has("archive"), Is.False);
+        vm.ExpandAll();
+        await vm.PendingRebuild;
+        Assert.That(Has("old.txt"), Is.True);
+        Assert.That(Has("main.cs"), Is.True);
+    }
+
     [Test]
     public void Свёрнутый_каталог_остаётся_строкой_но_прячет_содержимое()
     {
@@ -195,7 +241,7 @@ public class SyncRowsProjectorTests
             new()
             {
                 Result = Comparison(root),
-                Collapsed = [docs],
+                ExpansionOverrides = [docs],
             });
 
         using (Assert.EnterMultipleScope())

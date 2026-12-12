@@ -10,10 +10,11 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
     private readonly Func<FileComparison, Task> _compareContent;
     private readonly Action<SyncNodeViewModel> _askAgent;
     private readonly IUiDispatcher _dispatcher;
-    private readonly HashSet<DirectoryComparison> _collapsed = [];
     private readonly HashSet<string> _collapsedSubGroups = new(StringComparer.OrdinalIgnoreCase);
 
     private ComparisonResult? _result;
+    private HashSet<DirectoryComparison> _expansionOverrides = [];
+    private bool _expandedByDefault = true;
     private volatile SyncRowsRequest? _latest;
     private Dictionary<object, SyncOutcome> _outcomes = [];
     private Dictionary<DirectoryComparison, (long Left, long Right)>? _dirSizeCache;
@@ -110,9 +111,9 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
 
     public void ToggleExpand(DirectoryComparison dir)
     {
-        if (!_collapsed.Remove(dir))
+        if (!_expansionOverrides.Remove(dir))
         {
-            _collapsed.Add(dir);
+            _expansionOverrides.Add(dir);
         }
 
         Rebuild();
@@ -134,14 +135,31 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
 
     public void CollapseSubtree(DirectoryComparison dir)
     {
-        SyncRowsProjector.AddCollapsed(_collapsed, dir);
+        SetSubtreeExpanded(dir, false);
         Rebuild();
     }
 
     public void ExpandSubtree(DirectoryComparison dir)
     {
-        SyncRowsProjector.RemoveCollapsed(_collapsed, dir);
+        SetSubtreeExpanded(dir, true);
         Rebuild();
+    }
+
+    private void SetSubtreeExpanded(DirectoryComparison dir, bool expanded)
+    {
+        if (expanded == _expandedByDefault)
+        {
+            _expansionOverrides.Remove(dir);
+        }
+        else
+        {
+            _expansionOverrides.Add(dir);
+        }
+
+        foreach (var child in dir.SubDirectories)
+        {
+            SetSubtreeExpanded(child, expanded);
+        }
     }
 
     public void ApplyToSubtree(DirectoryComparison dir, SyncAction action)
@@ -169,24 +187,24 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
     [RelayCommand]
     public void CollapseAll()
     {
-        if (_result is null)
-        {
-            return;
-        }
-
-        SyncRowsProjector.CollapseAllDirectories(_collapsed, _result.Root);
-        Rebuild();
+        SetAllExpanded(false);
     }
 
     [RelayCommand]
     public void ExpandAll()
+    {
+        SetAllExpanded(true);
+    }
+
+    private void SetAllExpanded(bool expanded)
     {
         if (_result is null)
         {
             return;
         }
 
-        _collapsed.Clear();
+        _expandedByDefault = expanded;
+        _expansionOverrides = [];
         Rebuild();
     }
 
@@ -207,19 +225,16 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
             ClearRows();
         }
 
+        if (collapseAll || result is null || !ReferenceEquals(result, _result))
+        {
+            _expandedByDefault = !collapseAll;
+            _expansionOverrides = [];
+        }
+
         _result = result;
         _outcomes = outcomes;
         _dirSizeCache = dirSizeCache;
         HasResult = result is not null;
-
-        if (result is null)
-        {
-            _collapsed.Clear();
-        }
-        else if (collapseAll)
-        {
-            SyncRowsProjector.CollapseAllDirectories(_collapsed, result.Root);
-        }
 
         Rebuild();
     }
@@ -245,7 +260,8 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
             RowSortDescending = RowSortDescending,
             Outcomes = _outcomes,
             DirSizeCache = _dirSizeCache,
-            Collapsed = FlatView || !SearchTextEmpty ? [] : new(_collapsed),
+            ExpandedByDefault = _expandedByDefault,
+            ExpansionOverrides = FlatView || !SearchTextEmpty ? [] : new(_expansionOverrides),
             CollapsedSubGroups = new(_collapsedSubGroups, StringComparer.OrdinalIgnoreCase),
             GitGroupExpanded = _gitGroupExpanded,
             GroupFolders = _operations.GroupFolders,
