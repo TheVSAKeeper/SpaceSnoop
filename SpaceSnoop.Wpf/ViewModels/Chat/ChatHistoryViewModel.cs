@@ -15,7 +15,7 @@ public sealed partial class ChatHistoryViewModel : ObservableObject
     private readonly Action _refreshLastFlags;
     private readonly Action _notifyMessagesChanged;
 
-    private bool _historyLoaded;
+    private Task? _load;
     private string? _conversationId;
     private DateTimeOffset _startedUtc;
 
@@ -78,16 +78,16 @@ public sealed partial class ChatHistoryViewModel : ObservableObject
         ResumedFromDisk = false;
     }
 
-    internal void LoadHistory()
+    internal bool IsLoaded => _load?.IsCompletedSuccessfully == true;
+
+    internal Task LoadHistoryAsync()
     {
-        if (_historyLoaded)
-        {
-            return;
-        }
+        return _load ??= ReadHistoryAsync();
+    }
 
-        _historyLoaded = true;
-
-        var records = _history.Load();
+    private async Task ReadHistoryAsync()
+    {
+        var records = await Task.Run(_history.Load);
 
         foreach (var record in records)
         {

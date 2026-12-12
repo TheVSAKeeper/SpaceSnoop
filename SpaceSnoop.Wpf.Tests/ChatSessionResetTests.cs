@@ -89,13 +89,27 @@ public class ChatSessionResetTests
     }
 
     [Test]
-    public void История_с_None_возобновляет_сессию_только_в_Claude()
+    public async Task Повторное_открытие_чата_дожидается_одной_загрузки_истории()
+    {
+        var history = History();
+        Assert.That(history.IsLoaded, Is.False);
+        var first = history.LoadHistoryAsync();
+        var second = history.LoadHistoryAsync();
+        Assert.That(second, Is.SameAs(first));
+        await second;
+        await history.LoadHistoryAsync();
+        Assert.That(history.IsLoaded, Is.True);
+        Assert.That(history.Conversations, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public async Task История_с_None_возобновляет_сессию_только_в_Claude()
     {
         var history = History(out _, out var preferences, out _);
-        File.WriteAllText(Path.Combine(_directory, ChatHistoryStore.FileName), """
+        await File.WriteAllTextAsync(Path.Combine(_directory, ChatHistoryStore.FileName), """
             {"version":1,"conversations":[{"id":"old","backend":"None","sessionId":"old-session","messages":[{"role":"User","text":"Вопрос"}]}]}
             """);
-        history.LoadHistory();
+        await history.LoadHistoryAsync();
         history.SelectConversationCommand.Execute(history.Conversations[0]);
         Assert.That(history.SessionId, Is.EqualTo("old-session"));
 
@@ -107,11 +121,11 @@ public class ChatSessionResetTests
     }
 
     [Test]
-    public void Сброс_сессии_снимает_признак_восстановленного_разговора()
+    public async Task Сброс_сессии_снимает_признак_восстановленного_разговора()
     {
         var history = History();
 
-        history.LoadHistory();
+        await history.LoadHistoryAsync();
         history.SelectConversationCommand.Execute(history.Conversations[0]);
 
         Assert.That(history.ResumedFromDisk, Is.True);
@@ -128,13 +142,13 @@ public class ChatSessionResetTests
 
     [TestCase(true, TestName = "Смена CLI из композера посреди хода останавливает ход и бросает сессию прежнего CLI")]
     [TestCase(false, TestName = "Смена CLI из настроек посреди хода останавливает ход и бросает сессию прежнего CLI")]
-    public void Смена_CLI_посреди_хода_бросает_сессию(bool fromComposer)
+    public async Task Смена_CLI_посреди_хода_бросает_сессию(bool fromComposer)
     {
         var history = History(out var settings, out var preferences, out var backends);
         var cancelled = false;
         var gates = Gates(settings, preferences, backends, history, () => cancelled = true);
 
-        history.LoadHistory();
+        await history.LoadHistoryAsync();
         history.SelectConversationCommand.Execute(history.Conversations[0]);
 
         var other = gates.BackendOptions.First(option => option.Kind != preferences.Backend);

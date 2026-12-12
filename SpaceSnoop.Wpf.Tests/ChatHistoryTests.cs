@@ -120,12 +120,15 @@ public class ChatHistoryTests
         }
     }
 
-    [Test]
-    public void История_без_поля_backend_сохраняет_прежний_Claude_по_умолчанию()
+    [TestCase("utf-8")]
+    [TestCase("utf-16")]
+    [TestCase("utf-16BE")]
+    [TestCase("utf-32")]
+    public void История_без_поля_backend_сохраняет_прежний_Claude_по_умолчанию(string encoding)
     {
         File.WriteAllText(_path, """
             {"version":1,"conversations":[{"id":"old","sessionId":"old-session","messages":[{"role":"User","text":"Вопрос"}]}]}
-            """);
+            """, System.Text.Encoding.GetEncoding(encoding));
         var store = new ChatHistoryStore(NullLogger<ChatHistoryStore>.Instance, _path);
         var record = store.Load().Single();
 
@@ -133,6 +136,7 @@ public class ChatHistoryTests
         {
             Assert.That(record.Backend, Is.EqualTo(AgentBackendKind.Claude));
             Assert.That(record.SessionId, Is.EqualTo("old-session"));
+            Assert.That(record.Messages.Single().Text, Is.EqualTo("Вопрос"));
         });
     }
 

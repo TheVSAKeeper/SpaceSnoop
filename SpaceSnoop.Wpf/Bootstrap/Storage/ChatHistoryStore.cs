@@ -1,4 +1,5 @@
 ﻿using System.IO;
+using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -65,9 +66,6 @@ public sealed class ChatHistoryStore
         return string.Concat(head.TrimEnd(), "…");
     }
 
-    // TODO: история режется по числу разговоров (AppDefaults.AgentHistoryLimit), длина отдельного разговора
-    // не ограничена – файл растёт вместе с самым долгим. Резать по объёму, когда чтение истории начнёт
-    // задерживать открытие страницы чата.
     public static List<ChatConversationRecord> Trim(IEnumerable<ChatConversationRecord> conversations)
     {
         return [.. conversations.Where(conversation => conversation.Messages.Count > 0).Take(AppDefaults.AgentHistoryLimit)];
@@ -82,7 +80,7 @@ public sealed class ChatHistoryStore
 
         try
         {
-            var document = JsonSerializer.Deserialize<ChatHistoryDocument>(File.ReadAllText(FilePath), Options);
+            var document = ReadDocument();
 
             return document is null ? [] : Trim(document.Conversations);
         }
@@ -91,6 +89,19 @@ public sealed class ChatHistoryStore
             _logger.ChatHistoryReadFailed(exception, FilePath);
             return [];
         }
+    }
+
+    private ChatHistoryDocument? ReadDocument()
+    {
+        using var reader = File.OpenText(FilePath);
+        _ = reader.Peek();
+        if (reader.CurrentEncoding is not UTF8Encoding)
+        {
+            return JsonSerializer.Deserialize<ChatHistoryDocument>(reader.ReadToEnd(), Options);
+        }
+
+        reader.BaseStream.Position = 0;
+        return JsonSerializer.Deserialize<ChatHistoryDocument>(reader.BaseStream, Options);
     }
 
     public void Save(IEnumerable<ChatConversationRecord> conversations)

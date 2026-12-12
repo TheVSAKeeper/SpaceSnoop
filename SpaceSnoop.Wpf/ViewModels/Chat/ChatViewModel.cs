@@ -61,7 +61,7 @@ public sealed partial class ChatViewModel : ObservableObject, IPageHeader
 
     private IAgentBackend Backend => _backends.Current;
 
-    private bool CanSend => !IsBusy && Gates.CanChat && !string.IsNullOrWhiteSpace(InputText);
+    private bool CanSend => !IsBusy && History.IsLoaded && Gates.CanChat && !string.IsNullOrWhiteSpace(InputText);
 
     private bool CanCancel => IsBusy;
 
@@ -137,8 +137,8 @@ public sealed partial class ChatViewModel : ObservableObject, IPageHeader
 
     public async Task EnsureLoadedAsync()
     {
-        History.LoadHistory();
-        await Gates.EnsureDetectedAsync();
+        await Task.WhenAll(History.LoadHistoryAsync(), Gates.EnsureDetectedAsync());
+        SendCommand.NotifyCanExecuteChanged();
     }
 
     private void OnGatesPropertyChanged(object? sender, PropertyChangedEventArgs e)

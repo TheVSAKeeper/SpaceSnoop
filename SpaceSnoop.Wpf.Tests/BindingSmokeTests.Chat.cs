@@ -11,6 +11,40 @@ namespace SpaceSnoop.Wpf.Tests;
 
 public partial class BindingSmokeTests
 {
+    [Test]
+    public void Список_разговоров_создаёт_строки_по_мере_прокрутки_и_открывает_последний_разговор()
+    {
+        using var services = App.ConfigureServices(new MemorySettings(), _logging);
+        var page = services.GetRequiredService<ChatViewModel>();
+        for (var index = 1; index <= 50; index++)
+        {
+            page.History.Conversations.Add(new(new()
+            {
+                Id = $"chat-{index}",
+                Title = $"Разговор {index}",
+                Messages = [new() { Role = ChatRole.User, Text = $"Вопрос {index}" }],
+            }));
+        }
+
+        var view = new ChatHistoryPanel { DataContext = page };
+        using var host = VisualTestHost.Show(new Window { Content = view }, 300, 600);
+        host.Settle();
+        var scroll = Descendant<ScrollViewer>(view)!;
+        var last = page.History.Conversations[^1];
+        Assert.That(Descendants<Button>(scroll).Any(button => ReferenceEquals(button.CommandParameter, last)), Is.False);
+        scroll.ScrollToEnd();
+        host.Settle();
+        var open = Descendants<Button>(scroll).Single(button => ReferenceEquals(button.Command, page.History.SelectConversationCommand)
+            && ReferenceEquals(button.CommandParameter, last));
+        var bounds = open.TransformToAncestor(scroll).TransformBounds(new(open.RenderSize));
+        Assert.That(bounds.Top, Is.GreaterThanOrEqualTo(-1));
+        Assert.That(bounds.Bottom, Is.LessThanOrEqualTo(scroll.ActualHeight + 1));
+        open.Command.Execute(open.CommandParameter);
+        Assert.That(page.History.CurrentConversation, Is.SameAs(last));
+        Assert.That(page.Messages.Single().Text, Is.EqualTo("Вопрос 50"));
+        Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+    }
+
     [TestCase(850, 580, 60)]
     [TestCase(930, 700, 100)]
     public void Длинный_разговор_держит_конец_и_не_сдвигает_читаемый_ответ(int width, int height, int turns)

@@ -56,47 +56,45 @@
                 </Button>
             </Grid>
 
-            <ScrollViewer Grid.Row="1"
+            <ItemsControl Grid.Row="1"
+                          Style="{StaticResource ItemsControl.Virtualized}"
+                          ItemsSource="{Binding History.Conversations}"
                           Padding="10,0,10,0"
-                          VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Disabled"
                           Visibility="{Binding History.HasConversations, Converter={StaticResource BoolToVisibility}}">
-                <ItemsControl ItemsSource="{Binding History.Conversations}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type chatvm:ChatConversationViewModel}">
-                            <Button Style="{StaticResource Chat.HistoryItem}"
-                                    Command="{Binding DataContext.History.SelectConversationCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                    CommandParameter="{Binding}"
-                                    ToolTip="{Binding Title}">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type chatvm:ChatConversationViewModel}">
+                        <Button Style="{StaticResource Chat.HistoryItem}"
+                                Command="{Binding DataContext.History.SelectConversationCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}"
+                                ToolTip="{Binding Title}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
 
-                                    <StackPanel Grid.Column="0">
-                                        <TextBlock Style="{StaticResource Chat.HistoryTitle}"
-                                                   Text="{Binding Title}" />
-                                        <TextBlock Style="{StaticResource Chat.HistorySubtitle}"
-                                                   Text="{Binding Subtitle}" />
-                                    </StackPanel>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Style="{StaticResource Chat.HistoryTitle}"
+                                               Text="{Binding Title}" />
+                                    <TextBlock Style="{StaticResource Chat.HistorySubtitle}"
+                                               Text="{Binding Subtitle}" />
+                                </StackPanel>
 
-                                    <Button Grid.Column="1"
-                                            Style="{StaticResource Chat.HistoryDelete}"
-                                            Command="{Binding DataContext.History.DeleteConversationCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            CommandParameter="{Binding}"
-                                            ToolTip="{x:Static l:Strings.Chat_History_DeleteChat}"
-                                            AutomationProperties.Name="{x:Static l:Strings.Chat_History_DeleteChat}">
-                                        <icons:VectorIcon Glyph="{x:Static icons:IconKind.X}"
-                                                                  Width="12"
-                                                                  Height="12" />
-                                    </Button>
-                                </Grid>
-                            </Button>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
+                                <Button Grid.Column="1"
+                                        Style="{StaticResource Chat.HistoryDelete}"
+                                        Command="{Binding DataContext.History.DeleteConversationCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}"
+                                        ToolTip="{x:Static l:Strings.Chat_History_DeleteChat}"
+                                        AutomationProperties.Name="{x:Static l:Strings.Chat_History_DeleteChat}">
+                                    <icons:VectorIcon Glyph="{x:Static icons:IconKind.X}"
+                                                              Width="12"
+                                                              Height="12" />
+                                </Button>
+                            </Grid>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
 
             <TextBlock Grid.Row="1"
                        Style="{StaticResource Chat.Hint}"
