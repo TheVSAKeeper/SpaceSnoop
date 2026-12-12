@@ -66,8 +66,9 @@ public partial class BindingSmokeTests
         }
     }
 
-    [Test]
-    public void Строки_результата_используются_повторно_с_командами_нового_файла()
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Строки_результата_используются_повторно_с_командами_нового_файла(bool repeatComparison)
     {
         var page = PrepareDiffPage().Page;
         var panel = new SyncDiffPanel { DataContext = page };
@@ -85,7 +86,25 @@ public partial class BindingSmokeTests
 
         try
         {
-            page.Rows.SearchText = "file-09";
+            if (repeatComparison)
+            {
+                var cleared = false;
+                rows.CollectionChanged += (_, _) =>
+                {
+                    if (rows.Count == 0)
+                    {
+                        list.UpdateLayout();
+                        cleared = list.Items.Count == 0 && !Descendants<ListBoxItem>(list).Any();
+                    }
+                };
+                page.Rows.Update(new ComparisonResult(_fixture.Left, _fixture.Right, DiffRoot("next-")), [], null);
+                Assert.That(cleared, Is.True);
+            }
+            else
+            {
+                page.Rows.SearchText = "file-09";
+            }
+
             VisualTestHost.Run(() => page.Rows.PendingRebuild);
             host.Settle();
 
@@ -103,7 +122,7 @@ public partial class BindingSmokeTests
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(file.Name, Does.StartWith("file-09"));
+                Assert.That(file.Name, Does.StartWith(repeatComparison ? "next-" : "file-09"));
                 Assert.That(file.Action, Is.Not.EqualTo(current));
                 Assert.That(previous[reused].Action, Is.EqualTo(before));
                 Assert.That(reused.Content, Is.SameAs(file));
@@ -119,17 +138,23 @@ public partial class BindingSmokeTests
         }
     }
 
-    private (SyncViewModel Page, DirectoryComparison Root) PrepareDiffPage()
+    private static DirectoryComparison DiffRoot(string prefix)
     {
-        var page = ActivatorUtilities.CreateInstance<SyncViewModel>(_services, new MemorySettings());
         var root = new DirectoryComparison("", "");
 
         for (var index = 0; index < 1000; index++)
         {
-            var name = $"file-{index:D4}";
+            var name = $"{prefix}{index:D4}";
             root.Files.Add(new(name, name) { Status = ComparisonStatus.LeftOnly });
         }
 
+        return root;
+    }
+
+    private (SyncViewModel Page, DirectoryComparison Root) PrepareDiffPage()
+    {
+        var page = ActivatorUtilities.CreateInstance<SyncViewModel>(_services, new MemorySettings());
+        var root = DiffRoot("file-");
         var result = new ComparisonResult(_fixture.Left, _fixture.Right, root);
         page.Ledger.Update(result, false);
         page.Rows.FlatView = true;

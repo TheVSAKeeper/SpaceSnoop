@@ -27,7 +27,8 @@ public sealed class SyncDiffListBox : ListBox
             return;
         }
 
-        if (IsVisible && rows.Count > 0 && !row.IsKeyboardFocusWithin && !row.IsMouseCaptureWithin && !row.IsSelected)
+        if (IsVisible && (rows.Count > 0 || rows.IsAwaitingReplacement)
+            && !row.IsKeyboardFocusWithin && !row.IsMouseCaptureWithin && !row.IsSelected)
         {
             _detached.Enqueue(row);
         }
@@ -49,7 +50,12 @@ public sealed class SyncDiffListBox : ListBox
     protected override Size MeasureOverride(Size constraint)
     {
         var size = base.MeasureOverride(constraint);
-        _detached.Clear();
+
+        if (ItemsSource is not SyncRowList { IsAwaitingReplacement: true })
+        {
+            _detached.Clear();
+        }
+
         return size;
     }
 }

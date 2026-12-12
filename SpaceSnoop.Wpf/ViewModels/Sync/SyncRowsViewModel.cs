@@ -222,7 +222,7 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
     {
         if (Rows.Count > 0 && result is not null)
         {
-            ClearRows();
+            ClearRows(awaitingReplacement: true);
         }
 
         if (collapseAll || result is null || !ReferenceEquals(result, _result))
@@ -271,11 +271,11 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
         PendingRebuild = RebuildAsync(request, PendingRebuild);
     }
 
-    private void ClearRows()
+    private void ClearRows(bool awaitingReplacement = false)
     {
         _latest = null;
         SelectedRow = null;
-        Rows.Replace(null, []);
+        Rows.Replace(null, [], awaitingReplacement);
     }
 
     private async Task RebuildAsync(SyncRowsRequest request, Task previous)

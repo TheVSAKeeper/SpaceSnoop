@@ -20,6 +20,8 @@ public sealed class SyncRowList : ObservableObject, IReadOnlyList<SyncNodeViewMo
 
     internal bool IsResetting { get; private set; }
 
+    internal bool IsAwaitingReplacement { get; private set; }
+
     public SyncNodeViewModel this[int index]
     {
         get
@@ -50,10 +52,18 @@ public sealed class SyncRowList : ObservableObject, IReadOnlyList<SyncNodeViewMo
         _host = host;
     }
 
-    internal void Replace(SyncRowsRequest? request, List<SyncRowItem> items)
+    internal void Replace(SyncRowsRequest? request, List<SyncRowItem> items, bool awaitingReplacement = false)
     {
+        var emptyAgain = Count == 0 && items.Count == 0 && _request is not null && request is not null;
+        IsAwaitingReplacement = awaitingReplacement;
         _request = request;
         _items = items;
+
+        if (emptyAgain)
+        {
+            return;
+        }
+
         _realized = [];
         OnPropertyChanged(nameof(Count));
         OnPropertyChanged("Item[]");

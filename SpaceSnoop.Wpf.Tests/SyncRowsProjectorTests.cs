@@ -11,6 +11,26 @@ namespace SpaceSnoop.Wpf.Tests;
 public class SyncRowsProjectorTests
 {
     [Test]
+    public async Task Повторный_поиск_без_совпадений_не_сбрасывает_пустой_список()
+    {
+        var vm = CreateRows(new FakeUiDispatcher());
+        vm.Update(Comparison(BuildRoot()), [], null);
+        await vm.PendingRebuild;
+        var counts = new List<int>();
+        vm.Rows.CollectionChanged += (_, _) => counts.Add(vm.Rows.Count);
+
+        vm.SearchText = "unmatched-1";
+        await vm.PendingRebuild;
+        vm.SearchText = "unmatched-2";
+        await vm.PendingRebuild;
+        vm.SearchText = "main";
+        await vm.PendingRebuild;
+
+        Assert.That(counts, Is.EqualTo(new[] { 0, vm.Rows.Count }));
+        Assert.That(vm.Rows.Count, Is.Positive);
+    }
+
+    [Test]
     public async Task Щелчок_по_столбцу_сразу_показывает_итоговый_порядок()
     {
         var root = Dir("", ComparisonStatus.Modified);
@@ -38,17 +58,69 @@ public class SyncRowsProjectorTests
         }
     }
 
-    [TestCase(true)]
-    [TestCase(false)]
-    public async Task Запоздалый_результат_не_подменяет_новый_поиск_и_не_возвращает_очищенные_строки(bool clear)
+    [Test]
+    public async Task Ошибка_повторного_построения_не_оставляет_старые_строки_и_не_мешает_повтору()
     {
-        var dispatcher = new DelayedPublication();
+        var vm = CreateRows(new FakeUiDispatcher());
+        vm.HideApplied = true;
+        var comparison = Comparison(BuildRoot());
+        vm.Update(comparison, [], null);
+        await vm.PendingRebuild;
+        var previous = vm.Rows[0];
+        vm.SelectedRow = previous;
+        var error = new InvalidOperationException();
+        var keys = EqualityComparer<object>.Create(ReferenceEquals, key => key == previous ? 0 : throw error);
+        var outcomes = new Dictionary<object, SyncOutcome>(keys) { [previous] = SyncOutcome.Applied };
+        Exception? reported = null;
+        vm.RebuildFailed += ex => reported = ex;
+
+        vm.Update(comparison, outcomes, null);
+        await vm.PendingRebuild;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(reported, Is.SameAs(error));
+            Assert.That(vm.Rows, Is.Empty);
+            Assert.That(vm.SelectedRow, Is.Null);
+            Assert.That(vm.Rows.IsAwaitingReplacement, Is.False);
+        }
+
+        vm.Update(comparison, [], null);
+        await vm.PendingRebuild;
+        Assert.That(vm.Rows[0], Is.Not.SameAs(previous));
+    }
+
+    [TestCase(true, true)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    [TestCase(false, false)]
+    public async Task Запоздалый_результат_не_подменяет_новый_поиск_и_не_возвращает_очищенные_строки(bool clear, bool repeat)
+    {
+        var dispatcher = new DelayedPublication { Hold = !repeat };
         var vm = CreateRows(dispatcher);
+
+        if (repeat)
+        {
+            vm.Update(Comparison(BuildRoot()), [], null);
+            await vm.PendingRebuild;
+            vm.SelectedRow = vm.Rows[0];
+            dispatcher.Hold = true;
+        }
+
         var published = new List<string>();
-        vm.Rows.CollectionChanged += (_, _) => published.Add(string.Join('|', vm.Rows.Select(Label)));
+        vm.Rows.CollectionChanged += (_, _) =>
+        {
+            if (!vm.Rows.IsAwaitingReplacement)
+            {
+                published.Add(string.Join('|', vm.Rows.Select(Label)));
+            }
+        };
 
         vm.Update(Comparison(BuildRoot()), [], null);
         var publishFirst = await dispatcher.First.Task;
+        Assert.That(vm.Rows.IsAwaitingReplacement, Is.EqualTo(repeat));
+        Assert.That(vm.Rows, Is.Empty);
+        Assert.That(vm.SelectedRow, Is.Null);
         vm.SearchText = "report";
         vm.FlatView = true;
         vm.SearchText = "main";
@@ -65,6 +137,7 @@ public class SyncRowsProjectorTests
         {
             Assert.That(published, Is.EqualTo(new[] { clear ? string.Empty : "src/main.cs" }));
             Assert.That(vm.HasResult, Is.EqualTo(!clear));
+            Assert.That(vm.Rows.IsAwaitingReplacement, Is.False);
         }
     }
 
@@ -369,13 +442,15 @@ public class SyncRowsProjectorTests
 
     private sealed class DelayedPublication : IUiDispatcher
     {
+        public bool Hold { get; set; }
+
         public TaskCompletionSource<Action> First { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public bool HasAccess => false;
 
         public void Invoke(Action action)
         {
-            if (!First.TrySetResult(action))
+            if (!Hold || !First.TrySetResult(action))
             {
                 action();
             }
