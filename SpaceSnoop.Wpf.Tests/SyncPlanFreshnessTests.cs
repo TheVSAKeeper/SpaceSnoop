@@ -102,6 +102,40 @@ public class SyncPlanFreshnessTests
     }
 
     [Test]
+    public async Task При_смене_режима_список_перестраивается_только_при_смене_статуса()
+    {
+        var page = CreatePage();
+        var root = new DirectoryComparison("root", string.Empty);
+        root.Files.Add(new("a.txt", "a.txt") { Status = ComparisonStatus.Modified, LeftSize = 10, RightSize = 20 });
+        root.Files.Add(new("b.txt", "b.txt") { Status = ComparisonStatus.RightOnly, RightSize = 30 });
+        page.Operations.AdoptComparison(new("L", "R", root));
+        await page.Rows.PendingRebuild;
+        var resets = 0;
+        page.Rows.Rows.CollectionChanged += (_, _) => resets++;
+        var selected = page.Rows.Rows.Single(x => x.Name == "b.txt");
+        page.Rows.SelectedRow = selected;
+
+        page.Setup.Mirror = true;
+        await page.Rows.PendingRebuild;
+        Assert.That(resets, Is.Zero);
+        Assert.That(page.Rows.SelectedRow, Is.SameAs(selected));
+        Assert.That(selected.Action, Is.EqualTo(SyncAction.DeleteRight));
+        Assert.That(page.Ledger.SyncIsDestructive, Is.True);
+
+        page.Setup.SelectedModeIndex = 2;
+        await page.Rows.PendingRebuild;
+        Assert.That(resets, Is.EqualTo(1));
+        Assert.That(page.Ledger.ConflictCount, Is.EqualTo(1));
+        Assert.That(page.Operations.SyncCommand.CanExecute(null), Is.False);
+
+        page.Operations.ResolveAllSkipCommand.Execute(null);
+        await page.Rows.PendingRebuild;
+        Assert.That(resets, Is.EqualTo(1));
+        Assert.That(page.Operations.HasPending, Is.False);
+        Assert.That(page.Operations.SyncCommand.CanExecute(null), Is.True);
+    }
+
+    [Test]
     public async Task Исполненный_план_повторно_не_запускается()
     {
         var page = await RunSyncAsync();

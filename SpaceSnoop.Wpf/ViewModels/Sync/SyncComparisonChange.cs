@@ -7,4 +7,5 @@ internal enum SyncComparisonChange
     Recomputed = 2,
     Rebuilt = 3,
     Applied = 4,
+    ActionsChanged = 5,
 }

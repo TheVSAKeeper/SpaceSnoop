@@ -66,6 +66,14 @@ public sealed class SyncRowList : ObservableObject, IReadOnlyList<SyncNodeViewMo
         }
     }
 
+    internal void RefreshActions()
+    {
+        foreach (var row in _realized.Values.ToArray())
+        {
+            row.RefreshAction();
+        }
+    }
+
     public IEnumerator<SyncNodeViewModel> GetEnumerator()
     {
         for (var index = 0; index < Count; index++)

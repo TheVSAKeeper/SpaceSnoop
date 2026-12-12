@@ -96,8 +96,8 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
             return;
         }
 
-        Result.ApplyMode(_setup.CurrentMode, _setup.Mirror, _setup.CurrentWinner);
-        RaiseComparisonChanged(SyncComparisonChange.Rebuilt);
+        var statusChanged = Result.ApplyModeAndCheckStatusChanges(_setup.CurrentMode, _setup.Mirror, _setup.CurrentWinner);
+        RaiseComparisonChanged(statusChanged ? SyncComparisonChange.Rebuilt : SyncComparisonChange.ActionsChanged);
     }
 
     public void DiscardComparisonIfInputChanged()
@@ -414,7 +414,7 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
         }
 
         var count = Result.ResolveAllConflicts(action);
-        RaiseComparisonChanged(SyncComparisonChange.Rebuilt);
+        RaiseComparisonChanged(SyncComparisonChange.ActionsChanged);
         _session.StatusCaption = Strings.Format_Sync_Op_ResolvedCount(count);
     }
 

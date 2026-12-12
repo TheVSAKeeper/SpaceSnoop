@@ -232,9 +232,19 @@ public sealed partial class SyncNodeViewModel : ObservableObject
             return;
         }
 
-        OnPropertyChanged(nameof(ActionIconKind));
-        OnPropertyChanged(nameof(Action));
-        OnPropertyChanged(nameof(ActionHint));
+        NotifyActionChanged();
+    }
+
+    internal void RefreshAction()
+    {
+        if (IsOneSidedDir || (IsFile && Status != ComparisonStatus.Identical))
+        {
+            NotifyActionChanged();
+        }
+        else
+        {
+            RefreshSubtreeAction();
+        }
     }
 
     internal static SyncNodeViewModel CreateGroupHeader(int groupedCount, bool expanded, ISyncRowHost owner)
@@ -427,9 +437,14 @@ public sealed partial class SyncNodeViewModel : ObservableObject
         }
 
         _file.Action = action;
+        NotifyActionChanged();
+        _owner.NotifyActionsChanged();
+    }
+
+    private void NotifyActionChanged()
+    {
         OnPropertyChanged(nameof(ActionIconKind));
         OnPropertyChanged(nameof(Action));
         OnPropertyChanged(nameof(ActionHint));
-        _owner.NotifyActionsChanged();
     }
 }

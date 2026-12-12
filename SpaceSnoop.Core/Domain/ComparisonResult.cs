@@ -81,6 +81,11 @@ public sealed class ComparisonResult(string leftPath, string rightPath, Director
         };
     }
 
+    internal bool ApplyModeAndCheckStatusChanges(SyncMode mode, bool mirror, SyncWinner winner)
+    {
+        return ApplyModeRecursive(Root, mode, mirror, winner, DeleteBlocks.None);
+    }
+
     private static void CountPlannedRecursive(DirectoryComparison dir, PlanTally tally)
     {
         foreach (var file in dir.Files)
@@ -217,21 +222,26 @@ public sealed class ComparisonResult(string leftPath, string rightPath, Director
         }
     }
 
-    private static void ApplyModeRecursive(DirectoryComparison dir, SyncMode mode, bool mirror, SyncWinner winner, DeleteBlocks blocks)
+    private static bool ApplyModeRecursive(DirectoryComparison dir, SyncMode mode, bool mirror, SyncWinner winner, DeleteBlocks blocks)
     {
         blocks = blocks.Add(dir);
         dir.DeleteLeftBlocked = blocks.Left;
         dir.DeleteRightBlocked = blocks.Right;
+        var statusChanged = false;
 
         foreach (var file in dir.Files)
         {
+            var previous = file.Status;
             ApplyFileMode(file, mode, mirror, winner, blocks);
+            statusChanged |= previous != file.Status;
         }
 
         foreach (var sub in dir.SubDirectories)
         {
-            ApplyDirectoryMode(sub, mode, mirror, winner, blocks);
+            statusChanged |= ApplyDirectoryMode(sub, mode, mirror, winner, blocks);
         }
+
+        return statusChanged;
     }
 
     private static void ApplyFileMode(FileComparison file, SyncMode mode, bool mirror, SyncWinner winner, DeleteBlocks blocks)
@@ -262,13 +272,13 @@ public sealed class ComparisonResult(string leftPath, string rightPath, Director
         file.Action = blocks.Allows(action) ? action : SyncAction.Skip;
     }
 
-    private static void ApplyDirectoryMode(DirectoryComparison dir, SyncMode mode, bool mirror, SyncWinner winner, DeleteBlocks blocks)
+    private static bool ApplyDirectoryMode(DirectoryComparison dir, SyncMode mode, bool mirror, SyncWinner winner, DeleteBlocks blocks)
     {
         blocks = blocks.Add(dir);
 
         var action = ApplyDirMode(dir, mode, mirror, winner);
         dir.Action = blocks.Allows(action) ? action : SyncAction.Skip;
-        ApplyModeRecursive(dir, mode, mirror, winner, blocks);
+        return ApplyModeRecursive(dir, mode, mirror, winner, blocks);
     }
 
     private static SyncAction ApplyDirMode(DirectoryComparison dir, SyncMode mode, bool mirror, SyncWinner winner)

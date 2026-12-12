@@ -185,6 +185,10 @@ public sealed partial class SyncViewModel : ObservableObject, IPageHeader, IPage
                 UpdateSummary();
                 break;
 
+            case SyncComparisonChange.ActionsChanged:
+                Rows.RefreshActions();
+                break;
+
             case SyncComparisonChange.Applied:
                 Rows.Update(Operations.Result, Operations.Outcomes, Operations.DirSizeCache);
                 Ledger.RefreshAfterSync(Operations.Outcomes);

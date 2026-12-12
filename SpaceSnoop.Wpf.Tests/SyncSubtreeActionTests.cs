@@ -47,6 +47,37 @@ public class SyncSubtreeActionTests
     }
 
     [Test]
+    public async Task Действие_для_папки_обновляет_видимые_строки_без_сброса_выделения()
+    {
+        var root = new DirectoryComparison("", "");
+        var dir = new DirectoryComparison("dir", "dir") { Status = ComparisonStatus.LeftOnly };
+        dir.Files.Add(new("one", @"dir\one") { Status = ComparisonStatus.LeftOnly, Action = SyncAction.Skip });
+        root.SubDirectories.Add(dir);
+        var rows = Rows();
+        rows.Update(new("left", "right", root), [], null);
+        await rows.PendingRebuild;
+        var parent = rows.Rows[0];
+        var child = rows.Rows[1];
+        rows.SelectedRow = child;
+        var changes = new List<SyncAction?>();
+        child.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(child.Action))
+            {
+                changes.Add(child.Action);
+            }
+        };
+
+        parent.DirCopyToRightCommand.Execute(null);
+        await rows.PendingRebuild;
+
+        Assert.That(rows.SelectedRow, Is.SameAs(child));
+        Assert.That(rows.Rows[0], Is.SameAs(parent));
+        Assert.That(parent.Action, Is.EqualTo(SyncAction.CopyToRight));
+        Assert.That(changes, Is.EqualTo(new[] { SyncAction.CopyToRight }));
+    }
+
+    [Test]
     public void Встречное_копирование_снимает_удаление_каталога()
     {
         var dir = new DirectoryComparison("orphan", "orphan")

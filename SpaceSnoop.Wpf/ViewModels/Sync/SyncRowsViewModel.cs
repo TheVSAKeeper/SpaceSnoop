@@ -147,8 +147,7 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
     public void ApplyToSubtree(DirectoryComparison dir, SyncAction action)
     {
         ApplyActionRecursive(dir, action);
-        Rebuild();
-        ActionsChanged?.Invoke();
+        RefreshActions();
     }
 
     public void NotifyActionsChanged()
@@ -189,6 +188,12 @@ public sealed partial class SyncRowsViewModel : ObservableObject, ISyncRowHost
 
         _collapsed.Clear();
         Rebuild();
+    }
+
+    internal void RefreshActions()
+    {
+        Rows.RefreshActions();
+        ActionsChanged?.Invoke();
     }
 
     internal void Update(
