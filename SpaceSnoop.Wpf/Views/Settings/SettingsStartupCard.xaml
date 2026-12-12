@@ -8,8 +8,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance vm:SettingsViewModel}"
-             d:DesignWidth="900"
-             Visibility="{Binding Sections[startup].IsSelected, Converter={StaticResource BoolToVisibility}}">
+             d:DesignWidth="900">
 
     <UserControl.Resources>
         <ResourceDictionary>

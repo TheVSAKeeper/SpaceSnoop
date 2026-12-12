@@ -38,16 +38,95 @@
                       ScrollChanged="OnCardsScrolled">
             <Grid x:Name="CardHost"
                   RequestBringIntoView="SuppressAutoScroll">
-                <settings:SettingsAppearanceCard />
-                <settings:SettingsStartupCard />
-                <settings:SettingsScanCard />
-                <settings:SettingsExclusionsCard />
-                <settings:SettingsDeleteCard />
-                <settings:SettingsArchiveCard />
-                <settings:SettingsUpdateCard />
-                <settings:SettingsFileCard />
-                <settings:SettingsMcpCard />
-                <settings:SettingsAgentCard />
+                <ContentPresenter Content="{Binding}"
+                                  Visibility="{Binding DataContext.Sections[appearance].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                    <ContentPresenter.ContentTemplate>
+                        <DataTemplate>
+                            <settings:SettingsAppearanceCard />
+                        </DataTemplate>
+                    </ContentPresenter.ContentTemplate>
+                </ContentPresenter>
+
+                <ContentPresenter Content="{Binding}"
+                                  Visibility="{Binding DataContext.Sections[startup].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                    <ContentPresenter.ContentTemplate>
+                        <DataTemplate>
+                            <settings:SettingsStartupCard />
+                        </DataTemplate>
+                    </ContentPresenter.ContentTemplate>
+                </ContentPresenter>
+
+                <ContentPresenter Content="{Binding}"
+                                  Visibility="{Binding DataContext.Sections[scan].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                    <ContentPresenter.ContentTemplate>
+                        <DataTemplate>
+                            <settings:SettingsScanCard />
+                        </DataTemplate>
+                    </ContentPresenter.ContentTemplate>
+                </ContentPresenter>
+
+                <ContentPresenter Content="{Binding}"
+                                  Visibility="{Binding DataContext.Sections[sync].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                    <ContentPresenter.ContentTemplate>
+                        <DataTemplate>
+                            <settings:SettingsExclusionsCard />
+                        </DataTemplate>
+                    </ContentPresenter.ContentTemplate>
+                </ContentPresenter>
+
+                <ContentPresenter Content="{Binding}"
+                                  Visibility="{Binding DataContext.Sections[delete].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                    <ContentPresenter.ContentTemplate>
+                        <DataTemplate>
+                            <settings:SettingsDeleteCard />
+                        </DataTemplate>
+                    </ContentPresenter.ContentTemplate>
+                </ContentPresenter>
+
+                <ContentPresenter Content="{Binding}"
+                                  Visibility="{Binding DataContext.Sections[archive].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                    <ContentPresenter.ContentTemplate>
+                        <DataTemplate>
+                            <settings:SettingsArchiveCard />
+                        </DataTemplate>
+                    </ContentPresenter.ContentTemplate>
+                </ContentPresenter>
+
+                <ContentPresenter Content="{Binding}"
+                                  Visibility="{Binding DataContext.Sections[update].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                    <ContentPresenter.ContentTemplate>
+                        <DataTemplate>
+                            <settings:SettingsUpdateCard />
+                        </DataTemplate>
+                    </ContentPresenter.ContentTemplate>
+                </ContentPresenter>
+
+                <ContentPresenter Content="{Binding}"
+                                  Visibility="{Binding DataContext.Sections[storage].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                    <ContentPresenter.ContentTemplate>
+                        <DataTemplate>
+                            <settings:SettingsFileCard />
+                        </DataTemplate>
+                    </ContentPresenter.ContentTemplate>
+                </ContentPresenter>
+
+                <ContentPresenter Content="{Binding}"
+                                  Visibility="{Binding DataContext.Sections[mcp].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                    <ContentPresenter.ContentTemplate>
+                        <DataTemplate>
+                            <settings:SettingsMcpCard />
+                        </DataTemplate>
+                    </ContentPresenter.ContentTemplate>
+                </ContentPresenter>
+
+                <ContentPresenter Content="{Binding}"
+                                  Visibility="{Binding DataContext.Sections[agent].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                    <ContentPresenter.ContentTemplate>
+                        <DataTemplate>
+                            <settings:SettingsAgentCard />
+                        </DataTemplate>
+                    </ContentPresenter.ContentTemplate>
+                </ContentPresenter>
             </Grid>
         </ScrollViewer>
     </Grid>

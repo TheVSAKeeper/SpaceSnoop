@@ -39,8 +39,7 @@ public partial class SettingsView : UserControl, IView<SettingsViewModel>
         _sections.ChildActivated += OnChildActivated;
         _sections.PropertyChanged += OnSectionsChanged;
 
-        var child = _sections.SelectedChild;
-        _ = Dispatcher.InvokeAsync(() => ScrollTo(child), DispatcherPriority.Loaded);
+        QueueScroll(_sections.SelectedChild);
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -57,13 +56,14 @@ public partial class SettingsView : UserControl, IView<SettingsViewModel>
 
     private void OnChildActivated(object? sender, SettingsSubsection child)
     {
-        ScrollTo(child);
+        QueueScroll(child);
     }
 
     private void OnSectionsChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(SettingsSectionList.Selected))
         {
+            _anchors.Clear();
             Cards.ScrollToTop();
         }
     }
@@ -108,12 +108,21 @@ public partial class SettingsView : UserControl, IView<SettingsViewModel>
         return section.Children[0];
     }
 
-    private void ScrollTo(SettingsSubsection? child)
+    private void QueueScroll(SettingsSubsection? child)
     {
-        if (child is not null && Offset(child) is { } offset)
+        if (child is null)
         {
-            Cards.ScrollToVerticalOffset(offset);
+            return;
         }
+
+        var section = _sections?.Selected;
+        _ = Dispatcher.InvokeAsync(() =>
+        {
+            if (section is not null && ReferenceEquals(section, _sections?.Selected) && Offset(child) is { } offset)
+            {
+                Cards.ScrollToVerticalOffset(offset);
+            }
+        }, DispatcherPriority.Loaded);
     }
 
     private double? Offset(SettingsSubsection child)

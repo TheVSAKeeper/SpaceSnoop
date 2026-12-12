@@ -454,6 +454,7 @@ public partial class BindingSmokeTests
         Assert.That(_shell.TryNavigate(SectionKey.Settings), Is.True, "Страница «Настройки» не открылась.");
         Settle();
 
+        OpenAllSettingsCards();
         var names = Descendants<Button>(_window)
             .Select(AutomationProperties.GetName)
             .ToHashSet(StringComparer.Ordinal);
@@ -673,6 +674,7 @@ public partial class BindingSmokeTests
         Assert.That(_shell.TryNavigate(SectionKey.Settings), Is.True, "Страница «Настройки» не открылась.");
         Settle();
 
+        OpenAllSettingsCards();
         var buttons = RowResetButtons();
 
         Assert.That(buttons, Is.Not.Empty, "На странице настроек не нашлось ни одной кнопки сброса строки.");
