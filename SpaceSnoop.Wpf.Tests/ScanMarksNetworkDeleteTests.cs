@@ -126,7 +126,7 @@ public class ScanMarksNetworkDeleteTests
                         preferences.DeleteMode = DeleteMode.Permanent;
                         break;
                     default:
-                        throw new ArgumentOutOfRangeException(nameof(property));
+                        throw new AssertionException($"Тест не предусматривает изменение свойства {property}.");
                 }
 
                 probed = true;
