@@ -19,6 +19,7 @@ public sealed class SyncLedgerViewModel : ObservableObject
     private (long? Left, long? Right) _free;
     private int _freeVersion;
     private bool _permanentNetwork;
+    private CancellationTokenSource? _networkProbe;
 
     public bool HasResult => _result is not null;
 
@@ -116,6 +117,8 @@ public sealed class SyncLedgerViewModel : ObservableObject
 
     internal bool HasPending { get; private set; }
 
+    internal Task PendingNetworkProbe { get; private set; } = Task.CompletedTask;
+
     internal PlannedActions CurrentPlan => _result?.CountPlannedActions() ?? PlannedActions.Empty;
 
     private NewerSide EffectiveNewerSide => SyncPlanNarrative.CombineNewer(_freshness.Verdict, _git.GitInSync, _git.GitNewerSign);
@@ -187,9 +190,7 @@ public sealed class SyncLedgerViewModel : ObservableObject
         _freshness = default;
         HasPending = _result.HasPendingResolution();
         _plan = PlannedActions.Empty;
-        _free = default;
-        _freeVersion++;
-        _permanentNetwork = false;
+        ResetPlanHints();
         NotifyLedgerChanged();
     }
 
@@ -200,7 +201,9 @@ public sealed class SyncLedgerViewModel : ObservableObject
     {
         var before = current.CountPlannedActions();
         var freeTask = ReadFreeAsync(current, before);
-        var permanentNetworkTask = Task.Run(() => SyncPlanNarrative.HasNetworkDeleteOrOverwrite(current, recycleOverwritten));
+        var permanentNetworkTask = Task.Run(
+            () => SyncPlanNarrative.HasNetworkDeleteOrOverwrite(current, recycleOverwritten, CancellationToken.None),
+            CancellationToken.None);
         await Task.WhenAll(freeTask, permanentNetworkTask);
 
         var free = freeTask.Result;
@@ -252,15 +255,24 @@ public sealed class SyncLedgerViewModel : ObservableObject
         return (dialog, permanentNetwork);
     }
 
-    private void UpdatePlan()
+    private void ResetPlanHints()
     {
         _free = default;
         _freeVersion++;
+        _permanentNetwork = false;
+        _networkProbe?.Cancel();
+        _networkProbe?.Dispose();
+        _networkProbe = null;
+    }
+
+    private void UpdatePlan()
+    {
+        ResetPlanHints();
+
         if (_result is null)
         {
             HasPending = false;
             _plan = PlannedActions.Empty;
-            _permanentNetwork = false;
             return;
         }
 
@@ -297,22 +309,28 @@ public sealed class SyncLedgerViewModel : ObservableObject
             return;
         }
 
-        _ = Task.Run(() => SyncPlanNarrative.HasNetworkDeleteOrOverwrite(result, false))
-            .ContinueWith(
-                network =>
-                {
-                    if (version != _freeVersion)
-                    {
-                        return;
-                    }
+        _networkProbe = new();
+        PendingNetworkProbe = RefreshNetworkHintAsync(result, _networkProbe.Token);
+    }
 
-                    _permanentNetwork = network.Result;
-                    OnPropertyChanged(nameof(PlanVolumeHint));
-                    OnPropertyChanged(nameof(SyncCommandHint));
-                },
-                CancellationToken.None,
-                TaskContinuationOptions.OnlyOnRanToCompletion,
-                scheduler);
+    private async Task RefreshNetworkHintAsync(ComparisonResult result, CancellationToken token)
+    {
+        bool permanent;
+        try
+        {
+            permanent = await Task.Run(() => SyncPlanNarrative.HasNetworkDeleteOrOverwrite(result, false, token), token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (!token.IsCancellationRequested)
+        {
+            _permanentNetwork = permanent;
+            OnPropertyChanged(nameof(PlanVolumeHint));
+            OnPropertyChanged(nameof(SyncCommandHint));
+        }
     }
 
     private static async Task<(long? Left, long? Right)> ReadFreeAsync(ComparisonResult result, PlannedActions plan)

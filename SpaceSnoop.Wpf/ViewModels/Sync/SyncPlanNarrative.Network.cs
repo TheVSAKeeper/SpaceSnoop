@@ -24,15 +24,17 @@ internal static partial class SyncPlanNarrative
         return HasUncAction(result.Root, leftUnc, rightUnc, recycleOverwritten);
     }
 
-    internal static bool HasNetworkDeleteOrOverwrite(ComparisonResult result, bool recycleOverwritten)
+    internal static bool HasNetworkDeleteOrOverwrite(ComparisonResult result, bool recycleOverwritten, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var probe = SupportsRecycleBin;
         var isDefaultProbe = ReferenceEquals(probe, DefaultSupportsRecycleBin);
         var cache = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         var leftNoBin = !SupportsPath(result.LeftPath, cache, probe);
+        cancellationToken.ThrowIfCancellationRequested();
         var rightNoBin = !SupportsPath(result.RightPath, cache, probe);
 
-        return HasNetworkAction(result.Root, result.LeftPath, result.RightPath, leftNoBin, rightNoBin, recycleOverwritten, cache, probe, isDefaultProbe);
+        return HasNetworkAction(result.Root, result.LeftPath, result.RightPath, leftNoBin, rightNoBin, recycleOverwritten, cache, probe, isDefaultProbe, cancellationToken);
     }
 
     internal static bool HasUnblockedNetworkDelete(ComparisonResult result)
@@ -141,13 +143,15 @@ internal static partial class SyncPlanNarrative
         bool recycleOverwritten,
         Dictionary<string, bool> cache,
         Func<string, bool> probe,
-        bool isDefaultProbe)
+        bool isDefaultProbe,
+        CancellationToken cancellationToken)
     {
         string? dirLeft = null;
         string? dirRight = null;
 
         foreach (var file in dir.Files)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if ((file.Action == SyncAction.DeleteLeft || (recycleOverwritten && file.Action == SyncAction.CopyToLeft && file.Status == ComparisonStatus.Modified))
                 && (leftNoBin || !SupportsChild(dirLeft ??= CombineBase(leftBase, dir.RelativePath), Path.Combine(leftBase, file.RelativePath), cache, probe, isDefaultProbe)))
             {
@@ -163,6 +167,7 @@ internal static partial class SyncPlanNarrative
 
         foreach (var sub in dir.SubDirectories)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (sub.Action == SyncAction.DeleteLeft
                 && (leftNoBin || !SupportsPath(Path.Combine(leftBase, sub.RelativePath), cache, probe)))
             {
@@ -175,7 +180,7 @@ internal static partial class SyncPlanNarrative
                 return true;
             }
 
-            if (HasNetworkAction(sub, leftBase, rightBase, leftNoBin, rightNoBin, recycleOverwritten, cache, probe, isDefaultProbe))
+            if (HasNetworkAction(sub, leftBase, rightBase, leftNoBin, rightNoBin, recycleOverwritten, cache, probe, isDefaultProbe, cancellationToken))
             {
                 return true;
             }

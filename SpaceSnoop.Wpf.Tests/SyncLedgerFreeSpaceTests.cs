@@ -128,6 +128,52 @@ public class SyncLedgerFreeSpaceTests
         }
     }
 
+    [Test]
+    public async Task Проверка_корзины_для_подсказки_останавливается_при_сбросе_сравнения()
+    {
+        var page = CreatePage();
+        var comparison = new DirectoryComparison(string.Empty, string.Empty);
+        for (var index = 0; index < 250; index++)
+        {
+            var name = $"old-{index}.bin";
+            comparison.Files.Add(new(name, name) { Status = ComparisonStatus.RightOnly });
+        }
+
+        var fileProbes = 0;
+        using var release = new ManualResetEventSlim();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var previousProbe = SyncPlanNarrative.SupportsRecycleBin;
+        SyncPlanNarrative.SupportsRecycleBin = path =>
+        {
+            if (path.EndsWith(".bin", StringComparison.Ordinal) && Interlocked.Increment(ref fileProbes) == 1)
+            {
+                entered.SetResult();
+                release.Wait();
+            }
+
+            return true;
+        };
+
+        try
+        {
+            page.Setup.Mirror = true;
+            page.Operations.AdoptComparison(new(@"C:\Left", @"C:\Right", comparison));
+            var pending = page.Ledger.PendingNetworkProbe;
+            await Task.WhenAny(entered.Task, pending);
+            page.Operations.ClearComparison();
+            release.Set();
+            await pending;
+
+            Assert.That(fileProbes, Is.EqualTo(1));
+            Assert.That(page.Ledger.HasResult, Is.False);
+        }
+        finally
+        {
+            release.Set();
+            SyncPlanNarrative.SupportsRecycleBin = previousProbe;
+        }
+    }
+
     private static SyncViewModel CreatePage()
     {
         var settings = new MemorySettings();
