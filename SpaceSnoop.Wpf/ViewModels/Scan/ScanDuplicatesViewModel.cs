@@ -1,5 +1,4 @@
 ﻿using KeepShell.Services;
-using System.Collections.ObjectModel;
 
 namespace SpaceSnoop.Wpf.ViewModels.Scan;
 
@@ -47,7 +46,7 @@ public sealed partial class ScanDuplicatesViewModel : ObservableObject
     [ObservableProperty]
     private int _minSizeMb = AppDefaults.ScanDuplicatesMinSizeMbDefault;
 
-    public ObservableCollection<DuplicateGroupViewModel> Groups { get; } = [];
+    public RangeObservableCollection<DuplicateGroupViewModel> Groups { get; } = [];
 
     public bool HasNotice => NoticeText.Length > 0;
 
@@ -158,13 +157,7 @@ public sealed partial class ScanDuplicatesViewModel : ObservableObject
         var root = _root()?.AbsolutePath;
 
         _report = report;
-        Groups.Clear();
-
-        foreach (var group in report.Groups)
-        {
-            Groups.Add(new(group, root, _mark));
-        }
-
+        Groups.ReplaceAll(report.Groups.Select(group => new DuplicateGroupViewModel(group, root, _mark)));
         SummaryText = DescribeReport(report);
         ReclaimText = DescribeReclaim(report);
         NoticeText = DescribeLimits(report);
@@ -186,26 +179,24 @@ public sealed partial class ScanDuplicatesViewModel : ObservableObject
         var reclaimable = report.ReclaimableBytes;
         var changed = false;
 
-        for (var index = Groups.Count - 1; index >= 0; index--)
+        var remaining = new List<DuplicateGroupViewModel>(Groups.Count);
+        foreach (var row in Groups)
         {
-            var group = Groups[index].Group;
+            var group = row.Group;
             var next = group.Without(space => IsGone(space, deleted));
 
             if (ReferenceEquals(next, group))
             {
+                remaining.Add(row);
                 continue;
             }
 
             changed = true;
             reclaimable -= group.ReclaimableBytes - (next?.ReclaimableBytes ?? 0);
 
-            if (next is null)
+            if (next is not null)
             {
-                Groups.RemoveAt(index);
-            }
-            else
-            {
-                Groups[index] = new(next, root, _mark);
+                remaining.Add(new(next, root, _mark));
             }
         }
 
@@ -214,6 +205,7 @@ public sealed partial class ScanDuplicatesViewModel : ObservableObject
             return;
         }
 
+        Groups.ReplaceAll(remaining);
         _report = report with
         {
             Groups = [.. Groups.Select(static x => x.Group)],

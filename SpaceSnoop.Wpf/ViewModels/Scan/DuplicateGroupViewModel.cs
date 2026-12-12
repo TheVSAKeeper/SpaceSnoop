@@ -2,30 +2,29 @@
 
 public sealed class DuplicateGroupViewModel
 {
-    public IReadOnlyList<DuplicateMemberViewModel> Members { get; }
+    private readonly string? _root;
+    private readonly Func<IReadOnlyList<SpaceBase>, bool, int> _mark;
 
-    public string SizeText { get; }
+    public IReadOnlyList<DuplicateMemberViewModel> Members => field ??= [.. Group.Members.Select(member => new DuplicateMemberViewModel(member, _root, _mark))];
 
-    public string ReclaimText { get; }
+    public string SizeText => field ??= SizeFormatter.Format(Group.Size);
 
-    public string CountText { get; }
+    public string ReclaimText => field ??= SizeFormatter.Format(Group.ReclaimableBytes);
 
-    public string DetailText { get; }
+    public string CountText => field ??= $"{Group.Members.Count} {Strings.Format_Perf_File(Group.Members.Count)}";
 
-    public string OmittedText { get; }
+    public string DetailText => field ??= Strings.Format_Scan_Duplicates_Detail(CountText, SizeText);
 
-    public bool HasOmitted => OmittedText.Length > 0;
+    public string OmittedText => field ??= HasOmitted ? Strings.Format_Scan_Duplicates_Omitted(Group.OmittedMembers.ToString("N0")) : string.Empty;
+
+    public bool HasOmitted => Group.OmittedMembers > 0;
 
     internal DuplicateGroup Group { get; }
 
     internal DuplicateGroupViewModel(DuplicateGroup group, string? root, Func<IReadOnlyList<SpaceBase>, bool, int> mark)
     {
         Group = group;
-        Members = [.. group.Members.Select(x => new DuplicateMemberViewModel(x, root, mark))];
-        SizeText = SizeFormatter.Format(group.Size);
-        ReclaimText = SizeFormatter.Format(group.ReclaimableBytes);
-        CountText = $"{group.Members.Count} {Strings.Format_Perf_File(group.Members.Count)}";
-        DetailText = Strings.Format_Scan_Duplicates_Detail(CountText, SizeText);
-        OmittedText = group.OmittedMembers > 0 ? Strings.Format_Scan_Duplicates_Omitted(group.OmittedMembers.ToString("N0")) : string.Empty;
+        _root = root;
+        _mark = mark;
     }
 }

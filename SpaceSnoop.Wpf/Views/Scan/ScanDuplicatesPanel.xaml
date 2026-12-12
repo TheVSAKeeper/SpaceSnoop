@@ -110,6 +110,113 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+
+        <DataTemplate x:Key="DuplicateMember"
+                      DataType="{x:Type vm:DuplicateMemberViewModel}">
+            <Border x:Name="Row"
+                    Background="Transparent"
+                    CornerRadius="4"
+                    Padding="4,0"
+                    Height="{DynamicResource Control.Height.Compact}"
+                    ToolTip="{Binding Path}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*"
+                                          MinWidth="64" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <icons:VectorIcon Grid.Column="0"
+                                      Style="{StaticResource DuplicateKindIcon}"
+                                      Kind="{Binding KindIconKind}"
+                                      ToolTip="{Binding KindText}" />
+
+                    <TextBlock Grid.Column="1"
+                               Style="{StaticResource DuplicateName}"
+                               Text="{Binding Name}"
+                               MaxWidth="340" />
+
+                    <TextBlock Grid.Column="2"
+                               Style="{StaticResource DuplicateDirectory}"
+                               behaviors:PathTrimmer.FullPath="{Binding Directory}" />
+
+                    <TextBlock Grid.Column="3"
+                               Style="{StaticResource Caption}"
+                               Text="{Binding StateText}"
+                               Foreground="{DynamicResource State.WarningText}"
+                               Margin="10,0,0,0" />
+
+                    <views:CommandToggleButton Grid.Column="4"
+                                               Style="{StaticResource DuplicateMarkToggle}"
+                                               IsChecked="{Binding IsMarked, Mode=OneWay}"
+                                               Command="{Binding ToggleMarkCommand}"
+                                               ToolTip="{x:Static l:Strings.Scan_Dup_MarkTip}">
+                        <StackPanel Orientation="Horizontal">
+                            <icons:VectorIcon
+                                Glyph="{x:Static icons:IconKind.Check}"
+                                Width="12"
+                                Height="12"
+                                VerticalAlignment="Center"
+                                Margin="0,0,6,0"
+                                Visibility="{Binding IsMarked, Converter={StaticResource BoolToVisibility}}" />
+                            <TextBlock VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text"
+                                                Value="{x:Static l:Strings.Scan_Dup_Mark}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsMarked}"
+                                                         Value="True">
+                                                <Setter Property="Text"
+                                                        Value="{x:Static l:Strings.Scan_Dup_Marked}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </views:CommandToggleButton>
+                </Grid>
+            </Border>
+
+            <DataTemplate.Triggers>
+                <Trigger SourceName="Row"
+                         Property="IsMouseOver"
+                         Value="True">
+                    <Setter TargetName="Row"
+                            Property="Background"
+                            Value="{DynamicResource Bg.SurfaceMute}" />
+                </Trigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <Style x:Key="DuplicateContainer"
+               TargetType="TreeViewItem">
+            <Setter Property="Focusable"
+                    Value="False" />
+            <Setter Property="HorizontalContentAlignment"
+                    Value="Stretch" />
+            <Setter Property="VerticalContentAlignment"
+                    Value="Center" />
+        </Style>
+
+        <Style x:Key="DuplicateMemberContainer"
+               TargetType="TreeViewItem"
+               BasedOn="{StaticResource DuplicateContainer}">
+            <Setter Property="AutomationProperties.Name"
+                    Value="{Binding Path}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TreeViewItem">
+                        <ContentPresenter x:Name="PART_Header"
+                                          ContentSource="Header" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <Grid>
@@ -189,140 +296,65 @@
                        TextWrapping="Wrap" />
         </Grid>
 
-        <ListBox Grid.Row="2"
-                 ItemsSource="{Binding Groups}"
-                 Background="Transparent"
-                 BorderThickness="0"
-                 HorizontalContentAlignment="Stretch"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                 Visibility="{Binding HasGroups, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}"
-                 VirtualizingStackPanel.IsVirtualizing="True"
-                 VirtualizingStackPanel.VirtualizationMode="Recycling">
-            <ListBox.ItemContainerStyle>
-                <Style TargetType="ListBoxItem">
-                    <Setter Property="Padding"
-                            Value="0" />
-                    <Setter Property="Margin"
-                            Value="0,0,0,6" />
+        <TreeView Grid.Row="2"
+                  ItemsSource="{Binding Groups}"
+                  Padding="4"
+                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                  VirtualizingPanel.ScrollUnit="Pixel"
+                  VirtualizingPanel.CacheLength="0.25"
+                  Visibility="{Binding HasGroups, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+            <TreeView.ItemContainerStyle>
+                <Style TargetType="TreeViewItem"
+                       BasedOn="{StaticResource DuplicateContainer}">
+                    <Setter Property="IsExpanded"
+                            Value="True" />
+                    <Setter Property="AutomationProperties.Name"
+                            Value="{Binding DetailText}" />
                     <Setter Property="Template">
                         <Setter.Value>
-                            <ControlTemplate TargetType="ListBoxItem">
-                                <ContentPresenter />
+                            <ControlTemplate TargetType="TreeViewItem">
+                                <Border Style="{StaticResource Card.Inset}"
+                                        Margin="0,0,0,6"
+                                        Padding="10,8">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <ContentPresenter x:Name="PART_Header"
+                                                          ContentSource="Header" />
+                                        <ItemsPresenter x:Name="ItemsHost"
+                                                        Grid.Row="1"
+                                                        Margin="0,6,0,0" />
+                                    </Grid>
+                                </Border>
                             </ControlTemplate>
                         </Setter.Value>
                     </Setter>
                 </Style>
-            </ListBox.ItemContainerStyle>
-            <ListBox.ItemTemplate>
-                <DataTemplate DataType="{x:Type vm:DuplicateGroupViewModel}">
-                    <Border Style="{StaticResource Card.Inset}"
-                            Padding="10,8">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{Binding ReclaimText, StringFormat={x:Static l:Strings.Scan_Dup_ReclaimFormat}}"
-                                           Style="{StaticResource StatValue}"
-                                           VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding DetailText}"
-                                           Style="{StaticResource Caption}"
-                                           VerticalAlignment="Center"
-                                           Margin="10,0,0,0" />
-                                <TextBlock Text="{Binding OmittedText}"
-                                           Style="{StaticResource Caption}"
-                                           VerticalAlignment="Center"
-                                           Margin="10,0,0,0"
-                                           Visibility="{Binding HasOmitted, Converter={StaticResource BoolToVisibility}}" />
-                            </StackPanel>
-
-                            <ItemsControl ItemsSource="{Binding Members}"
-                                          Margin="0,6,0,0">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate DataType="{x:Type vm:DuplicateMemberViewModel}">
-                                        <Border x:Name="Row"
-                                                Background="Transparent"
-                                                CornerRadius="4"
-                                                Padding="4,0"
-                                                Height="{DynamicResource Control.Height.Compact}"
-                                                ToolTip="{Binding Path}">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="Auto" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                    <ColumnDefinition Width="*"
-                                                                      MinWidth="64" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-
-                                                <icons:VectorIcon Grid.Column="0"
-                                                                          Style="{StaticResource DuplicateKindIcon}"
-                                                                          Kind="{Binding KindIconKind}"
-                                                                          ToolTip="{Binding KindText}" />
-
-                                                <TextBlock Grid.Column="1"
-                                                           Style="{StaticResource DuplicateName}"
-                                                           Text="{Binding Name}"
-                                                           MaxWidth="340" />
-
-                                                <TextBlock Grid.Column="2"
-                                                           Style="{StaticResource DuplicateDirectory}"
-                                                           behaviors:PathTrimmer.FullPath="{Binding Directory}" />
-
-                                                <TextBlock Grid.Column="3"
-                                                           Style="{StaticResource Caption}"
-                                                           Text="{Binding StateText}"
-                                                           Foreground="{DynamicResource State.WarningText}"
-                                                           Margin="10,0,0,0" />
-
-                                                <views:CommandToggleButton Grid.Column="4"
-                                                                           Style="{StaticResource DuplicateMarkToggle}"
-                                                                           IsChecked="{Binding IsMarked, Mode=OneWay}"
-                                                                           Command="{Binding ToggleMarkCommand}"
-                                                                           ToolTip="{x:Static l:Strings.Scan_Dup_MarkTip}">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <icons:VectorIcon
-                                                            Glyph="{x:Static icons:IconKind.Check}"
-                                                            Width="12"
-                                                            Height="12"
-                                                            VerticalAlignment="Center"
-                                                            Margin="0,0,6,0"
-                                                            Visibility="{Binding IsMarked, Converter={StaticResource BoolToVisibility}}" />
-                                                        <TextBlock VerticalAlignment="Center">
-                                                            <TextBlock.Style>
-                                                                <Style TargetType="TextBlock">
-                                                                    <Setter Property="Text"
-                                                                            Value="{x:Static l:Strings.Scan_Dup_Mark}" />
-                                                                    <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding IsMarked}"
-                                                                                Value="True">
-                                                                            <Setter Property="Text"
-                                                                                    Value="{x:Static l:Strings.Scan_Dup_Marked}" />
-                                                                        </DataTrigger>
-                                                                    </Style.Triggers>
-                                                                </Style>
-                                                            </TextBlock.Style>
-                                                        </TextBlock>
-                                                    </StackPanel>
-                                                </views:CommandToggleButton>
-                                            </Grid>
-                                        </Border>
-
-                                        <DataTemplate.Triggers>
-                                            <Trigger SourceName="Row"
-                                                     Property="IsMouseOver"
-                                                     Value="True">
-                                                <Setter TargetName="Row"
-                                                        Property="Background"
-                                                        Value="{DynamicResource Bg.SurfaceMute}" />
-                                            </Trigger>
-                                        </DataTemplate.Triggers>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Border>
-                </DataTemplate>
-            </ListBox.ItemTemplate>
-        </ListBox>
+            </TreeView.ItemContainerStyle>
+            <TreeView.ItemTemplate>
+                <HierarchicalDataTemplate DataType="{x:Type vm:DuplicateGroupViewModel}"
+                                          ItemsSource="{Binding Members}"
+                                          ItemContainerStyle="{StaticResource DuplicateMemberContainer}"
+                                          ItemTemplate="{StaticResource DuplicateMember}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding ReclaimText, StringFormat={x:Static l:Strings.Scan_Dup_ReclaimFormat}}"
+                                   Style="{StaticResource StatValue}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding DetailText}"
+                                   Style="{StaticResource Caption}"
+                                   VerticalAlignment="Center"
+                                   Margin="10,0,0,0" />
+                        <TextBlock Text="{Binding OmittedText}"
+                                   Style="{StaticResource Caption}"
+                                   VerticalAlignment="Center"
+                                   Margin="10,0,0,0"
+                                   Visibility="{Binding HasOmitted, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                </HierarchicalDataTemplate>
+            </TreeView.ItemTemplate>
+        </TreeView>
 
         <keepshell:EmptyState Grid.Row="2"
                               Icon="CopyCheck"
