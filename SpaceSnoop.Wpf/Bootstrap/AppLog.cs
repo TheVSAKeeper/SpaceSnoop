@@ -286,6 +286,9 @@ internal static partial class AppLog
         Message = "Links skipped during comparison: {Count} (first: \"{First}\"); junctions, symlinks, and cloud placeholders are not synced")]
     public static partial void CompareLinksSkipped(this ILogger logger, int count, string first);
 
+    [LoggerMessage(EventId = 1224, Level = LogLevel.Warning, Message = "Failed to remove temporary comparison export file {Path}")]
+    public static partial void ComparisonExportTemporaryFileCleanupFailed(this ILogger logger, Exception exception, string path);
+
     [LoggerMessage(EventId = 1250, Level = LogLevel.Information, Message = "Schedule profile saved: \"{Name}\" (enabled: {Enabled})")]
     public static partial void ScheduleProfileSaved(this ILogger logger, string name, bool enabled);
 

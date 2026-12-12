@@ -38,11 +38,6 @@ public sealed partial class SyncExportViewModel : ObservableObject
         _lastReport = lastReport;
     }
 
-    internal ComparisonExportModel? BuildExportModel(int entryLimit)
-    {
-        return CaptureExportBuilder(entryLimit)?.Invoke();
-    }
-
     internal Func<SyncPlanExportModel>? CapturePlanBuilder(int entryLimit)
     {
         if (_result() is not { } result)
@@ -87,35 +82,53 @@ public sealed partial class SyncExportViewModel : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(CanExport))]
-    private void ExportComparison()
+    private async Task ExportComparisonAsync(CancellationToken cancellationToken)
     {
-        if (_result() is null)
+        if (!CanExport())
         {
             return;
         }
 
         var path = _filePicker.SaveFile(
-            new(Strings.Sync_Export_Title, "JSON (*.json)|*.json")
+            new(Strings.Sync_Export_Title, Strings.Sync_Export_JsonFilter)
             {
                 DefaultExtension = ".json",
                 FileName = BuildExportFileName(),
             });
 
-        if (path is null)
+        if (string.IsNullOrWhiteSpace(path))
         {
             return;
         }
 
         try
         {
-            var model = BuildExportModel(ComparisonExport.DefaultEntryLimit)!;
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!CanExport() || CaptureExportBuilder(ComparisonExport.DefaultEntryLimit) is not { } build)
+            {
+                _notifier.Notify(Strings.Sync_Export_Changed, StatusSeverity.Warning);
+                return;
+            }
 
-            File.WriteAllText(path, ComparisonExport.ToJson(model));
+            var model = await Task.Run(build, cancellationToken);
+            await Task.Run(
+                () => ComparisonExport.SaveFile(
+                    path, model, cancellationToken,
+                    (exception, temporary) => _logger.ComparisonExportTemporaryFileCleanupFailed(exception, temporary)),
+                cancellationToken);
             _logger.ComparisonExported(path, model.Entries.Count, model.OmittedEntries);
 
             var omitted = model.OmittedEntries > 0 ? Strings.Format_Sync_Export_Omitted(model.OmittedEntries.ToString("N0")) : string.Empty;
-            _session.StatusCaption = Strings.Format_Sync_Export_StatusSaved(Path.GetFileName(path));
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                _session.StatusCaption = Strings.Format_Sync_Export_StatusSaved(Path.GetFileName(path));
+            }
+
             _notifier.Notify(Strings.Format_Sync_Export_ToastSaved(model.Entries.Count.ToString("N0"), omitted), StatusSeverity.Success);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _notifier.Notify(Strings.Sync_Export_Changed, StatusSeverity.Warning);
         }
         catch (Exception ex)
         {

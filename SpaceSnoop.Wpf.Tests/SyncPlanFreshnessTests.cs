@@ -40,6 +40,67 @@ public class SyncPlanFreshnessTests
         }
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Смена_сравнения_или_действий_в_диалоге_сохранения_не_портит_старый_файл(bool replaceResult)
+    {
+        var picker = new FakeFilePicker();
+        var dialogs = new NoopDialogs();
+        var page = CreatePage(dialogs, picker: picker);
+        var root = new DirectoryComparison("root", string.Empty);
+        root.Files.Add(new("a.txt", "a.txt") { Status = ComparisonStatus.LeftOnly, LeftSize = 10 });
+        page.Operations.AdoptComparison(new("L", "R", root));
+        var destination = Path.Combine(_root, "comparison.json");
+        await File.WriteAllTextAsync(destination, "предыдущий отчёт");
+        picker.SaveHandler = _ =>
+        {
+            if (replaceResult)
+            {
+                page.Operations.ClearComparison();
+            }
+            else
+            {
+                root.Files[0].Action = SyncAction.Skip;
+                page.Rows.NotifyActionsChanged();
+            }
+
+            return destination;
+        };
+
+        await page.Export.ExportComparisonCommand.ExecuteAsync(null);
+
+        Assert.That(await File.ReadAllTextAsync(destination), Is.EqualTo("предыдущий отчёт"));
+        Assert.That(dialogs.LastErrorMessage, Is.Null);
+        Assert.That(Directory.EnumerateFiles(_root, "*.tmp"), Is.Empty);
+    }
+
+    [Test]
+    public async Task Экспорт_сравнения_заменяет_файл_только_после_успешной_записи()
+    {
+        var destination = Path.Combine(_root, "comparison.json");
+        var dialogs = new NoopDialogs();
+        var page = CreatePage(dialogs, picker: new() { SavePath = destination });
+        var root = new DirectoryComparison("root", string.Empty);
+        root.Files.Add(new("отчёт.txt", "отчёт.txt") { Status = ComparisonStatus.LeftOnly, LeftSize = 10 });
+        page.Operations.AdoptComparison(new("L", "R", root));
+        await File.WriteAllTextAsync(destination, "предыдущий отчёт");
+
+        await using (var locked = File.Open(destination, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            await page.Export.ExportComparisonCommand.ExecuteAsync(null);
+        }
+
+        Assert.That(dialogs.LastErrorMessage, Is.Not.Empty);
+        Assert.That(await File.ReadAllTextAsync(destination), Is.EqualTo("предыдущий отчёт"));
+        Assert.That(Directory.EnumerateFiles(_root, "*.tmp"), Is.Empty);
+
+        await page.Export.ExportComparisonCommand.ExecuteAsync(null);
+
+        using var report = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(destination));
+        Assert.That(report.RootElement.GetProperty("entries")[0].GetProperty("path").GetString(), Is.EqualTo("отчёт.txt"));
+        Assert.That(Directory.EnumerateFiles(_root, "*.tmp"), Is.Empty);
+    }
+
     [Test]
     public async Task Исполненный_план_повторно_не_запускается()
     {
@@ -434,7 +495,7 @@ public class SyncPlanFreshnessTests
         return page;
     }
 
-    private static SyncViewModel CreatePage(NoopDialogs? dialogs = null, ExecuteSyncUseCase? sync = null)
+    private static SyncViewModel CreatePage(NoopDialogs? dialogs = null, ExecuteSyncUseCase? sync = null, FakeFilePicker? picker = null)
     {
         var settings = new MemorySettings();
         dialogs ??= new();
@@ -450,7 +511,7 @@ public class SyncPlanFreshnessTests
             sync ?? new(NullLogger<SyncEngine>.Instance),
             new(new(), shell),
             new(TestDiagnostics.Monitor()),
-            new FakeFilePicker(),
+            picker ?? new FakeFilePicker(),
             new FakeUiDispatcher(),
             new FakeAppNavigator());
     }

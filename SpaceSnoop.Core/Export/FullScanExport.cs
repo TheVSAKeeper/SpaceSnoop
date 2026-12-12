@@ -18,36 +18,11 @@ public static class FullScanExport
         CancellationToken cancel,
         Action<Exception, string>? reportCleanupFailure = null)
     {
-        cancel.ThrowIfCancellationRequested();
-        var path = Path.GetFullPath(destination);
-        var temporary = Path.Combine(Path.GetDirectoryName(path)!, $"spacesnoop-{Guid.NewGuid():N}.tmp");
-        var ownsTemporary = false;
-        try
-        {
-            using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 16, FileOptions.SequentialScan))
-            {
-                ownsTemporary = true;
-                WriteJson(output, root, root.AbsolutePath, options, version, notes, progress, cancel);
-            }
-
-            cancel.ThrowIfCancellationRequested();
-            File.Move(temporary, path, overwrite: true);
-            ownsTemporary = false;
-        }
-        finally
-        {
-            if (ownsTemporary)
-            {
-                try
-                {
-                    File.Delete(temporary);
-                }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-                {
-                    reportCleanupFailure?.Invoke(exception, temporary);
-                }
-            }
-        }
+        ExportFile.Save(
+            destination,
+            x => WriteJson(x, root, root.AbsolutePath, options, version, notes, progress, cancel),
+            cancel,
+            reportCleanupFailure);
     }
 
     internal static string CreateFileName(string rootPath)

@@ -137,6 +137,19 @@ public static class ComparisonExport
         return JsonSerializer.Serialize(model, ExportJson.Options);
     }
 
+    internal static void SaveFile(
+        string destination,
+        ComparisonExportModel model,
+        CancellationToken cancel,
+        Action<Exception, string>? reportCleanupFailure = null)
+    {
+        ExportFile.Save(
+            destination,
+            x => JsonSerializer.Serialize(x, model, ExportJson.Options),
+            cancel,
+            reportCleanupFailure);
+    }
+
     private static List<ComparisonExportDirectory> BuildDirectories(DirectoryComparison root)
     {
         var directories = new List<ComparisonExportDirectory>();

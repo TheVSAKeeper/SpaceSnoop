@@ -111,7 +111,7 @@ public sealed partial class SyncViewModel : ObservableObject, IPageHeader, IPage
             logger.SyncOperationFailed(exception, SyncOperationsViewModel.CompareCaption);
             dialogs.Error(Strings.Sync_Op_CompareTitle, exception.Message);
         };
-        Rows.ActionsChanged += UpdateSummary;
+        Rows.ActionsChanged += OnActionsChanged;
 
         _settings.Changed += OnSettingsChanged;
     }
@@ -167,6 +167,7 @@ public sealed partial class SyncViewModel : ObservableObject, IPageHeader, IPage
 
     private void OnComparisonChanged(SyncComparisonChange change)
     {
+        Export.ExportComparisonCommand.Cancel();
         switch (change)
         {
             case SyncComparisonChange.Reloaded:
@@ -198,6 +199,11 @@ public sealed partial class SyncViewModel : ObservableObject, IPageHeader, IPage
         switch (e.PropertyName)
         {
             case nameof(IsBusy):
+                if (IsBusy)
+                {
+                    Export.ExportComparisonCommand.Cancel();
+                }
+
                 OnPropertyChanged(nameof(IsBusy));
                 Setup.NotifyBusyChanged();
                 Operations.NotifyBusyChanged();
@@ -220,6 +226,12 @@ public sealed partial class SyncViewModel : ObservableObject, IPageHeader, IPage
             Operations.NotifyPlanChanged();
             Export.ExportComparisonCommand.NotifyCanExecuteChanged();
         }
+    }
+
+    private void OnActionsChanged()
+    {
+        Export.ExportComparisonCommand.Cancel();
+        UpdateSummary();
     }
 
     private void UpdateSummary()

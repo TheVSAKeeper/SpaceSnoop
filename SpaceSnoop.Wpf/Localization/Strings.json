@@ -1407,6 +1407,7 @@
   "Sync.Ledger.NewerFilesTooltip": "Newer by latest modified file: left {0}, right {1}.{2}Modified files that are newer: left {3}, right {4}.",
   "Sync.Ledger.CompositionHint": "Difference breakdown ({0} files): left only {1}, right only {2}, modified {3}, conflicts {4}.{5}Folders: left only {6}, right only {7}, modified {8}, identical {9}.{5}Identical files: {10} – not shown on bar.",
   "Sync.Export.Title": "Export comparison",
+  "Sync.Export.Changed": "The comparison changed. Export it again.",
   "Sync.Export.JsonFilter": "JSON (*.json)|*.json",
   "Sync.Export.Omitted": ", omitted {0}",
   "Sync.Export.StatusSaved": "Comparison exported: {0}",
