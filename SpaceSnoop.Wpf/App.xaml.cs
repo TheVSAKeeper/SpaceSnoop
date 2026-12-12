@@ -220,18 +220,15 @@ public partial class App : Application
         var isFinalizeUpdate = e.Args.Any(static arg => string.Equals(arg, UpdateApplier.FinalizeArgument, StringComparison.OrdinalIgnoreCase));
 
         GalleryFixture? galleryFixture = null;
-        GalleryOptions? galleryOptions = null;
+        var galleryArgs = galleryIndex >= 0 ? e.Args[(galleryIndex + 1)..] : null;
         var freshProfile = false;
         string logsDirectory;
 
         try
         {
-            if (galleryIndex >= 0)
+            if (galleryArgs is not null)
             {
-                var galleryArgs = e.Args[(galleryIndex + 1)..];
                 UiLanguage.Initialize(GalleryOptions.ReadCulture(galleryArgs));
-                var directory = Path.Combine(AppStorage.DataDirectory, GalleryRunner.FolderName);
-                galleryOptions = GalleryOptions.Parse(galleryArgs, directory);
                 galleryFixture = GalleryFixtures.Create();
             }
 
@@ -248,7 +245,7 @@ public partial class App : Application
                 });
             _logger = _logging.CreateLogger<App>();
 
-            if (galleryOptions is null)
+            if (galleryFixture is null)
             {
                 if (syncIndex < 0)
                 {
@@ -282,10 +279,10 @@ public partial class App : Application
             return;
         }
 
-        if (galleryOptions is not null)
+        if (galleryFixture is not null)
         {
             SkipUpdateOnExit();
-            RunGallery(galleryOptions, galleryFixture!);
+            RunGallery(galleryArgs!, galleryFixture);
             return;
         }
 
@@ -583,12 +580,14 @@ public partial class App : Application
         }
     }
 
-    private void RunGallery(GalleryOptions options, GalleryFixture fixture)
+    private void RunGallery(string[] args, GalleryFixture fixture)
     {
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
         AppThemes.Register(typeof(App).Assembly);
         AppThemes.Packages.RegisterInstalled();
+        var directory = Path.Combine(AppStorage.DataDirectory, GalleryRunner.FolderName);
+        var options = GalleryOptions.Parse(args, directory);
 
         _ = Dispatcher.InvokeAsync(async () =>
         {
