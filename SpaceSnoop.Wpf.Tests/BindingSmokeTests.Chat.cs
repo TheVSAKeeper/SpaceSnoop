@@ -2,6 +2,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using SpaceSnoop.Wpf.Bootstrap.Storage;
 using SpaceSnoop.Wpf.ViewModels.Chat;
+using SpaceSnoop.Wpf.ViewModels.Settings;
 using SpaceSnoop.Wpf.Views.Chat;
 using System.Windows;
 using System.Windows.Controls;
@@ -11,6 +12,44 @@ namespace SpaceSnoop.Wpf.Tests;
 
 public partial class BindingSmokeTests
 {
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Завершение_поиска_CLI_показывает_следующий_шаг_в_уже_открытом_чате(bool consent)
+    {
+        using var services = App.ConfigureServices(new MemorySettings(), _logging);
+        services.GetRequiredService<AgentPreferences>().Consent = consent;
+        var page = services.GetRequiredService<ChatViewModel>();
+        var gates = page.Gates;
+        var view = new ChatStateBanner { DataContext = page };
+        using var host = VisualTestHost.Show(new Window { Content = view }, 850, 580);
+        gates.IsDetectingCli = true;
+        gates.CliInfo = new("stub", "1.0");
+        host.Settle();
+
+        var grant = Descendants<Button>(view).Single(button => ReferenceEquals(button.Command, gates.GrantConsentCommand));
+        var enable = Descendants<Button>(view).Single(button => ReferenceEquals(button.Command, gates.EnableMcpCommand));
+        var checks = 0;
+        page.SendCommand.CanExecuteChanged += (_, _) => checks++;
+
+        foreach (var detecting in new[] { false, true, false })
+        {
+            gates.IsDetectingCli = detecting;
+            host.Settle();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(grant.IsVisible, Is.EqualTo(!detecting && !consent));
+                Assert.That(enable.IsVisible, Is.EqualTo(!detecting && consent));
+                Assert.That(gates.CanChat, Is.False);
+                Assert.That(checks, Is.EqualTo(1));
+            }
+
+            checks = 0;
+        }
+
+        Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+    }
+
     [Test]
     public void Список_разговоров_создаёт_строки_по_мере_прокрутки_и_открывает_последний_разговор()
     {

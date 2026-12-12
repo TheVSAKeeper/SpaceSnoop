@@ -20,7 +20,7 @@ public sealed partial class ChatGatesViewModel : ObservableObject
     private AgentCliInfo? _cliInfo;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowCliMissingBanner), nameof(ShowShellBanner))]
+    [NotifyPropertyChangedFor(nameof(ShowCliMissingBanner), nameof(ShowConsentBanner), nameof(ShowMcpBanner), nameof(CanChat), nameof(ShowShellBanner))]
     private bool _isDetectingCli;
 
     [ObservableProperty]

@@ -143,7 +143,7 @@ public sealed partial class ChatViewModel : ObservableObject, IPageHeader
 
     private void OnGatesPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(ChatGatesViewModel.CliInfo) or nameof(ChatGatesViewModel.IsDetectingCli) or nameof(ChatGatesViewModel.CanChat))
+        if (e.PropertyName == nameof(ChatGatesViewModel.CanChat))
         {
             SendCommand.NotifyCanExecuteChanged();
         }
