@@ -39,8 +39,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\SpaceSnoop.Tests\TestAcl.cs" Link="TestAcl.cs" />
-    <Compile Include="..\SpaceSnoop.Tests\TestCulture.cs" Link="TestCulture.cs" />
+    <Compile Include="..\SpaceSnoop.Tests\Infrastructure\TestAcl.cs" Link="Infrastructure\TestAcl.cs" />
+    <Compile Include="..\SpaceSnoop.Tests\Infrastructure\TestCulture.cs" Link="Infrastructure\TestCulture.cs" />
   </ItemGroup>
 
   <ItemGroup>

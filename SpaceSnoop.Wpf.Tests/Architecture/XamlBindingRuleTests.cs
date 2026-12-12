@@ -1,5 +1,4 @@
 ﻿using KeepShell.Testing.Rules;
-using System.Runtime.CompilerServices;
 
 namespace SpaceSnoop.Wpf.Tests;
 
@@ -59,11 +58,6 @@ public class XamlBindingRuleTests
 
     private static string Frontend()
     {
-        return Path.Combine(RepositoryRoot(), "SpaceSnoop.Wpf");
-    }
-
-    private static string RepositoryRoot([CallerFilePath] string caller = "")
-    {
-        return Path.GetFullPath(Path.Combine(Path.GetDirectoryName(caller)!, ".."));
+        return Path.Combine(RepositoryPaths.Root, "SpaceSnoop.Wpf");
     }
 }

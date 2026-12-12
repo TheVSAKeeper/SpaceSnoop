@@ -1,5 +1,4 @@
 ﻿using KeepShell.Testing.Rules;
-using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 
 namespace SpaceSnoop.Wpf.Tests;
@@ -35,8 +34,8 @@ public class ArchitectureRuleTests
     [Test]
     public void Модели_не_зовут_платформу_мимо_шлюзов()
     {
-        var models = Path.Combine(RepositoryRoot(), "SpaceSnoop.Wpf", "ViewModels");
-        var offenders = PlatformCallRule.Check(ProjectFiles.Enumerate(models, "*.cs"), RepositoryRoot());
+        var models = Path.Combine(RepositoryPaths.Root, "SpaceSnoop.Wpf", "ViewModels");
+        var offenders = PlatformCallRule.Check(ProjectFiles.Enumerate(models, "*.cs"), RepositoryPaths.Root);
 
         Assert.That(
             offenders,
@@ -51,7 +50,7 @@ public class ArchitectureRuleTests
         var offenders = ThresholdFiles()
             .Select(static path => (Path: path, Lines: File.ReadAllLines(path).Length))
             .Where(static file => file.Lines > ThresholdLines)
-            .Select(file => $"{Path.GetRelativePath(RepositoryRoot(), file.Path)} – {file.Lines}")
+            .Select(file => $"{Path.GetRelativePath(RepositoryPaths.Root, file.Path)} – {file.Lines}")
             .ToList();
 
         Assert.That(
@@ -64,7 +63,7 @@ public class ArchitectureRuleTests
     [Test]
     public void Протокол_MCP_не_использует_каталог_переводов()
     {
-        var mcp = Path.Combine(RepositoryRoot(), "SpaceSnoop.Wpf", "Mcp");
+        var mcp = Path.Combine(RepositoryPaths.Root, "SpaceSnoop.Wpf", "Mcp");
         var offenders = new List<string>();
         foreach (var file in ProjectFiles.Enumerate(mcp, "*.cs"))
         {
@@ -97,7 +96,7 @@ public class ArchitectureRuleTests
     {
         var offenders = BuildFilesOf("SpaceSnoop.Wpf")
             .Where(static path => File.ReadAllText(path).Contains("SpaceSnoop.csproj", StringComparison.Ordinal))
-            .Select(path => Path.GetRelativePath(RepositoryRoot(), path))
+            .Select(path => Path.GetRelativePath(RepositoryPaths.Root, path))
             .ToList();
 
         Assert.That(
@@ -109,7 +108,7 @@ public class ArchitectureRuleTests
 
     private static IEnumerable<string> ThresholdFiles()
     {
-        var frontend = Path.Combine(RepositoryRoot(), "SpaceSnoop.Wpf");
+        var frontend = Path.Combine(RepositoryPaths.Root, "SpaceSnoop.Wpf");
 
         return Directory.EnumerateFiles(Path.Combine(frontend, "ViewModels"), "*.cs", SearchOption.AllDirectories)
             .Concat(Directory.EnumerateFiles(Path.Combine(frontend, "Mcp"), "*.cs", SearchOption.AllDirectories))
@@ -120,7 +119,7 @@ public class ArchitectureRuleTests
 
     private static IEnumerable<string> BuildFilesOf(string project)
     {
-        var root = RepositoryRoot();
+        var root = RepositoryPaths.Root;
 
         string[] candidates =
         [
@@ -136,7 +135,7 @@ public class ArchitectureRuleTests
 
     private static IEnumerable<string> SourceFiles()
     {
-        var root = RepositoryRoot();
+        var root = RepositoryPaths.Root;
 
         return Directory.EnumerateDirectories(root, "SpaceSnoop.*")
             .Where(static path => !path.EndsWith(".Tests", StringComparison.Ordinal))
@@ -158,7 +157,7 @@ public class ArchitectureRuleTests
 
     private static IEnumerable<string> Matches(string file, Regex[] patterns)
     {
-        var relative = Path.GetRelativePath(RepositoryRoot(), file);
+        var relative = Path.GetRelativePath(RepositoryPaths.Root, file);
         var lines = File.ReadAllLines(file);
 
         for (var index = 0; index < lines.Length; index++)
@@ -170,10 +169,5 @@ public class ArchitectureRuleTests
                 yield return $"{relative}:{index + 1} – {line.Trim()}";
             }
         }
-    }
-
-    private static string RepositoryRoot([CallerFilePath] string caller = "")
-    {
-        return Path.GetFullPath(Path.Combine(Path.GetDirectoryName(caller)!, ".."));
     }
 }

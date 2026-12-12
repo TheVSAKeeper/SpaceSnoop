@@ -14,7 +14,6 @@ using SpaceSnoop.Wpf.ViewModels.Scan;
 using SpaceSnoop.Wpf.ViewModels.Settings;
 using SpaceSnoop.Wpf.ViewModels.Sync;
 using System.IO.Compression;
-using System.Runtime.CompilerServices;
 using System.Xml.Linq;
 
 namespace SpaceSnoop.Wpf.Tests;
@@ -534,9 +533,9 @@ public class SettingsResetTests
         }
     }
 
-    private static string SettingsDirectory([CallerFilePath] string caller = "")
+    private static string SettingsDirectory()
     {
-        return Path.GetFullPath(Path.Combine(Path.GetDirectoryName(caller)!, "..", "SpaceSnoop.Wpf", "Views", "Settings"));
+        return Path.Combine(RepositoryPaths.Root, "SpaceSnoop.Wpf", "Views", "Settings");
     }
 
     private static void SeedEverything(ISettingsStore store)
