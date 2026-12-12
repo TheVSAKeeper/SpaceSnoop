@@ -136,15 +136,25 @@ public partial class ScanStructurePanel : UserControl
 
     private void OnTreeSelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
-        if (!_suppressTreeSelectionChange
-            && DataContext is ScanViewModel { IsRefreshingVisibility: false, IsUpdatingSelection: false } vm)
+        if (_suppressTreeSelectionChange || DataContext is not ScanViewModel { IsRefreshingVisibility: false } vm)
         {
-            var next = e.NewValue as ScanNodeViewModel;
+            return;
+        }
 
-            if (!ReferenceEquals(next, vm.SelectedNode))
+        var next = e.NewValue as ScanNodeViewModel;
+        if (vm.IsUpdatingSelection)
+        {
+            if (next is { IsPrimarySelected: false } && FindContainer(Tree, next) is { } fallback)
             {
-                vm.SelectSingle(next);
+                fallback.SetCurrentValue(TreeViewItem.IsSelectedProperty, false);
             }
+
+            return;
+        }
+
+        if (!ReferenceEquals(next, vm.SelectedNode))
+        {
+            vm.SelectSingle(next);
         }
     }
 

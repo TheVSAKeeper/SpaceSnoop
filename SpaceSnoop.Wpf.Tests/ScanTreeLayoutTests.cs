@@ -245,6 +245,114 @@ public class ScanTreeLayoutTests
         Assert.That(directories.Select(directory => directory.Reads), Is.All.EqualTo(3));
     }
 
+    [TestCase(12)]
+    [TestCase(256)]
+    public void Изменение_порядка_на_странице_сохраняет_выбранный_файл_и_пометку(int count)
+    {
+        var oldDirection = _scan.Sort.Invert;
+        try
+        {
+            var root = Build(count);
+            var node = _factory.CreateRoot(root, _scan.Sort.State, null);
+            _scan.Roots.Add(node);
+            node.IsExpanded = true;
+            var branch = node.Children.Single();
+            branch.IsExpanded = true;
+            _host.Settle();
+            var file = branch.Children.TakeWhile(child => child.Space!.TotalSize == branch.Children[0].Space!.TotalSize).Last();
+            Descendants<TreeViewItem>(_tree).Single(item => ReferenceEquals(item.DataContext, file)).IsSelected = true;
+            file.MarkDeletedCommand.Execute(null);
+            var resets = 0;
+            branch.Children.CollectionChanged += (_, _) => ++resets;
+            VisualTestHost.Run(async () =>
+            {
+                _scan.Sort.Invert = !oldDirection;
+                await _scan.PendingSort;
+            });
+            _host.Settle();
+            Assert.That(_tree.SelectedItem, Is.Null.Or.SameAs(file));
+            Descendants<ScrollViewer>(_tree).First().ScrollToEnd();
+            _host.Settle();
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(resets, Is.EqualTo(1));
+                Assert.That(branch.Children[^1], Is.SameAs(file));
+                Assert.That(_scan.SelectedNode, Is.SameAs(file));
+                Assert.That(_scan.SelectedNodes, Is.EqualTo(new[] { file }));
+                Assert.That(_tree.SelectedItem, Is.SameAs(file));
+                Assert.That(file.IsMarkedDeleted, Is.True);
+            }
+        }
+        finally
+        {
+            _scan.Roots.Clear();
+            _scan.Sort.Invert = oldDirection;
+            _host.Settle();
+        }
+    }
+
+    [Test]
+    public void Быстрые_смены_сортировки_применяют_последний_порядок_к_актуальному_дереву()
+    {
+        var oldField = _scan.Sort.SelectedOption;
+        var oldDirection = _scan.Sort.Invert;
+        try
+        {
+            var root = _factory.CreateRoot(Build(2_000), _scan.Sort.State, null);
+            _scan.Roots.Add(root);
+            root.IsExpanded = true;
+            root.Children.Single().IsExpanded = true;
+            _host.Settle();
+            var replacement = _factory.CreateRoot(Build(12), _scan.Sort.State, null);
+            replacement.IsExpanded = true;
+            var branch = replacement.Children.Single();
+            branch.IsExpanded = true;
+            var thread = Environment.CurrentManagedThreadId;
+            var threads = new List<int>();
+            branch.Children.CollectionChanged += (_, _) => threads.Add(Environment.CurrentManagedThreadId);
+            VisualTestHost.Run(async () =>
+            {
+                _scan.Sort.SelectedOption = _scan.Sort.Options.Single(option => option.Field == ScanSortField.Name);
+                _scan.Roots[0] = replacement;
+                _scan.Sort.SelectedOption = _scan.Sort.Options.Single(option => option.Field == ScanSortField.Size);
+                _scan.Sort.Invert = false;
+                await _scan.PendingSort;
+            });
+            _host.Settle();
+            Assert.That(_scan.Roots.Single(), Is.SameAs(replacement));
+            Assert.That(branch.Children.Select(child => child.Weight), Is.Ordered);
+            Assert.That(threads, Is.Not.Empty.And.All.EqualTo(thread));
+        }
+        finally
+        {
+            _scan.Roots.Clear();
+            _scan.Sort.SelectedOption = oldField;
+            _scan.Sort.Invert = oldDirection;
+            _host.Settle();
+        }
+    }
+
+    [Test]
+    public void Подготовленная_сортировка_не_возвращает_заменённый_корень_или_изменённое_содержимое()
+    {
+        var sort = new ScanSortState();
+        var root = _factory.CreateRoot(Build(16), sort, null);
+        root.IsExpanded = true;
+        var branch = root.Children.Single();
+        branch.IsExpanded = true;
+        sort.Invert = false;
+        var order = new ScanTreeOrder([root]);
+        order.Sort();
+
+        var replacement = _factory.CreateRoot(Build(4), sort, null);
+        Assert.That(order.TryApply([replacement]), Is.False);
+        var first = branch.Children[0];
+        branch.Children.RemoveAt(0);
+        Assert.That(order.TryApply([root]), Is.False);
+        Assert.That(branch.Children, Does.Not.Contain(first));
+        Assert.That(branch.Children.Select(child => child.Weight), Is.Ordered.Descending);
+    }
+
     [Test]
     public void Программный_переход_между_выделенными_узлами_не_возвращает_промежуточный_выбор_в_модель()
     {

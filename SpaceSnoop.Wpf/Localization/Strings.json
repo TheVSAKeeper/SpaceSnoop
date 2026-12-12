@@ -1056,6 +1056,7 @@
   "Scan.Sort.ByCreationDate": "By creation date",
   "Scan.Sort.ByLastAccess": "By last access time",
   "Scan.Sort.ByFileCount": "By file count",
+  "Scan.Sort.Failed": "Couldn’t sort the results. Select the sort order again.",
   "Scan.Preferences.ParallelismHint": "How many folders to read simultaneously: extra threads can increase load without speeding up traversal.",
   "Scan.Preferences.ParallelismDetails": "Default is {0} threads, maximum is {1} on {2} logical processors. At high thread counts speed can plateau while CPU load keeps growing. Manually saved thread count is preserved; a separate throttle mode is available for slower media.",
   "Scan.Treemap.Truncated": "Showing largest {0} of {1}",

@@ -392,14 +392,6 @@ public sealed partial class ScanViewModel : ObservableObject, IPageHeader, IPage
         }
     }
 
-    private void ResortRoots()
-    {
-        foreach (var root in Roots)
-        {
-            root.Resort();
-        }
-    }
-
     private void LoadSettings()
     {
         _suppressPersist = true;

@@ -310,17 +310,21 @@ public sealed partial class ScanNodeViewModel : ObservableObject
 
     public void Resort()
     {
+        var order = new ScanTreeOrder([this]);
+        order.Sort();
+        order.TryApply([this]);
+    }
+
+    internal void CaptureOrder(ScanTreeOrder order)
+    {
         if (!_loaded || _sort is null)
         {
             return;
         }
 
-        var current = Children.ToArray();
-        var ordered = _sort.CaptureOrder(current, static child => child.Space!).ToArray();
-        if (!current.AsSpan().SequenceEqual(ordered))
+        if (Children.Count > 1)
         {
-            Children.ReplaceAll(ordered);
-            _previewTiles = null;
+            order.Include(this, _sort);
         }
 
         foreach (var child in Children)
@@ -330,8 +334,14 @@ public sealed partial class ScanNodeViewModel : ObservableObject
                 break;
             }
 
-            child.Resort();
+            child.CaptureOrder(order);
         }
+    }
+
+    internal void ApplyOrder(ScanNodeViewModel[] ordered)
+    {
+        Children.ReplaceAll(ordered);
+        _previewTiles = null;
     }
 
     internal long VisibleSize(SpaceBase space)

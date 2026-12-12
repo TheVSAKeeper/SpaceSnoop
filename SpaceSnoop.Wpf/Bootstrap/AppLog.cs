@@ -20,6 +20,9 @@ internal static partial class AppLog
     [LoggerMessage(EventId = 1003, Level = LogLevel.Error, Message = "Scan failed: {Path}")]
     public static partial void ScanFailed(this ILogger logger, Exception exception, string path);
 
+    [LoggerMessage(EventId = 1024, Level = LogLevel.Error, Message = "Failed to sort scan results")]
+    public static partial void ScanSortFailed(this ILogger logger, Exception exception);
+
     [LoggerMessage(EventId = 1004, Level = LogLevel.Debug, Message = "Deletion requested, but no items are marked")]
     public static partial void NothingMarkedForDeletion(this ILogger logger);
 
