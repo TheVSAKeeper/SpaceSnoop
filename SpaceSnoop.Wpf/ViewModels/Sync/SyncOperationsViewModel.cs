@@ -30,7 +30,7 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(ResolveAllSkipCommand))]
     private bool _hasPending;
 
-    internal event Action<SyncComparisonChange>? ComparisonChanged;
+    internal event Action<SyncComparisonChange, SyncComparisonSummary?>? ComparisonChanged;
 
     internal event Action<SyncProfileRun>? ProfileRunCompleted;
 
@@ -228,7 +228,12 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
                 _logger.CompareStarted(left, right);
 
                 var compared = _compare.Execute(request, token, progress);
-                return new ComparePreparation(compared, SyncRowsProjector.BuildDirSizeCache(compared.Root));
+                return new ComparePreparation(
+                    compared,
+                    SyncRowsProjector.BuildDirSizeCache(compared.Root),
+                    SyncComparisonSummary.Capture(compared),
+                    compared.IncompleteDirectories(),
+                    compared.SkippedLinks());
             },
             external: external,
             formatError: ex => FormatUncError(ex, left, right));
@@ -263,9 +268,11 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
             return;
         }
 
-        if (request.Mode != _setup.CurrentMode || request.Mirror != _setup.Mirror || request.Winner != _setup.CurrentWinner)
+        var summary = prepared.Summary;
+        var modeChanged = request.Mode != _setup.CurrentMode || request.Mirror != _setup.Mirror || request.Winner != _setup.CurrentWinner;
+        if (modeChanged && prepared.Result.ApplyModeAndCheckStatusChanges(_setup.CurrentMode, _setup.Mirror, _setup.CurrentWinner))
         {
-            prepared.Result.ApplyMode(_setup.CurrentMode, _setup.Mirror, _setup.CurrentWinner);
+            summary = SyncComparisonSummary.Capture(prepared.Result);
         }
 
         Result = prepared.Result;
@@ -274,9 +281,9 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
         Outcomes = [];
         HashesCompared = false;
         ApplyPlanState(_planState.AfterComparison());
-        RaiseComparisonChanged(SyncComparisonChange.Reloaded);
-        var unreadable = Result.IncompleteDirectories();
-        var incomplete = SyncPlanNarrative.DescribeIncomplete(Result);
+        RaiseComparisonChanged(SyncComparisonChange.Reloaded, summary);
+        var unreadable = prepared.Unreadable;
+        var incomplete = SyncPlanNarrative.DescribeIncomplete(unreadable);
         Report(Strings.Format_Sync_Op_CompareFinished(stopwatch.Elapsed.TotalSeconds.ToString("F2"), incomplete is null ? string.Empty : $". {incomplete}"));
 
         if (incomplete is not null)
@@ -285,10 +292,10 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
             _notifier.Notify(incomplete, StatusSeverity.Warning);
         }
 
-        ReportSkippedLinks(Result);
+        ReportSkippedLinks(prepared.SkippedLinks);
 
         _logger.CompareFinished(_ledger.Total, (long)stopwatch.Elapsed.TotalMilliseconds);
-        RaiseProfileRun(Result, null, (long)stopwatch.Elapsed.TotalMilliseconds);
+        RaiseProfileRun(Result, null, (long)stopwatch.Elapsed.TotalMilliseconds, summary: summary);
 
         var compared = Result;
 
@@ -301,10 +308,8 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
         }
     }
 
-    private void ReportSkippedLinks(ComparisonResult result)
+    private void ReportSkippedLinks(IReadOnlyList<string> paths)
     {
-        var paths = result.SkippedLinks();
-
         if (paths.Count == 0)
         {
             return;
@@ -414,17 +419,22 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
         _session.StatusCaption = Strings.Format_Sync_Op_ResolvedCount(count);
     }
 
-    private void RaiseProfileRun(ComparisonResult? comparison, SyncReport? report, long elapsedMs, SyncVerifyState verify = SyncVerifyState.None)
+    private void RaiseProfileRun(
+        ComparisonResult? comparison,
+        SyncReport? report,
+        long elapsedMs,
+        SyncVerifyState verify = SyncVerifyState.None,
+        SyncComparisonSummary? summary = null)
     {
         if (_setup.ActiveProfileId is { } id)
         {
-            ProfileRunCompleted?.Invoke(new(id, comparison, report, elapsedMs, verify));
+            ProfileRunCompleted?.Invoke(new(id, comparison, report, elapsedMs, verify) { Summary = summary });
         }
     }
 
-    private void RaiseComparisonChanged(SyncComparisonChange change)
+    private void RaiseComparisonChanged(SyncComparisonChange change, SyncComparisonSummary? summary = null)
     {
-        ComparisonChanged?.Invoke(change);
+        ComparisonChanged?.Invoke(change, summary);
     }
 
     private void ApplyPlanState(SyncPlanFreshnessState state)
@@ -446,7 +456,12 @@ public sealed partial class SyncOperationsViewModel : ObservableObject
         DiscardComparisonIfInputChanged();
     }
 
-    private sealed record ComparePreparation(ComparisonResult Result, Dictionary<DirectoryComparison, (long Left, long Right)> Sizes);
+    private sealed record ComparePreparation(
+        ComparisonResult Result,
+        Dictionary<DirectoryComparison, (long Left, long Right)> Sizes,
+        SyncComparisonSummary Summary,
+        IReadOnlyList<string> Unreadable,
+        IReadOnlyList<string> SkippedLinks);
 
     private sealed record CompareRefused(string Text);
 }

@@ -57,6 +57,49 @@ public class SyncStaleResultTests
         Assert.That(logAfterStaleLoad, Is.Zero);
     }
 
+    [TestCase(false, ComparisonStatus.Modified)]
+    [TestCase(true, ComparisonStatus.Conflict)]
+    public async Task Профиль_и_сводка_получают_итоговые_статусы_после_сравнения(bool changeMode, ComparisonStatus expected)
+    {
+        var stamp = new DateTime(2026, 1, 21, 12, 0, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(Path.Combine(_left, "a.txt"), stamp);
+        File.SetLastWriteTimeUtc(Path.Combine(_right, "a.txt"), stamp);
+        var page = CreatePage();
+        var automation = (ISyncAutomation)page;
+        page.ApplyProfile(new() { Id = "checked", Left = _left, Right = _right });
+        SyncProfileRun? completed = null;
+        page.ProfileRunCompleted += run => completed = run;
+
+        if (changeMode)
+        {
+            page.Session.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(SyncSessionViewModel.IsBusy) && page.Session.IsBusy)
+                {
+                    automation.Mode = SyncMode.Bidirectional;
+                }
+            };
+        }
+
+        await automation.CompareFromAutomationAsync(CancellationToken.None);
+        await page.Rows.PendingRebuild;
+        Assert.That(completed?.Summary, Is.Not.Null);
+        var comparison = completed!.Comparison!;
+        var summary = completed.Summary!;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(completed.ProfileId, Is.EqualTo("checked"));
+            Assert.That(summary.Files[expected], Is.EqualTo(1));
+            Assert.That(summary.Files, Is.EquivalentTo(comparison.GetStatistics()));
+            Assert.That(summary.Directories, Is.EquivalentTo(comparison.GetDirectoryStatistics()));
+            Assert.That(summary.Freshness, Is.EqualTo(SyncFreshness.Compute(comparison.Root)));
+            Assert.That(page.Ledger.ConflictCount, Is.EqualTo(summary.Files[ComparisonStatus.Conflict]));
+            Assert.That(page.Ledger.ModifiedCount, Is.EqualTo(summary.Files[ComparisonStatus.Modified]));
+            Assert.That(page.Rows.Rows.Single().Status, Is.EqualTo(expected));
+        }
+    }
+
     [Test]
     public async Task Перенос_сравнения_сбрасывает_отчёт_прежней_синхронизации()
     {

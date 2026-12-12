@@ -286,21 +286,22 @@ public sealed partial class OverviewBatchViewModel : ObservableObject
             async rowToken =>
             {
                 var request = BuildCompareRequest(row.Profile);
-                var result = await Task.Run(() => _compare.Execute(request, rowToken), rowToken);
+                var (result, summary, links) = await Task.Run(() =>
+                {
+                    var comparison = _compare.Execute(request, rowToken);
+                    return (comparison, SyncComparisonSummary.Capture(comparison), comparison.SkippedLinks());
+                }, rowToken);
 
                 stopwatch.Stop();
 
-                if (result.SkippedLinks() is { Count: > 0 } links)
+                if (links.Count > 0)
                 {
                     _logger.CompareLinksSkipped(links.Count, links[0]);
                 }
 
-                row.ApplyStatistics(result.GetStatistics(), result.GetDirectoryStatistics());
-                row.ApplyFreshness(SyncFreshness.Compute(result.Root));
                 row.ElapsedMs = (long)stopwatch.Elapsed.TotalMilliseconds;
                 row.Error = null;
-                row.Comparison = result;
-                row.Status = OverviewRunStatus.Compared;
+                row.ApplyComparison(result, summary);
             });
     }
 

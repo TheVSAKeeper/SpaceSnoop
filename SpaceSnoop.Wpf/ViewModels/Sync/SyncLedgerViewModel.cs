@@ -144,7 +144,7 @@ public sealed class SyncLedgerViewModel : ObservableObject
         OnPropertyChanged(nameof(SyncCommandHint));
     }
 
-    internal void Update(ComparisonResult? result, bool hashesCompared)
+    internal void Update(ComparisonResult? result, bool hashesCompared, SyncComparisonSummary? summary = null)
     {
         _result = result;
         _hashesCompared = hashesCompared;
@@ -158,12 +158,11 @@ public sealed class SyncLedgerViewModel : ObservableObject
         }
         else
         {
-            var stats = result.GetStatistics();
-
-            _stats = stats;
-            _dirStats = result.GetDirectoryStatistics();
-            _freshness = SyncFreshness.Compute(result.Root);
-            Total = stats.Values.Sum();
+            summary ??= SyncComparisonSummary.Capture(result);
+            _stats = summary.Files;
+            _dirStats = summary.Directories;
+            _freshness = summary.Freshness;
+            Total = _stats.Values.Sum();
         }
 
         UpdatePlan();
@@ -343,7 +342,7 @@ public sealed class SyncLedgerViewModel : ObservableObject
 
     private static string? BuildSyncWarning(ComparisonResult current, int deletes, bool permanentNetwork)
     {
-        var incomplete = SyncPlanNarrative.DescribeIncomplete(current);
+        var incomplete = SyncPlanNarrative.DescribeIncomplete(current.IncompleteDirectories());
         var links = current.SkippedLinks() is { Count: > 0 } skipped ? SyncPlanNarrative.DescribeSkippedLinks(skipped) : null;
         var recency = deletes > 0 ? SyncPlanNarrative.DescribeDeletionRecency(current) : null;
         var network = permanentNetwork ? SyncPlanNarrative.NetworkDeleteWarning : null;

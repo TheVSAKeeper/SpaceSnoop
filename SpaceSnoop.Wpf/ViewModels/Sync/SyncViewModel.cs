@@ -165,14 +165,14 @@ public sealed partial class SyncViewModel : ObservableObject, IPageHeader, IPage
         ProfileRunCompleted?.Invoke(run);
     }
 
-    private void OnComparisonChanged(SyncComparisonChange change)
+    private void OnComparisonChanged(SyncComparisonChange change, SyncComparisonSummary? summary)
     {
         Export.ExportComparisonCommand.Cancel();
         switch (change)
         {
             case SyncComparisonChange.Reloaded:
                 Rows.Update(Operations.Result, Operations.Outcomes, Operations.DirSizeCache, true);
-                UpdateSummary();
+                UpdateSummary(summary);
                 break;
 
             case SyncComparisonChange.Recomputed:
@@ -237,9 +237,9 @@ public sealed partial class SyncViewModel : ObservableObject, IPageHeader, IPage
         Ledger.RefreshActions();
     }
 
-    private void UpdateSummary()
+    private void UpdateSummary(SyncComparisonSummary? summary = null)
     {
-        Ledger.Update(Operations.Result, Operations.HashesCompared);
+        Ledger.Update(Operations.Result, Operations.HashesCompared, summary);
 
         UpdateSummaryText();
     }

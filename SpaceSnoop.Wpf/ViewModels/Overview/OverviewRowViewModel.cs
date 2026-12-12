@@ -276,6 +276,14 @@ public sealed partial class OverviewRowViewModel : ObservableObject
         _persist = persist;
     }
 
+    internal void ApplyComparison(ComparisonResult comparison, SyncComparisonSummary summary)
+    {
+        ApplyStatistics(summary.Files, summary.Directories);
+        ApplyFreshness(summary.Freshness);
+        Comparison = comparison;
+        Status = OverviewRunStatus.Compared;
+    }
+
     public void ApplyStatistics(IReadOnlyDictionary<ComparisonStatus, int> files, IReadOnlyDictionary<ComparisonStatus, int> directories)
     {
         LeftOnlyCount = files.GetValueOrDefault(ComparisonStatus.LeftOnly);

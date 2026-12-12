@@ -192,10 +192,8 @@ internal static partial class SyncPlanNarrative
             : null;
     }
 
-    internal static string? DescribeIncomplete(ComparisonResult result)
+    internal static string? DescribeIncomplete(IReadOnlyList<string> paths)
     {
-        var paths = result.IncompleteDirectories();
-
         if (paths.Count == 0)
         {
             return null;

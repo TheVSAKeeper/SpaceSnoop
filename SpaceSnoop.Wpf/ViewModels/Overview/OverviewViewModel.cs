@@ -71,10 +71,7 @@ public sealed partial class OverviewViewModel : ObservableObject, IPageHeader, I
         }
         else if (run.Comparison is { } comparison)
         {
-            row.ApplyStatistics(comparison.GetStatistics(), comparison.GetDirectoryStatistics());
-            row.ApplyFreshness(SyncFreshness.Compute(comparison.Root));
-            row.Comparison = comparison;
-            row.Status = OverviewRunStatus.Compared;
+            row.ApplyComparison(comparison, run.Summary ?? SyncComparisonSummary.Capture(comparison));
         }
 
         Rows.RefreshView();
