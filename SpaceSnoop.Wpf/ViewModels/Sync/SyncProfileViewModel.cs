@@ -13,14 +13,14 @@ public sealed partial class SyncProfileViewModel : ObservableObject
     private string _name;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Summary))]
+    [NotifyPropertyChangedFor(nameof(Paths))]
     [NotifyPropertyChangedFor(nameof(MirrorTargetWithoutRecycleBin))]
     [NotifyPropertyChangedFor(nameof(MirrorWarningText))]
     [NotifyPropertyChangedFor(nameof(CanAllowPermanentNetworkDelete), nameof(AllowPermanentNetworkDelete))]
     private string _leftPath;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Summary))]
+    [NotifyPropertyChangedFor(nameof(Paths))]
     [NotifyPropertyChangedFor(nameof(MirrorTargetWithoutRecycleBin))]
     [NotifyPropertyChangedFor(nameof(MirrorWarningText))]
     [NotifyPropertyChangedFor(nameof(CanAllowPermanentNetworkDelete), nameof(AllowPermanentNetworkDelete))]
@@ -30,7 +30,7 @@ public sealed partial class SyncProfileViewModel : ObservableObject
     private string _exclusions;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Summary))]
+    [NotifyPropertyChangedFor(nameof(Paths))]
     [NotifyPropertyChangedFor(nameof(MirrorApplicable))]
     [NotifyPropertyChangedFor(nameof(MirrorWarning))]
     [NotifyPropertyChangedFor(nameof(MirrorTargetWithoutRecycleBin))]
@@ -138,25 +138,7 @@ public sealed partial class SyncProfileViewModel : ObservableObject
     public PackIconLucideKind StatusIconKind =>
         Enabled && IsScheduled && OsEnabled ? PackIconLucideKind.CalendarCheck : PackIconLucideKind.CalendarOff;
 
-    public string Summary
-    {
-        get
-        {
-            if (string.IsNullOrWhiteSpace(LeftPath) || string.IsNullOrWhiteSpace(RightPath))
-            {
-                return Strings.Schedule_Profile_NoFolders;
-            }
-
-            var arrow = SelectedModeIndex switch
-            {
-                1 => "←",
-                2 => "↔",
-                _ => "→",
-            };
-
-            return $"{LeftPath}   {arrow}   {RightPath}";
-        }
-    }
+    public ProfilePathPair Paths => new(LeftPath, RightPath, SelectedModeIndex);
 
     public string ScheduleSummary => SelectedIntervalIndex switch
     {

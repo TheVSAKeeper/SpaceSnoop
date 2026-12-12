@@ -72,15 +72,12 @@
         <ItemsControl.ItemsSource>
             <CompositeCollection>
                 <StackPanel VirtualizingPanel.IsContainerVirtualizable="False">
-                    <Border Style="{StaticResource Card.Inset}"
-                            Margin="0,0,0,10">
-                        <StackPanel>
-                            <TextBlock Text="{x:Static l:Strings.Schedule_HowItWorks}"
-                                       Style="{StaticResource Form.SectionTitle}" />
-                            <TextBlock Text="{x:Static l:Strings.Schedule_HowItWorksBody}"
-                                       Style="{StaticResource Form.Hint}" />
-                        </StackPanel>
-                    </Border>
+                    <Expander Header="{x:Static l:Strings.Schedule_HowItWorks}"
+                              Style="{StaticResource Expander.Section}"
+                              Margin="0,0,0,4">
+                        <TextBlock Text="{x:Static l:Strings.Schedule_HowItWorksBody}"
+                                   Style="{StaticResource Form.Hint}" />
+                    </Expander>
 
                     <keepshell:StretchWrapPanel Margin="0,4,0,4"
                                                 ItemWidth="160">
@@ -96,6 +93,7 @@
                                    VerticalAlignment="Center">
                             <Button Style="{StaticResource Button.Ghost}"
                                     Command="{Binding Bulk.SelectAllCommand}"
+                                    AutomationProperties.Name="{x:Static l:Strings.Schedule_SelectAll}"
                                     MinHeight="{DynamicResource Control.Height.Default}"
                                     Padding="14,6"
                                     Margin="0,0,8,4"
@@ -105,13 +103,15 @@
                                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.CheckCheck}"
                                                       Width="14"
                                                       Height="14"
-                                                      VerticalAlignment="Center"
-                                                      Margin="0,0,6,0" />
-                                    <TextBlock Text="{x:Static l:Strings.Schedule_SelectAll}" />
+                                                      VerticalAlignment="Center" />
+                                    <TextBlock Text="{x:Static l:Strings.Schedule_SelectAll}"
+                                               Style="{StaticResource Profile.ActionCaption}" />
                                 </StackPanel>
                             </Button>
                             <Button Style="{StaticResource Button.Ghost}"
                                     Command="{Binding CreateBatchCommand}"
+                                    ToolTip="{x:Static l:Strings.Schedule_CreateBatch}"
+                                    AutomationProperties.Name="{x:Static l:Strings.Schedule_CreateBatch}"
                                     MinHeight="{DynamicResource Control.Height.Default}"
                                     Padding="14,6"
                                     Margin="0,0,8,4">
@@ -119,13 +119,14 @@
                                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.CopyPlus}"
                                                       Width="14"
                                                       Height="14"
-                                                      VerticalAlignment="Center"
-                                                      Margin="0,0,6,0" />
-                                    <TextBlock Text="{x:Static l:Strings.Schedule_CreateBatch}" />
+                                                      VerticalAlignment="Center" />
+                                    <TextBlock Text="{x:Static l:Strings.Schedule_CreateBatch}"
+                                               Style="{StaticResource Profile.ActionCaption}" />
                                 </StackPanel>
                             </Button>
                             <Button Style="{StaticResource Button.Primary}"
                                     Command="{Binding AddProfileCommand}"
+                                    AutomationProperties.Name="{x:Static l:Strings.Schedule_AddProfile}"
                                     MinHeight="{DynamicResource Control.Height.Default}"
                                     Padding="14,6"
                                     Margin="0,0,0,4">

@@ -3,11 +3,13 @@ using KeepShell.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using SpaceSnoop.Wpf.Bootstrap.Schedule;
 using SpaceSnoop.Wpf.Bootstrap.Storage;
+using SpaceSnoop.Wpf.ViewModels;
 using SpaceSnoop.Wpf.ViewModels.Overview;
 using SpaceSnoop.Wpf.ViewModels.Schedule;
 using SpaceSnoop.Wpf.ViewModels.Sync;
 using SpaceSnoop.Wpf.Views.Overview;
 using SpaceSnoop.Wpf.Views.Schedule;
+using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -16,6 +18,53 @@ namespace SpaceSnoop.Wpf.Tests;
 
 public partial class BindingSmokeTests
 {
+    [TestCase(1.0, "Работа")]
+    [TestCase(1.6, "Работа")]
+    [TestCase(1.6, "Ежедневные резервные копии документов отдела разработки и тестирования проектов")]
+    public void Первый_профиль_целиком_виден_в_расписании_и_обзоре(double scale, string name)
+    {
+        var settings = new MemorySettings();
+        var profile = new SyncProfile
+        {
+            Id = "docs",
+            Name = name,
+            Left = @"C:\Projects\SpaceSnoop\Документы\Каталог для обмена\Исходные файлы",
+            Right = @"\\files\archive\Проекты\Резервные копии\Рабочие материалы\Документы",
+        };
+        SyncProfileStore.Save(settings, [profile]);
+        var schedule = ActivatorUtilities.CreateInstance<ScheduleViewModel>(_services, settings, new FakeScheduleRunner());
+        var overview = ActivatorUtilities.CreateInstance<OverviewViewModel>(_services, settings);
+        var preferences = _services.GetRequiredService<ShellPreferences>();
+        var previous = preferences.FontScale;
+        try
+        {
+            preferences.FontScale = scale;
+            var scheduleView = new ScheduleView { Width = 618, Height = 448 };
+            var overviewView = new OverviewView { Width = 618, Height = 448, DataContext = overview };
+            using var host = VisualTestHost.Show(new() { Content = scheduleView }, 880, 600);
+            scheduleView.DataContext = schedule;
+            host.Settle();
+            var card = Descendant<ScheduleProfileCard>(scheduleView)!;
+            var profileBottom = card.TranslatePoint(new(0, card.ActualHeight), scheduleView).Y;
+            var rightEdge = Descendants<Button>(card).Where(b => b.IsVisible).Max(b => b.TranslatePoint(new(b.ActualWidth, 0), card).X);
+
+            host.Window.Content = overviewView;
+            host.Settle();
+            var row = Descendant<OverviewRow>(overviewView)!;
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(profileBottom, Is.LessThanOrEqualTo(scheduleView.Height));
+                Assert.That(rightEdge, Is.LessThanOrEqualTo(card.ActualWidth));
+                Assert.That(row.TranslatePoint(new(0, row.ActualHeight), overviewView).Y, Is.LessThanOrEqualTo(overviewView.Height));
+                Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+            }
+        }
+        finally
+        {
+            preferences.FontScale = previous;
+        }
+    }
+
     [Test]
     public void Обзор_раскрывает_группу_без_изменений_и_показывает_все_строки_без_группировки()
     {
@@ -78,6 +127,37 @@ public partial class BindingSmokeTests
             Assert.That(Descendants<Expander>(view).Where(group => group.IsVisible), Is.Empty);
             Assert.That(Descendant<OverviewRow>(view)!.DataContext, Is.SameAs(page.Rows.Rows[^1]));
             Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+        }
+    }
+
+    [Test]
+    public void Прокрутка_узкого_обзора_сохраняет_команду_и_профиль_кнопки_синхронизации()
+    {
+        var settings = ProfileSettings();
+        var page = ActivatorUtilities.CreateInstance<OverviewViewModel>(_services, settings);
+        var view = new OverviewView { Width = 618, Height = 448 };
+        var preferences = _services.GetRequiredService<ShellPreferences>();
+        var previous = preferences.FontScale;
+        try
+        {
+            preferences.FontScale = 1.6;
+            using var host = VisualTestHost.Show(new() { Content = view }, 880, 600);
+            view.DataContext = page;
+            host.Settle();
+            var viewer = Descendant<ScrollViewer>(view)!;
+            viewer.ScrollToVerticalOffset(viewer.ScrollableHeight * 0.68);
+            host.Settle();
+            var row = Descendant<OverviewRow>(view)!;
+            var sync = Descendants<Button>(row).Single(button => button.CommandParameter == row.DataContext);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(sync.Command, Is.SameAs(page.Batch.SyncRowCommand));
+                Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+            }
+        }
+        finally
+        {
+            preferences.FontScale = previous;
         }
     }
 
@@ -146,6 +226,14 @@ public partial class BindingSmokeTests
 
         var anchor = page.Rows.ScrollAnchor;
         Assert.That(anchor, Is.Not.Null);
+        page.Rows.SortField = OverviewSortField.Name;
+        page.Rows.SortDescending = true;
+        host.Settle();
+        var sorted = Descendants<OverviewRow>(view).Single(x => ((OverviewRowViewModel)x.DataContext).Profile.Id == anchor!.Value.Id);
+        Assert.That(sorted.TranslatePoint(default, viewer).Y, Is.EqualTo(anchor!.Value.Top).Within(1));
+        Assert.That(page.Rows.ScrollAnchor?.Id, Is.EqualTo(anchor.Value.Id));
+        page.Rows.SortDescending = false;
+        host.Settle();
         host.Window.Content = null;
         host.Settle();
         var next = new OverviewView

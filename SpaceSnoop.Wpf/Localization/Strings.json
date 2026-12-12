@@ -481,6 +481,7 @@
   "Overview.EmptyAction": "Create profile",
   "Overview.SearchTip": "Filter profiles by name or path",
   "Overview.SearchHint": "Search profiles",
+  "Overview.SortNameLabel": "Profile order",
   "Overview.SortTip": "Sort profiles. Date uses newest file; Freshness groups by badge: left newer first, then right, then equal and uncompared; inside each group by gap.",
   "Overview.SortNone": "Default order",
   "Overview.SortName": "By name",

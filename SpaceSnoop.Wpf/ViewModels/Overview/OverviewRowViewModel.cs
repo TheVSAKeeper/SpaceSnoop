@@ -82,6 +82,8 @@ public sealed partial class OverviewRowViewModel : ObservableObject
 
     public SyncProfile Profile { get; }
 
+    public IAsyncRelayCommand? SyncRowCommand { get; init; }
+
     public ComparisonResult? Comparison { get; set; }
 
     public string Name => Profile.Name;
@@ -158,12 +160,7 @@ public sealed partial class OverviewRowViewModel : ObservableObject
         _ => PackIconLucideKind.ArrowRight,
     };
 
-    public string DirectionArrow => Profile.Mode switch
-    {
-        1 => "←",
-        2 => "↔",
-        _ => "→",
-    };
+    public ProfilePathPair Paths => new(Left, Right, Profile.Mode);
 
     public string DirectionTooltip => Profile.Mode switch
     {
@@ -367,7 +364,7 @@ public sealed partial class OverviewRowViewModel : ObservableObject
     private void AdvanceDirectionChanged()
     {
         OnPropertyChanged(nameof(DirectionIconKind));
-        OnPropertyChanged(nameof(DirectionArrow));
+        OnPropertyChanged(nameof(Paths));
         OnPropertyChanged(nameof(DirectionTooltip));
         OnPropertyChanged(nameof(WinnerApplicable));
         OnPropertyChanged(nameof(WinnerText));

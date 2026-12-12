@@ -101,6 +101,10 @@
             Margin="0,0,0,8"
             Padding="14,10">
         <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -161,16 +165,14 @@
             <StackPanel Grid.Column="1"
                         VerticalAlignment="Center">
                 <TextBlock Text="{Binding Name}"
+                           TextWrapping="NoWrap"
+                           ToolTip="{Binding Name}"
                            Foreground="{DynamicResource Fg.Primary}"
                            FontWeight="{DynamicResource Font.Weight.SemiBold}"
                            TextTrimming="CharacterEllipsis" />
-                <TextBlock Style="{StaticResource TextBlock.Subtle}"
-                           TextTrimming="CharacterEllipsis"
-                           Margin="0,2,0,0">
-                    <Run Text="{Binding Left, Mode=OneWay}" />
-                    <Run Text="{Binding DirectionArrow, Mode=OneWay}" />
-                    <Run Text="{Binding Right, Mode=OneWay}" />
-                </TextBlock>
+                <ContentPresenter Content="{Binding Paths}"
+                                  ContentTemplate="{StaticResource Profile.Paths}"
+                                  Margin="0,2,0,0" />
                 <TextBlock Foreground="{DynamicResource Fg.Primary}"
                            TextTrimming="CharacterEllipsis"
                            Margin="0,4,0,0">
@@ -203,16 +205,31 @@
                 </StackPanel>
             </StackPanel>
 
-            <StackPanel Grid.Column="2"
-                        Orientation="Horizontal"
-                        VerticalAlignment="Center"
-                        Margin="12,0,0,0">
+            <StackPanel Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Setter Property="Grid.Column" Value="2" />
+                        <Setter Property="Margin" Value="12,0,0,0" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource IsLessThan}, ConverterParameter=780}"
+                                         Value="True">
+                                <Setter Property="Grid.Row" Value="1" />
+                                <Setter Property="Grid.Column" Value="0" />
+                                <Setter Property="Grid.ColumnSpan" Value="3" />
+                                <Setter Property="Margin" Value="0,6,0,0" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
                 <Button Style="{StaticResource Button.Ghost}"
-                        Command="{Binding DataContext.Batch.SyncRowCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                        Command="{Binding SyncRowCommand}"
                         CommandParameter="{Binding}"
                         MinHeight="{DynamicResource Control.Height.Default}"
                         Padding="12,6"
                         Margin="0,0,8,0"
+                        AutomationProperties.Name="{x:Static l:Strings.Overview_Row_SyncTip}"
                         ToolTip="{x:Static l:Strings.Overview_Row_SyncTip}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.RefreshCw}"
@@ -227,6 +244,7 @@
                         Command="{Binding OpenInSyncCommand}"
                         MinHeight="{DynamicResource Control.Height.Default}"
                         Padding="12,6"
+                        AutomationProperties.Name="{x:Static l:Strings.Overview_Row_Open}"
                         ToolTip="{x:Static l:Strings.Overview_Row_OpenTip}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.FolderSync}"

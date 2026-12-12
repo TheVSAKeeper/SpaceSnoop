@@ -154,7 +154,10 @@ public sealed partial class OverviewViewModel : ObservableObject, IPageHeader, I
     {
         Rows.Rows.ReplaceAll(
             SyncProfileStore.Load(_settings)
-                .Select(profile => new OverviewRowViewModel(profile, RaiseOpenInSync, PersistProfiles)));
+                .Select(profile => new OverviewRowViewModel(profile, RaiseOpenInSync, PersistProfiles)
+                {
+                    SyncRowCommand = Batch.SyncRowCommand,
+                }));
 
         Rows.NotifyRowsChanged();
         Batch.CompareAllCommand.NotifyCanExecuteChanged();

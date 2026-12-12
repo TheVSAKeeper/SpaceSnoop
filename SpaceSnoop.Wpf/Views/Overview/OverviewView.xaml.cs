@@ -1,4 +1,5 @@
 ﻿using System.Windows.Threading;
+using System.ComponentModel;
 
 namespace SpaceSnoop.Wpf.Views.Overview;
 
@@ -12,13 +13,40 @@ public partial class OverviewView : UserControl, IView<OverviewViewModel>
     public OverviewView()
     {
         InitializeComponent();
+        DataContextChanged += OnPageChanged;
+    }
+
+    private void OnPageChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.OldValue is OverviewViewModel previous)
+        {
+            PropertyChangedEventManager.RemoveHandler(previous.Rows, OnOrderChanged, string.Empty);
+        }
+
+        if (e.NewValue is OverviewViewModel next)
+        {
+            PropertyChangedEventManager.AddHandler(next.Rows, OnOrderChanged, string.Empty);
+        }
+    }
+
+    private void OnOrderChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(OverviewRowsViewModel.SortField) or nameof(OverviewRowsViewModel.SortDescending)
+            && _restored && IsLoaded && ViewModel?.Rows.ScrollOffset > 0)
+        {
+            QueueRestore();
+        }
     }
 
     private void OnRowsLoaded(object sender, RoutedEventArgs e)
     {
         _panel = (VirtualizingStackPanel)sender;
-        _restored = false;
+        QueueRestore();
+    }
 
+    private void QueueRestore()
+    {
+        _restored = false;
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, RestorePosition);
     }
 
