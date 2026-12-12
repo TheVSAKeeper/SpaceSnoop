@@ -264,7 +264,7 @@ public partial class SettingsView : UserControl, IView<SettingsViewModel>
                 else if (Offset(child, cards) is { } offset)
                 {
                     _alignedChild = child;
-                    _sections!.SelectedChild = child;
+                    _sections.SelectedChild = child;
                     cards.ScrollToVerticalOffset(offset);
                 }
             },

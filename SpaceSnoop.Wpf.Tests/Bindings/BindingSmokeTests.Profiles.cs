@@ -226,12 +226,13 @@ public partial class BindingSmokeTests
 
         var anchor = page.Rows.ScrollAnchor;
         Assert.That(anchor, Is.Not.Null);
+        var (profileId, top) = anchor!.Value;
         page.Rows.SortField = OverviewSortField.Name;
         page.Rows.SortDescending = true;
         host.Settle();
-        var sorted = Descendants<OverviewRow>(view).Single(x => ((OverviewRowViewModel)x.DataContext).Profile.Id == anchor!.Value.Id);
-        Assert.That(sorted.TranslatePoint(default, viewer).Y, Is.EqualTo(anchor!.Value.Top).Within(1));
-        Assert.That(page.Rows.ScrollAnchor?.Id, Is.EqualTo(anchor.Value.Id));
+        var sorted = Descendants<OverviewRow>(view).Single(x => ((OverviewRowViewModel)x.DataContext).Profile.Id == profileId);
+        Assert.That(sorted.TranslatePoint(default, viewer).Y, Is.EqualTo(top).Within(1));
+        Assert.That(page.Rows.ScrollAnchor?.Id, Is.EqualTo(profileId));
         page.Rows.SortDescending = false;
         host.Settle();
         host.Window.Content = null;
@@ -243,8 +244,8 @@ public partial class BindingSmokeTests
 
         host.Window.Content = next;
         host.Settle();
-        var anchored = Descendants<OverviewRow>(next).Single(x => ((OverviewRowViewModel)x.DataContext).Profile.Id == anchor!.Value.Id);
-        Assert.That(anchored.TranslatePoint(default, Descendant<ScrollViewer>(next)).Y, Is.EqualTo(anchor!.Value.Top).Within(1));
+        var anchored = Descendants<OverviewRow>(next).Single(x => ((OverviewRowViewModel)x.DataContext).Profile.Id == profileId);
+        Assert.That(anchored.TranslatePoint(default, Descendant<ScrollViewer>(next)).Y, Is.EqualTo(top).Within(1));
         Descendant<ScrollViewer>(next)!.ScrollToBottom();
         host.Settle();
         host.Window.Content = new OverviewView
