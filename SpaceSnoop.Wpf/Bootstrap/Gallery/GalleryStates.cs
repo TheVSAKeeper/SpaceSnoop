@@ -487,10 +487,11 @@ public static class GalleryStates
 
     private static async Task SettleChatAsync(IServiceProvider services)
     {
-        var gates = services.GetRequiredService<ChatViewModel>().Gates;
+        var chat = services.GetRequiredService<ChatViewModel>();
 
         await Dispatcher.Yield(DispatcherPriority.Loaded);
-        await QuiesceAsync(() => gates.IsDetectingCli, "agent CLI detection").ConfigureAwait(true);
+        await chat.History.LoadHistoryAsync().ConfigureAwait(true);
+        await QuiesceAsync(() => chat.Gates.IsDetectingCli, "agent CLI detection").ConfigureAwait(true);
         await Dispatcher.Yield(DispatcherPriority.ContextIdle);
 
         Keyboard.ClearFocus();

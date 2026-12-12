@@ -41,7 +41,7 @@ public partial class App : Application
         _restartOnExit = false;
     }
 
-    internal static ServiceProvider ConfigureServices(ISettingsStore settings, KeepShellLogging logging)
+    internal static ServiceProvider ConfigureServices(ISettingsStore settings, KeepShellLogging logging, GalleryFixture? gallery = null)
     {
         var services = new ServiceCollection();
 
@@ -184,7 +184,9 @@ public partial class App : Application
 
         services.AddSingleton<AgentPreferences>();
         services.AddSingleton<AgentModelSelector>();
-        services.AddSingleton(provider => new ChatHistoryStore(provider.GetRequiredService<ILogger<ChatHistoryStore>>()));
+        services.AddSingleton(provider => new ChatHistoryStore(
+            provider.GetRequiredService<ILogger<ChatHistoryStore>>(),
+            gallery is null ? null : Path.Combine(gallery.Root, ChatHistoryStore.FileName)));
         services.AddSingleton(provider => new AgentTranscriptStore(
             provider.GetRequiredService<AgentPreferences>(),
             provider.GetRequiredService<ILogger<AgentTranscriptStore>>()));
@@ -605,7 +607,7 @@ public partial class App : Application
                 FontScaleManager.Initialize(settings.GetDouble(SettingsKeys.FontScale, FontScaleManager.DefaultScale));
                 ViewLocator.InstallIntoApplication();
 
-                _services = ConfigureServices(settings, _logging!);
+                _services = ConfigureServices(settings, _logging!, fixture);
 
                 var logger = _logging!.CreateLogger<App>();
                 var host = GalleryHost.Create(_services, fixture, options, logger);

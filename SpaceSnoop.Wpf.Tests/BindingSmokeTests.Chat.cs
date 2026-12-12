@@ -12,11 +12,19 @@ namespace SpaceSnoop.Wpf.Tests;
 
 public partial class BindingSmokeTests
 {
+    [Test]
+    public void Галерея_читает_историю_чата_только_из_своего_временного_каталога()
+    {
+        var store = _services.GetRequiredService<ChatHistoryStore>();
+
+        Assert.That(store.FilePath, Is.EqualTo(Path.Combine(_fixture.Root, ChatHistoryStore.FileName)));
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void Завершение_поиска_CLI_показывает_следующий_шаг_в_уже_открытом_чате(bool consent)
     {
-        using var services = App.ConfigureServices(new MemorySettings(), _logging);
+        using var services = App.ConfigureServices(new MemorySettings(), _logging, _fixture);
         services.GetRequiredService<AgentPreferences>().Consent = consent;
         var page = services.GetRequiredService<ChatViewModel>();
         var gates = page.Gates;
@@ -53,7 +61,7 @@ public partial class BindingSmokeTests
     [Test]
     public void Список_разговоров_создаёт_строки_по_мере_прокрутки_и_открывает_последний_разговор()
     {
-        using var services = App.ConfigureServices(new MemorySettings(), _logging);
+        using var services = App.ConfigureServices(new MemorySettings(), _logging, _fixture);
         var page = services.GetRequiredService<ChatViewModel>();
         for (var index = 1; index <= 50; index++)
         {
@@ -88,7 +96,7 @@ public partial class BindingSmokeTests
     [TestCase(930, 700, 100)]
     public void Длинный_разговор_держит_конец_и_не_сдвигает_читаемый_ответ(int width, int height, int turns)
     {
-        using var services = App.ConfigureServices(new MemorySettings(), _logging);
+        using var services = App.ConfigureServices(new MemorySettings(), _logging, _fixture);
         var page = services.GetRequiredService<ChatViewModel>();
         for (var index = 0; index < turns; index++)
         {

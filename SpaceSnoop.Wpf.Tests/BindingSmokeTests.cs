@@ -82,7 +82,7 @@ public partial class BindingSmokeTests
                 FileNamePrefix = AppInfo.LogFilePrefix,
             });
 
-        _services = App.ConfigureServices(settings, _logging);
+        _services = App.ConfigureServices(settings, _logging, _fixture);
         _shell = _services.GetRequiredService<ShellViewModel>();
         _window = _services.GetRequiredService<MainWindow>();
 
@@ -1699,7 +1699,7 @@ public partial class BindingSmokeTests
         ISettingsStore settings = new MemorySettings();
         settings.SetBool(SettingsKeys.UpdateCheckOnStartup, false);
         SyncProfileStore.Save(settings, GalleryFixtures.Profiles(_fixture));
-        using var services = App.ConfigureServices(settings, _logging);
+        using var services = App.ConfigureServices(settings, _logging, _fixture);
         var shell = services.GetRequiredService<ShellViewModel>();
         var modal = shell.Modal;
         var window = services.GetRequiredService<MainWindow>();
