@@ -88,27 +88,16 @@
                     Value="0" />
             <Setter Property="Padding"
                     Value="8,2" />
+            <Setter Property="Height"
+                    Value="Auto" />
+            <Setter Property="MinHeight"
+                    Value="{DynamicResource Control.Height.Compact}" />
             <Setter Property="Margin"
-                    Value="10,0,0,0" />
-            <Setter Property="Opacity"
-                    Value="0.55" />
-            <Style.Triggers>
-                <Trigger Property="IsChecked"
-                         Value="True">
-                    <Setter Property="Opacity"
-                            Value="1" />
-                </Trigger>
-                <Trigger Property="IsKeyboardFocusWithin"
-                         Value="True">
-                    <Setter Property="Opacity"
-                            Value="1" />
-                </Trigger>
-                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Border}}"
-                             Value="True">
-                    <Setter Property="Opacity"
-                            Value="1" />
-                </DataTrigger>
-            </Style.Triggers>
+                    Value="0" />
+            <Setter Property="Foreground"
+                    Value="{DynamicResource Fg.Primary}" />
+            <Setter Property="BorderBrush"
+                    Value="{DynamicResource Border.Strong}" />
         </Style>
 
         <DataTemplate x:Key="DuplicateMember"
@@ -117,14 +106,14 @@
                     Background="Transparent"
                     CornerRadius="4"
                     Padding="4,0"
-                    Height="{DynamicResource Control.Height.Compact}"
+                    MinHeight="{DynamicResource Control.Height.Compact}"
                     ToolTip="{Binding Path}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*"
-                                          MinWidth="64" />
+                        <ColumnDefinition Width="3*"
+                                          MaxWidth="340" />
+                        <ColumnDefinition Width="2*" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
@@ -136,8 +125,7 @@
 
                     <TextBlock Grid.Column="1"
                                Style="{StaticResource DuplicateName}"
-                               Text="{Binding Name}"
-                               MaxWidth="340" />
+                               Text="{Binding Name}" />
 
                     <TextBlock Grid.Column="2"
                                Style="{StaticResource DuplicateDirectory}"
@@ -146,42 +134,59 @@
                     <TextBlock Grid.Column="3"
                                Style="{StaticResource Caption}"
                                Text="{Binding StateText}"
+                               TextWrapping="Wrap"
+                               MaxWidth="140"
                                Foreground="{DynamicResource State.WarningText}"
                                Margin="10,0,0,0" />
 
-                    <views:CommandToggleButton Grid.Column="4"
-                                               Style="{StaticResource DuplicateMarkToggle}"
-                                               IsChecked="{Binding IsMarked, Mode=OneWay}"
-                                               Command="{Binding ToggleMarkCommand}"
-                                               ToolTip="{x:Static l:Strings.Scan_Dup_MarkTip}">
-                        <StackPanel Orientation="Horizontal">
-                            <icons:VectorIcon Glyph="{x:Static icons:IconKind.Check}"
-                                              Width="12"
-                                              Height="12"
-                                              VerticalAlignment="Center"
-                                              Margin="0,0,6,0"
-                                              Visibility="{Binding IsMarked, Converter={StaticResource BoolToVisibility}}" />
-                            <TextBlock VerticalAlignment="Center">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Text"
-                                                Value="{x:Static l:Strings.Scan_Dup_Mark}" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsMarked}"
-                                                         Value="True">
-                                                <Setter Property="Text"
-                                                        Value="{x:Static l:Strings.Scan_Dup_Marked}" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                        </StackPanel>
-                    </views:CommandToggleButton>
+                    <Border x:Name="MarkFocus"
+                            Grid.Column="4"
+                            Margin="6,0,0,0"
+                            BorderThickness="2"
+                            Padding="2"
+                            CornerRadius="12">
+                        <views:CommandToggleButton x:Name="MarkButton"
+                                                   AutomationProperties.Name="{Binding Path, StringFormat={x:Static l:Strings.Scan_Dup_MarkName}}"
+                                                   Style="{StaticResource DuplicateMarkToggle}"
+                                                   IsChecked="{Binding IsMarked, Mode=OneWay}"
+                                                   Command="{Binding ToggleMarkCommand}"
+                                                   ToolTip="{x:Static l:Strings.Scan_Dup_MarkTip}">
+                            <StackPanel Orientation="Horizontal">
+                                <icons:VectorIcon Glyph="{x:Static icons:IconKind.Check}"
+                                                  Width="12"
+                                                  Height="12"
+                                                  VerticalAlignment="Center"
+                                                  Margin="0,0,6,0"
+                                                  Visibility="{Binding IsMarked, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text"
+                                                    Value="{x:Static l:Strings.Scan_Dup_Mark}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsMarked}"
+                                                             Value="True">
+                                                    <Setter Property="Text"
+                                                            Value="{x:Static l:Strings.Scan_Dup_Marked}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </views:CommandToggleButton>
+                    </Border>
                 </Grid>
             </Border>
 
             <DataTemplate.Triggers>
+                <Trigger SourceName="MarkFocus"
+                         Property="IsKeyboardFocusWithin"
+                         Value="True">
+                    <Setter TargetName="MarkFocus"
+                            Property="BorderBrush"
+                            Value="{DynamicResource Fg.Primary}" />
+                </Trigger>
                 <Trigger SourceName="Row"
                          Property="IsMouseOver"
                          Value="True">
@@ -205,6 +210,12 @@
         <Style x:Key="DuplicateMemberContainer"
                TargetType="TreeViewItem"
                BasedOn="{StaticResource DuplicateContainer}">
+            <Setter Property="Focusable"
+                    Value="True" />
+            <Setter Property="IsTabStop"
+                    Value="False" />
+            <EventSetter Event="GotKeyboardFocus"
+                         Handler="OnMemberFocus" />
             <Setter Property="AutomationProperties.Name"
                     Value="{Binding Path}" />
             <Setter Property="Template">
@@ -225,24 +236,17 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0"
-              Margin="10,2,12,8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-
-            <Button Grid.Column="0"
+        <WrapPanel Grid.Row="0"
+                   Margin="10,2,12,4">
+            <Button Margin="0,0,0,4"
                     Style="{StaticResource Button.Secondary}"
                     Command="{Binding FindCommand}"
                     Content="{x:Static l:Strings.Scan_Dup_Find}"
                     ToolTip="{x:Static l:Strings.Scan_Dup_FindTip}" />
 
-            <StackPanel Grid.Column="1"
-                        Orientation="Horizontal"
+            <StackPanel Orientation="Horizontal"
                         VerticalAlignment="Center"
-                        Margin="12,0,0,0">
+                        Margin="12,0,0,4">
                 <TextBlock Text="{x:Static l:Strings.Scan_Dup_MinPrefix}"
                            Style="{StaticResource Caption}"
                            VerticalAlignment="Center"
@@ -258,11 +262,8 @@
                            Margin="6,0,0,0" />
             </StackPanel>
 
-            <StackPanel Grid.Column="2"
-                        Orientation="Horizontal"
-                        HorizontalAlignment="Right"
-                        VerticalAlignment="Center"
-                        Margin="12,0,0,0">
+            <WrapPanel VerticalAlignment="Center"
+                       Margin="12,0,0,4">
                 <TextBlock Text="{Binding ReclaimText}"
                            Style="{StaticResource StatValue}"
                            Visibility="{Binding HasReclaim, Converter={StaticResource BoolToVisibility}}" />
@@ -270,8 +271,8 @@
                            Style="{StaticResource Caption}"
                            Margin="10,0,0,0"
                            TextTrimming="CharacterEllipsis" />
-            </StackPanel>
-        </Grid>
+            </WrapPanel>
+        </WrapPanel>
 
         <Grid Grid.Row="1"
               Margin="10,0,12,8"
@@ -337,7 +338,7 @@
                                           ItemsSource="{Binding Members}"
                                           ItemContainerStyle="{StaticResource DuplicateMemberContainer}"
                                           ItemTemplate="{StaticResource DuplicateMember}">
-                    <StackPanel Orientation="Horizontal">
+                    <WrapPanel>
                         <TextBlock
                             Text="{Binding ReclaimText, StringFormat={x:Static l:Strings.Scan_Dup_ReclaimFormat}}"
                             Style="{StaticResource StatValue}"
@@ -351,7 +352,7 @@
                                    VerticalAlignment="Center"
                                    Margin="10,0,0,0"
                                    Visibility="{Binding HasOmitted, Converter={StaticResource BoolToVisibility}}" />
-                    </StackPanel>
+                    </WrapPanel>
                 </HierarchicalDataTemplate>
             </TreeView.ItemTemplate>
         </TreeView>

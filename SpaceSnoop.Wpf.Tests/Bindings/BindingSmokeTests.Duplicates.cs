@@ -1,20 +1,40 @@
 ﻿using KeepShell.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using SpaceSnoop.Core;
 using SpaceSnoop.Core.Domain;
 using SpaceSnoop.Core.Duplicates;
+using SpaceSnoop.Wpf.ViewModels;
 using SpaceSnoop.Wpf.ViewModels.Dialogs;
 using SpaceSnoop.Wpf.ViewModels.Scan;
 using SpaceSnoop.Wpf.Views;
 using SpaceSnoop.Wpf.Views.Scan;
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 
 namespace SpaceSnoop.Wpf.Tests;
 
 public partial class BindingSmokeTests
 {
-    [Test]
-    public void Дубликаты_прокручиваются_внутри_большой_группы_до_последнего_файла()
+    [TestCase(1.0, 910)]
+    [TestCase(1.6, 560)]
+    public void Дубликаты_прокручиваются_внутри_большой_группы_до_последнего_файла(double scale, double width)
+    {
+        var preferences = _services.GetRequiredService<ShellPreferences>();
+        var previous = preferences.FontScale;
+        try
+        {
+            preferences.FontScale = scale;
+            CheckDuplicateRows(width);
+        }
+        finally
+        {
+            preferences.FontScale = previous;
+        }
+    }
+
+    private void CheckDuplicateRows(double width)
     {
         var stamp = new DateTime(2026, 1, 1);
         var root = new DirectorySpace(@"C:\Data", null, stamp, stamp);
@@ -61,8 +81,9 @@ public partial class BindingSmokeTests
             {
                 Content = panel,
             },
-            910,
-            740);
+            width,
+            740,
+            keyboardFocus: true);
 
         var changes = 0;
         page.Groups.CollectionChanged += (_, _) => changes++;
@@ -87,7 +108,24 @@ public partial class BindingSmokeTests
             ];
         }
 
-        var first = VisibleMarks()[0].DataContext;
+        var firstButton = VisibleMarks()[0];
+        var first = firstButton.DataContext;
+        Assert.That(firstButton.Focus(), Is.True);
+        firstButton.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(firstButton)!, Environment.TickCount, Key.End)
+        {
+            RoutedEvent = Keyboard.KeyDownEvent,
+        });
+        host.Settle();
+        var lastButton = VisibleMarks()[^1];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(lastButton.DataContext, Is.SameAs(page.Groups[^1].Members[^1]));
+            Assert.That(lastButton.IsKeyboardFocused, Is.True);
+            Assert.That(lastButton.Opacity, Is.EqualTo(1));
+        }
+
+        scroll.ScrollToHome();
+        host.Settle();
         using (Assert.EnterMultipleScope())
         {
             Assert.That(changes, Is.EqualTo(1));
@@ -107,8 +145,20 @@ public partial class BindingSmokeTests
         host.Settle();
         var last = VisibleMarks()[^1];
         Assert.That(last.DataContext, Is.SameAs(page.Groups[^1].Members[^1]));
+        var row = Descendants<Border>(panel).Single(border => border.Name == "Row" && border.DataContext == last.DataContext);
+        var bounds = last.TransformToAncestor(row).TransformBounds(new(last.RenderSize));
+        Assert.That(bounds.Top, Is.GreaterThanOrEqualTo(2));
+        Assert.That(bounds.Bottom, Is.LessThanOrEqualTo(row.ActualHeight - 2));
+        Assert.That(bounds.Right, Is.LessThanOrEqualTo(row.ActualWidth - 2));
         last.Command!.Execute(null);
         Assert.That(marked, Is.SameAs(groups[^1].Members[^1].Space));
+
+        scroll.ScrollToHome();
+        host.Settle();
+        Assert.That(VisibleMarks()[0].IsChecked, Is.False);
+        scroll.ScrollToEnd();
+        host.Settle();
+        Assert.That(VisibleMarks()[^1].IsChecked, Is.True);
 
         changes = 0;
         page.RemoveDeleted(groups.Select(group => (SpaceBase)group.Members[0].Space).ToHashSet());

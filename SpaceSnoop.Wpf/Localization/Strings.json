@@ -1199,6 +1199,7 @@
   "Scan.Dup.MinTip": "Files smaller than this threshold are skipped. Raise it if there are too many groups.",
   "Scan.Dup.UnitMb": "MB",
   "Scan.Dup.ReclaimFormat": "reclaims {0}",
+  "Scan.Dup.MarkName": "Mark {0} for deletion",
   "Scan.Dup.MarkTip": "Mark file for deletion. Use “Delete marked” to move marked items to Recycle Bin.",
   "Scan.Dup.Mark": "Mark",
   "Scan.Dup.Marked": "Marked",
