@@ -261,8 +261,6 @@ public sealed partial class ScanNodeViewModel : ObservableObject
             }
         }
 
-        Array.Sort(items, _sort);
-
         Dictionary<SpaceBase, ScanNodeViewModel>? existing = null;
 
         if (_children is { Count: > 0 } current)
@@ -284,16 +282,16 @@ public sealed partial class ScanNodeViewModel : ObservableObject
         var factory = _factory!;
         var ordered = new ScanNodeViewModel[total];
 
-        for (var i = 0; i < total; i++)
+        var position = 0;
+        foreach (var item in _sort.CaptureOrder(items, static item => item))
         {
-            var item = items[i];
             var child = existing is not null && existing.TryGetValue(item, out var reused)
                 ? reused
                 : factory.Create(item, localMax, parentWeight, root, _sort, this);
 
             child.Fraction = localMax;
             child.Share = parentWeight;
-            ordered[i] = child;
+            ordered[position++] = child;
         }
 
         Children.ReplaceAll(ordered);
@@ -317,12 +315,21 @@ public sealed partial class ScanNodeViewModel : ObservableObject
             return;
         }
 
-        var ordered = Children.OrderBy(static child => child.Space!, _sort).ToList();
-        Children.ReplaceAll(ordered);
-        _previewTiles = null;
+        var current = Children.ToArray();
+        var ordered = _sort.CaptureOrder(current, static child => child.Space!).ToArray();
+        if (!current.AsSpan().SequenceEqual(ordered))
+        {
+            Children.ReplaceAll(ordered);
+            _previewTiles = null;
+        }
 
         foreach (var child in Children)
         {
+            if (!child.IsDirectory)
+            {
+                break;
+            }
+
             child.Resort();
         }
     }

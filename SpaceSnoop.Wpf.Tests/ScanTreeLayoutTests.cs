@@ -215,6 +215,37 @@ public class ScanTreeLayoutTests
     }
 
     [Test]
+    public void Упорядочение_считывает_имя_каждой_папки_один_раз_и_не_сбрасывает_готовый_порядок()
+    {
+        var root = new DirectorySpace(_directory, null, DateTime.Today, DateTime.Today);
+        var directories = Enumerable.Range(1, 120).Select(index => new CountingDirectory($"папка-{(index * 17) % 120:D3}", root)).ToArray();
+        foreach (var directory in directories)
+        {
+            root.Add(directory);
+        }
+
+        var sort = new ScanSortState { Field = ScanSortField.Name, Invert = false };
+        var node = _factory.CreateRoot(root, sort, null);
+        foreach (var directory in directories)
+        {
+            directory.Reads = 0;
+        }
+
+        node.EnsureLoaded();
+        Assert.That(directories.Select(directory => directory.Reads), Is.All.EqualTo(1));
+        var rows = node.Children.ToArray();
+        var changes = 0;
+        node.Children.CollectionChanged += (_, _) => ++changes;
+        node.Resort();
+        Assert.That(changes, Is.Zero);
+        sort.Invert = true;
+        node.Resort();
+        Assert.That(changes, Is.EqualTo(1));
+        Assert.That(node.Children, Is.EqualTo(rows.Reverse()));
+        Assert.That(directories.Select(directory => directory.Reads), Is.All.EqualTo(3));
+    }
+
+    [Test]
     public void Программный_переход_между_выделенными_узлами_не_возвращает_промежуточный_выбор_в_модель()
     {
         var root = Build(2);
@@ -301,6 +332,21 @@ public class ScanTreeLayoutTests
             node.PropertyChanged -= countNotifications;
             leaf.PropertyChanged -= countNotifications;
             _scan.SelectedNode = null;
+        }
+    }
+
+    private sealed class CountingDirectory(string name, DirectorySpace parent)
+        : DirectorySpace(name, parent, DateTime.Today, DateTime.Today)
+    {
+        public int Reads { get; set; }
+
+        public override string Name
+        {
+            get
+            {
+                ++Reads;
+                return base.Name;
+            }
         }
     }
 

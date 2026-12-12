@@ -31,21 +31,70 @@ public sealed class ScanSortState : IComparer<SpaceBase>
             return xIsDirectory ? -1 : 1;
         }
 
-        var result = Field switch
-        {
-            ScanSortField.Name => string.Compare(x.Name, y.Name, StringComparison.CurrentCulture),
-            ScanSortField.Size => x.TotalSize.CompareTo(y.TotalSize),
-            ScanSortField.CreationDate => x.CreationDate.CompareTo(y.CreationDate),
-            ScanSortField.LastAccessTime => x.LastAccessTime.CompareTo(y.LastAccessTime),
-            ScanSortField.FileCount => FileCountOf(x).CompareTo(FileCountOf(y)),
-            _ => 0,
-        };
+        var result = Field == ScanSortField.Name
+            ? string.Compare(x.Name, y.Name, StringComparison.CurrentCulture)
+            : Number(x).CompareTo(Number(y));
 
         return Invert ? -result : result;
     }
 
-    private static int FileCountOf(SpaceBase space)
+    internal IEnumerable<T> CaptureOrder<T>(T[] items, Func<T, SpaceBase> spaceOf)
     {
-        return space is DirectorySpace dir ? dir.TotalFileCount : 0;
+        if (items.Length <= 1)
+        {
+            return items;
+        }
+
+        return Field == ScanSortField.Name
+            ? OrderByKey(items, spaceOf, static space => space.Name, StringComparer.CurrentCulture)
+            : OrderByKey(items, spaceOf, Number, Comparer<long>.Default);
+    }
+
+    private long Number(SpaceBase space)
+    {
+        return Field switch
+        {
+            ScanSortField.Size => space.TotalSize,
+            ScanSortField.CreationDate => space.CreationDate.Ticks,
+            ScanSortField.LastAccessTime => space.LastAccessTime.Ticks,
+            ScanSortField.FileCount when space is DirectorySpace dir => dir.TotalFileCount,
+            _ => 0,
+        };
+    }
+
+    private IEnumerable<T> OrderByKey<T, TKey>(T[] items, Func<T, SpaceBase> spaceOf, Func<SpaceBase, TKey> keyOf, IComparer<TKey> comparer)
+    {
+        var keys = new TKey[items.Length];
+        var directories = new bool[items.Length];
+        var directoryCount = 0;
+        for (var index = 0; index < items.Length; index++)
+        {
+            var space = spaceOf(items[index]);
+            if (space is DirectorySpace)
+            {
+                directories[index] = true;
+                directoryCount++;
+            }
+
+            keys[index] = keyOf(space);
+        }
+
+        if (directoryCount == 0 && Field == ScanSortField.FileCount)
+        {
+            return items;
+        }
+
+        var indices = Enumerable.Range(0, items.Length);
+        if (directoryCount == 0 || directoryCount == items.Length)
+        {
+            return (Invert
+                ? indices.OrderByDescending(index => keys[index], comparer)
+                : indices.OrderBy(index => keys[index], comparer)).Select(index => items[index]);
+        }
+
+        var grouped = indices.OrderByDescending(index => directories[index]);
+        return (Invert
+            ? grouped.ThenByDescending(index => keys[index], comparer)
+            : grouped.ThenBy(index => keys[index], comparer)).Select(index => items[index]);
     }
 }

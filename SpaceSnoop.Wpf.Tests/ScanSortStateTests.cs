@@ -131,6 +131,29 @@ public class ScanSortStateTests
     }
 
     [Test]
+    public void Подготовленный_порядок_сохраняет_поле_направление_и_очерёдность_равных_ключей(
+        [Values] ScanSortField field,
+        [Values] bool invert)
+    {
+        SpaceBase[] items =
+        [
+            MakeFile("report-10.bin", 2),
+            MakeDir("Ёж", 20, new(2022, 1, 1)),
+            MakeFile("report-2.bin", 2),
+            MakeDir("Ель", 20, new(2022, 1, 1)),
+            MakeDirWithFiles("samples", 4),
+            MakeFile("large.bin", 21),
+        ];
+        var sort = new ScanSortState { Field = field, Invert = invert };
+        var expected = items.Order(sort).ToArray();
+        var order = sort.CaptureOrder(items, static item => item);
+        sort.Invert = !invert;
+        sort.Field = field == ScanSortField.Name ? ScanSortField.Size : ScanSortField.Name;
+
+        Assert.That(order, Is.EqualTo(expected));
+    }
+
+    [Test]
     public void Пустые_узлы_уходят_в_конец()
     {
         var dir = MakeDir("a", 1);
