@@ -17,8 +17,6 @@
     <UserControl.Resources>
         <Style x:Key="GroupExpander"
                TargetType="Expander">
-            <Setter Property="Margin"
-                    Value="0,0,0,4" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Expander">
@@ -349,10 +347,14 @@
                                 HorizontalContentAlignment="Stretch"
                                 Visibility="{Binding Rows.Profiles.HasHeader, Converter={StaticResource BoolToVisibility}}" />
                 <CollectionContainer Collection="{Binding Source={StaticResource ProfilesSource}}" />
+                <Border Height="4"
+                        Visibility="{Binding Rows.Profiles.HasHeader, Converter={StaticResource BoolToVisibility}}" />
                 <ContentControl Content="{Binding Rows.Unchanged}"
                                 HorizontalContentAlignment="Stretch"
                                 Visibility="{Binding Rows.Unchanged.HasHeader, Converter={StaticResource BoolToVisibility}}" />
                 <CollectionContainer Collection="{Binding Source={StaticResource UnchangedSource}}" />
+                <Border Height="4"
+                        Visibility="{Binding Rows.Unchanged.HasHeader, Converter={StaticResource BoolToVisibility}}" />
             </CompositeCollection>
         </ItemsControl.ItemsSource>
     </ItemsControl>
