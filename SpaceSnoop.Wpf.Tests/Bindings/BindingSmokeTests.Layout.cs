@@ -235,6 +235,66 @@ public partial class BindingSmokeTests
         }
     }
 
+    [TestCase(1.0, false)]
+    [TestCase(1.6, true)]
+    public void Создание_профилей_оставляет_обе_кнопки_в_видимой_области(double scale, bool withFolders)
+    {
+        var preferences = _services.GetRequiredService<ShellPreferences>();
+        var (width, height, previousScale) = (_window.Width, _window.Height, preferences.FontScale);
+        using var dialog = new BatchCreateProfilesDialogViewModel(
+            _services.GetRequiredService<ISettingsStore>(),
+            _services.GetRequiredService<IFilePicker>(),
+            _services.GetRequiredService<IUiDispatcher>());
+
+        try
+        {
+            _window.Width = SmallWindowWidth;
+            _window.Height = SmallWindowHeight;
+            preferences.FontScale = scale;
+            if (withFolders)
+            {
+                dialog.SourceParent = _fixture.Left;
+                dialog.DestParent = _fixture.Right;
+                VisualTestHost.Run(() => dialog.PendingRebuild);
+                Assert.That(dialog.HasRows, Is.True);
+            }
+
+            _ = _shell.Modal.ShowAsync(dialog);
+            Settle();
+            var view = Descendant<BatchCreateProfilesDialogView>(_window)!;
+            var buttons = Descendants<Button>(view).Where(static button => button.IsCancel || button.IsDefault).ToArray();
+            Assert.That(buttons, Has.Length.EqualTo(2));
+
+            foreach (var button in buttons)
+            {
+                var bounds = button.TransformToAncestor(_window).TransformBounds(new(button.RenderSize));
+                Assert.That(button.IsVisible, Is.True);
+                Assert.That(bounds.Height, Is.Positive);
+                Assert.That(bounds.Bottom, Is.LessThan(_window.ActualHeight), button.Content?.ToString());
+            }
+
+            var fields = Descendants<TextBox>(view).Where(static field => field.IsVisible).ToArray();
+            Assert.That(fields, Has.Length.EqualTo(3));
+            foreach (var field in new[] { fields[^1], fields[0] })
+            {
+                field.BringIntoView();
+                Settle();
+                var bounds = field.TransformToAncestor(_window).TransformBounds(new(field.RenderSize));
+                var footer = buttons[0].TranslatePoint(new(), _window);
+                Assert.That(bounds.Top, Is.Positive);
+                Assert.That(bounds.Bottom, Is.LessThan(footer.Y));
+            }
+        }
+        finally
+        {
+            _shell.Modal.RequestCancel();
+            preferences.FontScale = previousScale;
+            _window.Width = width;
+            _window.Height = height;
+            Settle();
+        }
+    }
+
     [Test]
     public void Сегментированные_переключатели_вне_настроек_при_крупном_шрифте_в_узком_окне_не_уходят_за_край()
     {

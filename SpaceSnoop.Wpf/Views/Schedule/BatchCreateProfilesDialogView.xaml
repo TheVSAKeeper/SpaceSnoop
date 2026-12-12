@@ -31,14 +31,34 @@
             <Setter Property="HorizontalAlignment"
                     Value="Center" />
         </Style>
+
+        <Style x:Key="ActionFocus"
+               TargetType="Border">
+            <Setter Property="Margin"
+                    Value="-4" />
+            <Setter Property="Padding"
+                    Value="2" />
+            <Setter Property="CornerRadius"
+                    Value="14" />
+            <Setter Property="BorderThickness"
+                    Value="2" />
+            <Style.Triggers>
+                <Trigger Property="IsKeyboardFocusWithin"
+                         Value="True">
+                    <Setter Property="BorderBrush"
+                            Value="{DynamicResource Fg.Primary}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
     </UserControl.Resources>
 
     <Grid Margin="22">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
+            <RowDefinition Height="5*" />
+            <RowDefinition Height="3*"
+                           MinHeight="120"
+                           MaxHeight="280" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
@@ -55,198 +75,200 @@
                        VerticalAlignment="Center" />
         </StackPanel>
 
-        <StackPanel Grid.Row="1"
-                    Margin="0,16,0,0">
-            <TextBlock Text="{x:Static l:Strings.Schedule_Batch_Desc}"
-                       Style="{StaticResource TextBlock.Subtle}"
-                       TextWrapping="Wrap"
-                       Margin="0,0,0,12" />
-
-            <Grid Margin="0,4,0,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-
-                <StackPanel Grid.Row="0"
-                            Grid.RowSpan="2"
-                            Grid.Column="0"
-                            VerticalAlignment="Center"
-                            Margin="0,0,8,0">
-                    <Border Style="{StaticResource EndpointChip}"
-                            Background="{DynamicResource Accent.Soft}"
-                            BorderBrush="{DynamicResource Sync.LeftOnly}"
-                            ToolTip="{x:Static l:Strings.Schedule_Batch_LeftChipTip}">
-                        <TextBlock Text="{x:Static l:Strings.Schedule_Batch_LeftChip}"
-                                   FontWeight="Bold"
-                                   FontSize="{DynamicResource Font.Size.XS}"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Sync.LeftOnly}" />
-                    </Border>
-
-                    <Button HorizontalAlignment="Center"
-                            Cursor="Hand"
-                            Margin="0,5"
-                            Command="{Binding CycleModeCommand}"
-                            ToolTip="{Binding DirectionHint}"
-                            AutomationProperties.Name="{Binding DirectionHint}">
-                        <Button.InputBindings>
-                            <MouseBinding MouseAction="RightClick"
-                                          Command="{Binding SwapPathsCommand}" />
-                        </Button.InputBindings>
-                        <Button.Template>
-                            <ControlTemplate TargetType="Button">
-                                <Border x:Name="Circle"
-                                        Width="24"
-                                        Height="24"
-                                        CornerRadius="12"
-                                        BorderThickness="1"
-                                        Background="{DynamicResource Accent.Soft}"
-                                        BorderBrush="{DynamicResource Accent.Primary}">
-                                    <icons:VectorIcon x:Name="Arrow"
-                                                      Kind="{Binding DirectionIconKind}"
-                                                      Width="14"
-                                                      Height="14"
-                                                      HorizontalAlignment="Center"
-                                                      VerticalAlignment="Center"
-                                                      Foreground="{DynamicResource Accent.Text}" />
-                                </Border>
-                                <ControlTemplate.Triggers>
-                                    <Trigger Property="IsMouseOver"
-                                             Value="True">
-                                        <Setter TargetName="Circle"
-                                                Property="Background"
-                                                Value="{DynamicResource Accent.Primary}" />
-                                        <Setter TargetName="Arrow"
-                                                Property="Foreground"
-                                                Value="{DynamicResource Accent.Soft}" />
-                                    </Trigger>
-                                </ControlTemplate.Triggers>
-                            </ControlTemplate>
-                        </Button.Template>
-                    </Button>
-
-                    <Border Style="{StaticResource EndpointChip}"
-                            Background="{DynamicResource State.InfoSoft}"
-                            BorderBrush="{DynamicResource Sync.RightOnly}"
-                            ToolTip="{x:Static l:Strings.Schedule_Batch_RightChipTip}">
-                        <TextBlock Text="{x:Static l:Strings.Schedule_Batch_RightChip}"
-                                   FontWeight="Bold"
-                                   FontSize="{DynamicResource Font.Size.XS}"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Sync.RightOnly}" />
-                    </Border>
-                </StackPanel>
-
-                <TextBox Grid.Row="0"
-                         Grid.Column="1"
-                         Text="{Binding SourceParent, UpdateSourceTrigger=PropertyChanged}"
-                         behaviors:PathSuggest.Enabled="{Binding PathSuggest}"
-                         Style="{StaticResource TextBox.Toolbar}"
-                         VerticalAlignment="Center"
-                         AutomationProperties.Name="{x:Static l:Strings.Schedule_Batch_LeftChipTip}"
-                         ToolTip="{x:Static l:Strings.Schedule_Batch_LeftChipTip}" />
-                <Button Grid.Row="0"
-                        Grid.Column="2"
-                        Style="{StaticResource Button.Ghost}"
-                        Command="{Binding BrowseSourceCommand}"
-                        MinHeight="{DynamicResource Control.Height.Default}"
-                        Padding="10,6"
-                        Margin="8,0,0,0"
-                        VerticalAlignment="Center"
-                        AutomationProperties.Name="{x:Static l:Strings.Schedule_Batch_PickSourceName}"
-                        ToolTip="{x:Static l:Strings.Schedule_Batch_PickFolderTip}">
-                    <icons:VectorIcon Glyph="{x:Static icons:IconKind.FolderOpen}"
-                                      Width="14"
-                                      Height="14" />
-                </Button>
-
-                <TextBox Grid.Row="1"
-                         Grid.Column="1"
-                         Text="{Binding DestParent, UpdateSourceTrigger=PropertyChanged}"
-                         behaviors:PathSuggest.Enabled="{Binding PathSuggest}"
-                         Style="{StaticResource TextBox.Toolbar}"
-                         VerticalAlignment="Center"
-                         Margin="0,16,0,0"
-                         AutomationProperties.Name="{x:Static l:Strings.Schedule_Batch_RightChipTip}"
-                         ToolTip="{x:Static l:Strings.Schedule_Batch_RightChipTip}" />
-                <Button Grid.Row="1"
-                        Grid.Column="2"
-                        Style="{StaticResource Button.Ghost}"
-                        Command="{Binding BrowseDestCommand}"
-                        MinHeight="{DynamicResource Control.Height.Default}"
-                        Padding="10,6"
-                        Margin="8,16,0,0"
-                        VerticalAlignment="Center"
-                        AutomationProperties.Name="{x:Static l:Strings.Schedule_Batch_PickDestName}"
-                        ToolTip="{x:Static l:Strings.Schedule_Batch_PickFolderTip}">
-                    <icons:VectorIcon Glyph="{x:Static icons:IconKind.FolderOpen}"
-                                      Width="14"
-                                      Height="14" />
-                </Button>
-            </Grid>
-        </StackPanel>
-
-        <keepshell:StretchWrapPanel Grid.Row="2"
-                                    Margin="0,14,0,0"
-                                    ItemWidth="240">
-            <ListBox Style="{StaticResource ListBox.Segmented}"
-                     ItemsSource="{Binding Modes}"
-                     SelectedIndex="{Binding SelectedModeIndex}"
-                     VerticalAlignment="Center"
-                     Margin="0,0,16,8"
-                     AutomationProperties.Name="{x:Static l:Strings.Overview_Row_DirectionName}" />
-            <ListBox Style="{StaticResource ListBox.Segmented}"
-                     ItemsSource="{Binding Winners}"
-                     SelectedIndex="{Binding SelectedWinnerIndex}"
-                     VerticalAlignment="Center"
-                     Margin="0,0,16,8"
-                     Visibility="{Binding WinnerApplicable, Converter={StaticResource BoolToVisibility}}"
-                     ToolTip="{x:Static l:Strings.Schedule_Batch_WinnerTip}"
-                     AutomationProperties.Name="{x:Static l:Strings.Overview_Row_WinnerName}" />
-            <CheckBox Content="{x:Static l:Strings.Schedule_Bulk_Mirror}"
-                      IsChecked="{Binding Mirror}"
-                      IsEnabled="{Binding MirrorApplicable}"
-                      VerticalAlignment="Center"
-                      Margin="0,0,16,8" />
-            <CheckBox Content="{x:Static l:Strings.Schedule_SelectAll}"
-                      IsChecked="{Binding AllSelected}"
-                      VerticalAlignment="Center"
-                      Margin="0,0,16,8"
-                      Visibility="{Binding HasRows, Converter={StaticResource BoolToVisibility}}" />
-            <ListBox Style="{StaticResource ListBox.Segmented}"
-                     ItemsSource="{Binding SortSegmentOptions}"
-                     SelectedIndex="{Binding SelectedSort}"
-                     VerticalAlignment="Center"
-                     Margin="0,0,16,8"
-                     AutomationProperties.Name="{x:Static l:Strings.Schedule_Batch_SortName}"
-                     ToolTip="{x:Static l:Strings.Schedule_Batch_SortName}"
-                     Visibility="{Binding HasRows, Converter={StaticResource BoolToVisibility}}" />
-            <StackPanel keepshell:StretchWrapPanel.Stretch="True"
-                        VerticalAlignment="Center"
-                        Margin="0,0,0,8">
-                <TextBlock Text="{x:Static l:Strings.Schedule_Card_Exclusions}"
-                           Style="{StaticResource Caption}"
+        <ScrollViewer Grid.Row="1"
+                      Margin="0,8,0,0"
+                      HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Auto"
+                      Focusable="False">
+            <StackPanel Margin="2">
+                <TextBlock Text="{x:Static l:Strings.Schedule_Batch_Desc}"
+                           Style="{StaticResource TextBlock.Subtle}"
                            TextWrapping="Wrap"
                            Margin="0,0,0,4" />
-                <TextBox Text="{Binding Exclusions, UpdateSourceTrigger=PropertyChanged}"
-                         Style="{StaticResource TextBox.Toolbar}"
-                         AutomationProperties.Name="{x:Static l:Strings.Schedule_Bulk_Exclusions}"
-                         ToolTip="{x:Static l:Strings.Schedule_Card_Exclusions}" />
-            </StackPanel>
-        </keepshell:StretchWrapPanel>
 
-        <Border Grid.Row="3"
-                Margin="0,14,0,0"
-                MinHeight="120"
-                MaxHeight="280">
+                <Grid Margin="0,4,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0"
+                                Grid.RowSpan="2"
+                                Grid.Column="0"
+                                VerticalAlignment="Center"
+                                Margin="0,0,8,0">
+                        <Border Style="{StaticResource EndpointChip}"
+                                Background="{DynamicResource Accent.Soft}"
+                                BorderBrush="{DynamicResource Sync.LeftOnly}"
+                                ToolTip="{x:Static l:Strings.Schedule_Batch_LeftChipTip}">
+                            <TextBlock Text="{x:Static l:Strings.Schedule_Batch_LeftChip}"
+                                       FontWeight="Bold"
+                                       FontSize="{DynamicResource Font.Size.XS}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Sync.LeftOnly}" />
+                        </Border>
+
+                        <Button HorizontalAlignment="Center"
+                                Cursor="Hand"
+                                Margin="0,5"
+                                Command="{Binding CycleModeCommand}"
+                                ToolTip="{Binding DirectionHint}"
+                                AutomationProperties.Name="{Binding DirectionHint}">
+                            <Button.InputBindings>
+                                <MouseBinding MouseAction="RightClick"
+                                              Command="{Binding SwapPathsCommand}" />
+                            </Button.InputBindings>
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="Circle"
+                                            Width="24"
+                                            Height="24"
+                                            CornerRadius="12"
+                                            BorderThickness="1"
+                                            Background="{DynamicResource Accent.Soft}"
+                                            BorderBrush="{DynamicResource Accent.Primary}">
+                                        <icons:VectorIcon x:Name="Arrow"
+                                                          Kind="{Binding DirectionIconKind}"
+                                                          Width="14"
+                                                          Height="14"
+                                                          HorizontalAlignment="Center"
+                                                          VerticalAlignment="Center"
+                                                          Foreground="{DynamicResource Accent.Text}" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver"
+                                                 Value="True">
+                                            <Setter TargetName="Circle"
+                                                    Property="Background"
+                                                    Value="{DynamicResource Accent.Primary}" />
+                                            <Setter TargetName="Arrow"
+                                                    Property="Foreground"
+                                                    Value="{DynamicResource Accent.Soft}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+
+                        <Border Style="{StaticResource EndpointChip}"
+                                Background="{DynamicResource State.InfoSoft}"
+                                BorderBrush="{DynamicResource Sync.RightOnly}"
+                                ToolTip="{x:Static l:Strings.Schedule_Batch_RightChipTip}">
+                            <TextBlock Text="{x:Static l:Strings.Schedule_Batch_RightChip}"
+                                       FontWeight="Bold"
+                                       FontSize="{DynamicResource Font.Size.XS}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Sync.RightOnly}" />
+                        </Border>
+                    </StackPanel>
+
+                    <TextBox Grid.Row="0"
+                             Grid.Column="1"
+                             Text="{Binding SourceParent, UpdateSourceTrigger=PropertyChanged}"
+                             behaviors:PathSuggest.Enabled="{Binding PathSuggest}"
+                             Style="{StaticResource TextBox.Toolbar}"
+                             VerticalAlignment="Center"
+                             AutomationProperties.Name="{x:Static l:Strings.Schedule_Batch_LeftChipTip}"
+                             ToolTip="{x:Static l:Strings.Schedule_Batch_LeftChipTip}" />
+                    <Button Grid.Row="0"
+                            Grid.Column="2"
+                            Style="{StaticResource Button.Ghost}"
+                            Command="{Binding BrowseSourceCommand}"
+                            MinHeight="{DynamicResource Control.Height.Default}"
+                            Padding="10,6"
+                            Margin="8,0,0,0"
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="{x:Static l:Strings.Schedule_Batch_PickSourceName}"
+                            ToolTip="{x:Static l:Strings.Schedule_Batch_PickFolderTip}">
+                        <icons:VectorIcon Glyph="{x:Static icons:IconKind.FolderOpen}"
+                                          Width="14"
+                                          Height="14" />
+                    </Button>
+
+                    <TextBox Grid.Row="1"
+                             Grid.Column="1"
+                             Text="{Binding DestParent, UpdateSourceTrigger=PropertyChanged}"
+                             behaviors:PathSuggest.Enabled="{Binding PathSuggest}"
+                             Style="{StaticResource TextBox.Toolbar}"
+                             VerticalAlignment="Center"
+                             Margin="0,16,0,0"
+                             AutomationProperties.Name="{x:Static l:Strings.Schedule_Batch_RightChipTip}"
+                             ToolTip="{x:Static l:Strings.Schedule_Batch_RightChipTip}" />
+                    <Button Grid.Row="1"
+                            Grid.Column="2"
+                            Style="{StaticResource Button.Ghost}"
+                            Command="{Binding BrowseDestCommand}"
+                            MinHeight="{DynamicResource Control.Height.Default}"
+                            Padding="10,6"
+                            Margin="8,16,0,0"
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="{x:Static l:Strings.Schedule_Batch_PickDestName}"
+                            ToolTip="{x:Static l:Strings.Schedule_Batch_PickFolderTip}">
+                        <icons:VectorIcon Glyph="{x:Static icons:IconKind.FolderOpen}"
+                                          Width="14"
+                                          Height="14" />
+                    </Button>
+                </Grid>
+
+                <keepshell:StretchWrapPanel Margin="0,14,0,0"
+                                            ItemWidth="240">
+                    <ListBox Style="{StaticResource ListBox.Segmented}"
+                             ItemsSource="{Binding Modes}"
+                             SelectedIndex="{Binding SelectedModeIndex}"
+                             VerticalAlignment="Center"
+                             Margin="0,0,16,8"
+                             AutomationProperties.Name="{x:Static l:Strings.Overview_Row_DirectionName}" />
+                    <ListBox Style="{StaticResource ListBox.Segmented}"
+                             ItemsSource="{Binding Winners}"
+                             SelectedIndex="{Binding SelectedWinnerIndex}"
+                             VerticalAlignment="Center"
+                             Margin="0,0,16,8"
+                             Visibility="{Binding WinnerApplicable, Converter={StaticResource BoolToVisibility}}"
+                             ToolTip="{x:Static l:Strings.Schedule_Batch_WinnerTip}"
+                             AutomationProperties.Name="{x:Static l:Strings.Overview_Row_WinnerName}" />
+                    <CheckBox Content="{x:Static l:Strings.Schedule_Bulk_Mirror}"
+                              IsChecked="{Binding Mirror}"
+                              IsEnabled="{Binding MirrorApplicable}"
+                              VerticalAlignment="Center"
+                              Margin="0,0,16,8" />
+                    <CheckBox Content="{x:Static l:Strings.Schedule_SelectAll}"
+                              IsChecked="{Binding AllSelected}"
+                              VerticalAlignment="Center"
+                              Margin="0,0,16,8"
+                              Visibility="{Binding HasRows, Converter={StaticResource BoolToVisibility}}" />
+                    <ListBox Style="{StaticResource ListBox.Segmented}"
+                             ItemsSource="{Binding SortSegmentOptions}"
+                             SelectedIndex="{Binding SelectedSort}"
+                             VerticalAlignment="Center"
+                             Margin="0,0,16,8"
+                             AutomationProperties.Name="{x:Static l:Strings.Schedule_Batch_SortName}"
+                             ToolTip="{x:Static l:Strings.Schedule_Batch_SortName}"
+                             Visibility="{Binding HasRows, Converter={StaticResource BoolToVisibility}}" />
+                    <StackPanel keepshell:StretchWrapPanel.Stretch="True"
+                                VerticalAlignment="Center"
+                                Margin="0,0,0,8">
+                        <TextBlock Text="{x:Static l:Strings.Schedule_Card_Exclusions}"
+                                   Style="{StaticResource Caption}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,4" />
+                        <TextBox Text="{Binding Exclusions, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource TextBox.Toolbar}"
+                                 AutomationProperties.Name="{x:Static l:Strings.Schedule_Bulk_Exclusions}"
+                                 ToolTip="{x:Static l:Strings.Schedule_Card_Exclusions}" />
+                    </StackPanel>
+                </keepshell:StretchWrapPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Border Grid.Row="2"
+                Margin="0,10,0,0">
             <Grid>
                 <TextBlock Text="{x:Static l:Strings.Schedule_Batch_EmptyHint}"
                            Style="{StaticResource TextBlock.Subtle}"
@@ -305,8 +327,8 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Row="4"
-              Margin="0,18,0,0">
+        <Grid Grid.Row="3"
+              Margin="0,12,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -315,27 +337,33 @@
             <TextBlock Grid.Column="0"
                        VerticalAlignment="Center"
                        Style="{StaticResource TextBlock.Subtle}"
+                       TextWrapping="Wrap"
+                       Margin="0,0,10,0"
                        Text="{Binding SelectionSummary}"
                        Visibility="{Binding HasRows, Converter={StaticResource BoolToVisibility}}" />
 
             <StackPanel Grid.Column="1"
                         Orientation="Horizontal"
                         HorizontalAlignment="Right">
-                <Button Style="{StaticResource Button.Secondary}"
-                        Command="{Binding CancelCommand}"
-                        Content="{x:Static l:Strings.Schedule_Card_Cancel}"
-                        MinWidth="96"
-                        MinHeight="{DynamicResource Control.Height.Default}"
-                        Padding="14,6"
-                        Margin="0,0,8,0"
-                        IsCancel="True" />
-                <Button Style="{StaticResource Button.Primary}"
-                        Command="{Binding CreateCommand}"
-                        Content="{Binding CreateCaption}"
-                        MinWidth="120"
-                        MinHeight="{DynamicResource Control.Height.Default}"
-                        Padding="14,6"
-                        IsDefault="True" />
+                <Border Style="{StaticResource ActionFocus}"
+                        Margin="-4,-4,6,-4">
+                    <Button Style="{StaticResource Button.Secondary}"
+                            Command="{Binding CancelCommand}"
+                            Content="{x:Static l:Strings.Schedule_Card_Cancel}"
+                            MinWidth="96"
+                            MinHeight="{DynamicResource Control.Height.Default}"
+                            Padding="14,6"
+                            IsCancel="True" />
+                </Border>
+                <Border Style="{StaticResource ActionFocus}">
+                    <Button Style="{StaticResource Button.Primary}"
+                            Command="{Binding CreateCommand}"
+                            Content="{Binding CreateCaption}"
+                            MinWidth="120"
+                            MinHeight="{DynamicResource Control.Height.Default}"
+                            Padding="14,6"
+                            IsDefault="True" />
+                </Border>
             </StackPanel>
         </Grid>
     </Grid>
