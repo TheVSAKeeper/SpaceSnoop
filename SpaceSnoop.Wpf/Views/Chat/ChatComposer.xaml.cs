@@ -9,7 +9,16 @@ public partial class ChatComposer : UserControl
         InitializeComponent();
 
         DataContextChanged += OnDataContextChanged;
-        Loaded += (_, _) => FocusInput();
+        Loaded += (_, _) =>
+        {
+            if (DataContext is ChatViewModel vm)
+            {
+                vm.FocusRequested -= FocusInput;
+                vm.FocusRequested += FocusInput;
+            }
+
+            FocusInput();
+        };
         Unloaded += (_, _) =>
         {
             if (DataContext is ChatViewModel vm)
@@ -26,7 +35,7 @@ public partial class ChatComposer : UserControl
             previous.FocusRequested -= FocusInput;
         }
 
-        if (e.NewValue is ChatViewModel current)
+        if (IsLoaded && e.NewValue is ChatViewModel current)
         {
             current.FocusRequested += FocusInput;
         }
@@ -36,6 +45,11 @@ public partial class ChatComposer : UserControl
     {
         Dispatcher.BeginInvoke(() =>
         {
+            if (!Input.IsVisible)
+            {
+                return;
+            }
+
             Input.Focus();
             Input.CaretIndex = Input.Text.Length;
         });

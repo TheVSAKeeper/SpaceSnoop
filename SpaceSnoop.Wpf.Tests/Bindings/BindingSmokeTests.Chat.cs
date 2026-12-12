@@ -1,12 +1,15 @@
 ﻿using KeepShell.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using SpaceSnoop.Wpf.Bootstrap.Storage;
+using SpaceSnoop.Wpf.ViewModels;
 using SpaceSnoop.Wpf.ViewModels.Chat;
 using SpaceSnoop.Wpf.ViewModels.Settings;
+using SpaceSnoop.Wpf.Views;
 using SpaceSnoop.Wpf.Views.Chat;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Input;
 
 namespace SpaceSnoop.Wpf.Tests;
 
@@ -18,6 +21,69 @@ public partial class BindingSmokeTests
         var store = _services.GetRequiredService<ChatHistoryStore>();
 
         Assert.That(store.FilePath, Is.EqualTo(Path.Combine(_fixture.Root, ChatHistoryStore.FileName)));
+    }
+
+    [TestCase(1.0, false)]
+    [TestCase(1.6, false)]
+    [TestCase(1.6, true)]
+    public void В_узком_чате_доступны_условия_примеры_и_выбор_модели(double scale, bool consent)
+    {
+        using var services = App.ConfigureServices(new MemorySettings(), _logging, _fixture);
+        services.GetRequiredService<AgentPreferences>().Consent = consent;
+        var page = services.GetRequiredService<ChatViewModel>();
+        page.Gates.CliInfo = new("stub", "1.0");
+        var preferences = services.GetRequiredService<ShellPreferences>();
+        var previous = preferences.FontScale;
+        try
+        {
+            preferences.FontScale = scale;
+            var view = new ChatView { Width = 618, Height = 448 };
+            using var host = VisualTestHost.Show(new() { Content = view }, 880, 600, keyboardFocus: true);
+            view.DataContext = page;
+            host.Settle();
+
+            var composer = Descendant<ChatComposer>(view)!;
+            var selectors = Descendants<ComboBox>(composer).ToArray();
+            Assert.That(selectors, Has.Length.EqualTo(3));
+            foreach (var selector in selectors)
+            {
+                var bounds = selector.TransformToAncestor(view).TransformBounds(new(selector.RenderSize));
+                Assert.That(bounds.Bottom, Is.LessThanOrEqualTo(view.ActualHeight));
+                Assert.That(bounds.Right, Is.LessThanOrEqualTo(view.ActualWidth));
+            }
+
+            var action = consent ? page.Gates.EnableMcpCommand : page.Gates.GrantConsentCommand;
+            var gate = Descendants<Button>(view).Single(b => ReferenceEquals(b.Command, action));
+            Assert.That(gate.TranslatePoint(new(0, gate.ActualHeight), view).Y, Is.LessThan(composer.TranslatePoint(new(), view).Y));
+            var examples = Descendants<Button>(view).Where(b => ReferenceEquals(b.Command, page.UseExampleCommand)).ToList();
+            Assert.That(examples, Has.Count.EqualTo(4));
+            Assert.That(gate.Focus(), Is.True);
+            foreach (var button in examples)
+            {
+                ((UIElement)Keyboard.FocusedElement!).MoveFocus(new(FocusNavigationDirection.Next));
+                host.Settle();
+                Assert.That(button.IsKeyboardFocused, Is.True);
+                var bounds = button.TransformToAncestor(view).TransformBounds(new(button.RenderSize));
+                Assert.That(bounds.Top, Is.GreaterThanOrEqualTo(-1));
+                Assert.That(bounds.Bottom, Is.LessThanOrEqualTo(composer.TranslatePoint(new(), view).Y + 1));
+            }
+
+            var input = Descendants<TextBox>(composer).Single(box => box.Name == "Input");
+            var top = input.TranslatePoint(new(), view).Y;
+            input.Text = "Вопрос";
+            host.Settle();
+            Assert.That(input.TranslatePoint(new(), view).Y, Is.EqualTo(top).Within(1));
+            page.UseExampleCommand.Execute(examples[^1].CommandParameter);
+            host.Settle();
+            Assert.That(input.IsKeyboardFocused, Is.True);
+            Assert.That(input.Text, Is.EqualTo(ChatViewModel.Examples[^1].Text));
+            Assert.That(page.SendCommand.CanExecute(null), Is.False);
+            Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+        }
+        finally
+        {
+            preferences.FontScale = previous;
+        }
     }
 
     [TestCase(850, 580, 60)]

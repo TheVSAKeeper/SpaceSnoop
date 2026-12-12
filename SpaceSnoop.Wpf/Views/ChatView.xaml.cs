@@ -14,4 +14,10 @@ public partial class ChatView : UserControl, IView<ChatViewModel>
             }
         };
     }
+
+    private void OnReadingAreaSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        // With a conversation open, even a long access notice must leave the messages reachable.
+        BannerRow.MaxHeight = e.NewSize.Height / 2;
+    }
 }

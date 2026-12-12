@@ -16,13 +16,30 @@
                 <ResourceDictionary
                     Source="pack://application:,,,/SpaceSnoop.Wpf;component/Views/Chat/ChatResources.xaml" />
             </ResourceDictionary.MergedDictionaries>
+
+            <Style x:Key="Chat.SelectorGroup" TargetType="StackPanel">
+                <Setter Property="Orientation" Value="Horizontal" />
+                <Setter Property="VerticalAlignment" Value="Bottom" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource IsLessThan}, ConverterParameter=760}" Value="True">
+                        <Setter Property="Orientation" Value="Vertical" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="Chat.WideLabel" TargetType="TextBlock">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource IsLessThan}, ConverterParameter=760}" Value="True">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
         </ResourceDictionary>
     </UserControl.Resources>
 
     <Border Background="{DynamicResource Bg.Surface}"
             BorderBrush="{DynamicResource Border.Subtle}"
             BorderThickness="0,1,0,0"
-            Padding="16,12">
+            Padding="12,6">
         <StackPanel>
             <Border Style="{StaticResource Chat.Notice}"
                     Margin="0,0,0,10"
@@ -87,6 +104,7 @@
                     <TextBox x:Name="Input"
                              Style="{StaticResource TextBox.Form}"
                              Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="{x:Static l:Strings.Chat_Composer_Hint}"
                              AcceptsReturn="True"
                              TextWrapping="Wrap"
                              MaxHeight="140"
@@ -142,35 +160,50 @@
                                               Width="15"
                                               Height="15"
                                               VerticalAlignment="Center"
-                                              Margin="0,0,8,0" />
+                                              Margin="4,0" />
                             <TextBlock Text="{x:Static l:Strings.Chat_Composer_Send}"
+                                       Style="{StaticResource Chat.WideLabel}"
                                        VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
             </Grid>
 
-            <Grid Margin="0,8,0,0">
+            <Grid Margin="0,4,0,0">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <WrapPanel>
-                    <ComboBox Style="{StaticResource Chat.Selector}"
-                              ItemsSource="{Binding Gates.BackendOptions}"
-                              SelectedItem="{Binding Gates.SelectedBackendOption, Mode=TwoWay}"
-                              ToolTip="{x:Static l:Strings.Chat_Composer_CliTip}"
-                              AutomationProperties.Name="{x:Static l:Strings.Chat_Composer_CliName}">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding Title}"
-                                           ToolTip="{Binding Hint}" />
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
+                    <StackPanel Style="{StaticResource Chat.SelectorGroup}">
+                        <TextBlock Text="{x:Static l:Strings.Chat_Composer_CliName}" Margin="0,0,4,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource IsLessThan}, ConverterParameter=760}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <ComboBox Style="{StaticResource Chat.Selector}"
+                                  ItemsSource="{Binding Gates.BackendOptions}"
+                                  SelectedItem="{Binding Gates.SelectedBackendOption, Mode=TwoWay}"
+                                  ToolTip="{x:Static l:Strings.Chat_Composer_CliTip}"
+                                  AutomationProperties.Name="{x:Static l:Strings.Chat_Composer_CliName}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Title}"
+                                               ToolTip="{Binding Hint}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
 
-                    <StackPanel Orientation="Horizontal"
+                    <StackPanel Style="{StaticResource Chat.SelectorGroup}"
                                 Margin="8,0,0,0">
                         <TextBlock Text="{x:Static l:Strings.Chat_Composer_ModelLabel}"
                                    Style="{StaticResource Caption}"
@@ -190,7 +223,7 @@
                         </ComboBox>
                     </StackPanel>
 
-                    <StackPanel Orientation="Horizontal"
+                    <StackPanel Style="{StaticResource Chat.SelectorGroup}"
                                 Margin="8,0,0,0">
                         <TextBlock Text="{x:Static l:Strings.Chat_Composer_EffortLabel}"
                                    Style="{StaticResource Caption}"
@@ -205,7 +238,8 @@
                 </WrapPanel>
 
                 <TextBlock Grid.Row="1"
-                           Style="{StaticResource TextBlock.Subtle}"
+                           Style="{StaticResource Chat.WideLabel}"
+                           Foreground="{DynamicResource Fg.Secondary}"
                            FontSize="{DynamicResource Font.Size.S}"
                            HorizontalAlignment="Right"
                            VerticalAlignment="Center"

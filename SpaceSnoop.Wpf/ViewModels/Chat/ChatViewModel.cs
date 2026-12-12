@@ -158,6 +158,7 @@ public sealed partial class ChatViewModel : ObservableObject, IPageHeader
     private void UseExample(string? example)
     {
         InputText = example ?? string.Empty;
+        FocusRequested?.Invoke();
     }
 
     [RelayCommand(CanExecute = nameof(CanCancel))]

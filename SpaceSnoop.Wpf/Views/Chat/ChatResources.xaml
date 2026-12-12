@@ -161,6 +161,10 @@
                                           VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource Accent.Primary}" />
+                            <Setter TargetName="Card" Property="Background" Value="{DynamicResource Accent.Soft}" />
+                        </Trigger>
                         <Trigger Property="IsMouseOver"
                                  Value="True">
                             <Setter TargetName="Card"
@@ -334,7 +338,7 @@
         <Setter Property="FontSize"
                 Value="{DynamicResource Font.Size.S}" />
         <Setter Property="Height"
-                Value="26" />
+                Value="Auto" />
         <Setter Property="MinHeight"
                 Value="26" />
     </Style>

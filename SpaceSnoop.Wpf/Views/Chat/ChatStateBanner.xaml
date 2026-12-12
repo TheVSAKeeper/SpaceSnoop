@@ -29,6 +29,12 @@
                         Value="16" />
                 <Setter Property="Margin"
                         Value="16,16,16,0" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource IsLessThan}, ConverterParameter=760}" Value="True">
+                        <Setter Property="Padding" Value="10,6" />
+                        <Setter Property="Margin" Value="6,4,6,6" />
+                    </DataTrigger>
+                </Style.Triggers>
             </Style>
 
             <Style x:Key="Chat.BannerText"
@@ -37,7 +43,7 @@
                 <Setter Property="TextWrapping"
                         Value="Wrap" />
                 <Setter Property="Margin"
-                        Value="0,6,0,0" />
+                        Value="0,4,0,0" />
             </Style>
 
             <Style x:Key="Chat.BannerIcon"
@@ -59,28 +65,28 @@
                 BorderBrush="{DynamicResource Border.Subtle}"
                 ToolTip="{Binding Gates.DetectingCliHint}"
                 Visibility="{Binding Gates.IsDetectingCli, Converter={StaticResource BoolToVisibility}}">
-            <StackPanel Orientation="Horizontal">
+            <DockPanel>
                 <icons:VectorIcon Style="{StaticResource Chat.BannerIcon}"
                                   Glyph="{x:Static icons:IconKind.LoaderCircle}"
                                   Foreground="{DynamicResource Fg.Muted}" />
-                <TextBlock Text="{Binding Gates.DetectingCliText}"
+                <TextBlock TextWrapping="Wrap" Text="{Binding Gates.DetectingCliText}"
                            Style="{StaticResource TextBlock.Subtle}"
                            VerticalAlignment="Center" />
-            </StackPanel>
+            </DockPanel>
         </Border>
 
         <Border Style="{StaticResource Chat.Banner}"
                 BorderBrush="{DynamicResource State.Warning}"
                 Visibility="{Binding Gates.ShowCliMissingBanner, Converter={StaticResource BoolToVisibility}}">
             <StackPanel>
-                <StackPanel Orientation="Horizontal">
+                <DockPanel>
                     <icons:VectorIcon Style="{StaticResource Chat.BannerIcon}"
                                       Glyph="{x:Static icons:IconKind.BotOff}"
                                       Foreground="{DynamicResource State.WarningText}" />
-                    <TextBlock Text="{Binding Gates.CliMissingTitle}"
+                    <TextBlock TextWrapping="Wrap" Text="{Binding Gates.CliMissingTitle}"
                                FontWeight="{DynamicResource Font.Weight.SemiBold}"
                                VerticalAlignment="Center" />
-                </StackPanel>
+                </DockPanel>
                 <TextBlock Style="{StaticResource Chat.BannerText}"
                            Text="{Binding Gates.CliMissingText}" />
                 <TextBlock Style="{StaticResource Chat.BannerText}"
@@ -89,8 +95,7 @@
                 <TextBlock Style="{StaticResource Chat.BannerText}"
                            Text="{Binding Gates.AlternativeCliText}"
                            Visibility="{Binding Gates.HasAlternativeCli, Converter={StaticResource BoolToVisibility}}" />
-                <StackPanel Orientation="Horizontal"
-                            HorizontalAlignment="Left"
+                <WrapPanel HorizontalAlignment="Left"
                             Margin="0,10,0,0">
                     <Button Style="{StaticResource Button.Primary}"
                             Content="{Binding Gates.SwitchToAlternativeText}"
@@ -100,7 +105,7 @@
                     <Button Style="{StaticResource Button.Secondary}"
                             Content="{x:Static l:Strings.Chat_Banner_Retry}"
                             Command="{Binding Gates.RecheckCliCommand}" />
-                </StackPanel>
+                </WrapPanel>
             </StackPanel>
         </Border>
 
@@ -108,14 +113,14 @@
                 BorderBrush="{DynamicResource State.Info}"
                 Visibility="{Binding Gates.ShowConsentBanner, Converter={StaticResource BoolToVisibility}}">
             <StackPanel>
-                <StackPanel Orientation="Horizontal">
+                <DockPanel>
                     <icons:VectorIcon Style="{StaticResource Chat.BannerIcon}"
                                       Glyph="{x:Static icons:IconKind.ShieldAlert}"
                                       Foreground="{DynamicResource State.InfoText}" />
-                    <TextBlock Text="{x:Static l:Strings.Chat_Banner_ConsentTitle}"
+                    <TextBlock TextWrapping="Wrap" Text="{x:Static l:Strings.Chat_Banner_ConsentTitle}"
                                FontWeight="{DynamicResource Font.Weight.SemiBold}"
                                VerticalAlignment="Center" />
-                </StackPanel>
+                </DockPanel>
                 <TextBlock Style="{StaticResource Chat.BannerText}"
                            Text="{Binding Gates.ConsentText}" />
                 <TextBlock Style="{StaticResource Chat.BannerText}"
@@ -124,7 +129,7 @@
                         Content="{x:Static l:Strings.Chat_Banner_Allow}"
                         Command="{Binding Gates.GrantConsentCommand}"
                         HorizontalAlignment="Left"
-                        Margin="0,10,0,0" />
+                        Margin="0,6,0,0" />
             </StackPanel>
         </Border>
 
@@ -132,14 +137,14 @@
                 BorderBrush="{DynamicResource State.Warning}"
                 Visibility="{Binding Gates.ShowMcpBanner, Converter={StaticResource BoolToVisibility}}">
             <StackPanel>
-                <StackPanel Orientation="Horizontal">
+                <DockPanel>
                     <icons:VectorIcon Style="{StaticResource Chat.BannerIcon}"
                                       Glyph="{x:Static icons:IconKind.Unplug}"
                                       Foreground="{DynamicResource State.WarningText}" />
-                    <TextBlock Text="{x:Static l:Strings.Chat_Banner_AccessOffTitle}"
+                    <TextBlock TextWrapping="Wrap" Text="{x:Static l:Strings.Chat_Banner_AccessOffTitle}"
                                FontWeight="{DynamicResource Font.Weight.SemiBold}"
                                VerticalAlignment="Center" />
-                </StackPanel>
+                </DockPanel>
                 <TextBlock Style="{StaticResource Chat.BannerText}"
                            Text="{x:Static l:Strings.Chat_Banner_AccessOffBody}" />
                 <Button Style="{StaticResource Button.Primary}"
@@ -158,12 +163,12 @@
                 Margin="16,12,16,0"
                 ToolTip="{Binding Gates.ShellNotice}"
                 Visibility="{Binding Gates.ShowShellBanner, Converter={StaticResource BoolToVisibility}}">
-            <StackPanel Orientation="Horizontal">
+            <DockPanel>
                 <icons:VectorIcon Style="{StaticResource Chat.NoticeIcon}"
                                   Glyph="{x:Static icons:IconKind.SquareTerminal}" />
-                <TextBlock Style="{StaticResource Chat.NoticeText}"
+                <TextBlock TextWrapping="Wrap" Style="{StaticResource Chat.NoticeText}"
                            Text="{Binding Gates.ShellNoticeShort}" />
-            </StackPanel>
+            </DockPanel>
         </Border>
     </StackPanel>
 </UserControl>

@@ -2,6 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:SpaceSnoop.Wpf.ViewModels.Chat"
+             xmlns:icons="https://schemas.keepshell.dev/wpf"
              xmlns:chat="clr-namespace:SpaceSnoop.Wpf.Views.Chat"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -9,6 +10,10 @@
              d:DataContext="{d:DesignInstance vm:ChatViewModel}"
              d:DesignHeight="700"
              d:DesignWidth="900">
+
+    <UserControl.Resources>
+        <ResourceDictionary Source="pack://application:,,,/SpaceSnoop.Wpf;component/Views/Chat/ChatResources.xaml" />
+    </UserControl.Resources>
 
     <Grid>
         <Grid.ColumnDefinitions>
@@ -21,14 +26,128 @@
 
         <Grid Grid.Column="1">
             <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <chat:ChatStateBanner Grid.Row="0" />
-            <chat:ChatTranscript Grid.Row="1" />
-            <chat:ChatComposer Grid.Row="2" />
+            <Grid SizeChanged="OnReadingAreaSizeChanged">
+                <Grid.RowDefinitions>
+                    <RowDefinition x:Name="BannerRow" Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <ScrollViewer x:Name="Introduction"
+                              IsTabStop="False"
+                              HorizontalScrollBarVisibility="Disabled"
+                              VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer.Style>
+                        <Style TargetType="ScrollViewer">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasMessages}" Value="False">
+                                    <Setter Property="Grid.RowSpan" Value="2" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ScrollViewer.Style>
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <chat:ChatStateBanner />
+
+                        <StackPanel Grid.Row="1"
+                                    VerticalAlignment="Center"
+                                    HorizontalAlignment="Center"
+                                    MaxWidth="640"
+                                    Margin="16,8,8,16"
+                                    Visibility="{Binding HasMessages, Converter={StaticResource InverseBoolToVisibility}}">
+                            <Border>
+                                <Border.Style>
+                                    <Style TargetType="Border" BasedOn="{StaticResource Chat.HeroAvatar}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ActualHeight, ElementName=Introduction, Converter={StaticResource IsLessThan}, ConverterParameter=450}"
+                                                         Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <icons:VectorIcon Width="28"
+                                                  Height="28"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"
+                                                  Foreground="{DynamicResource Accent.Text}"
+                                                  Glyph="{x:Static icons:IconKind.Rat}" />
+                            </Border>
+
+                            <TextBlock Style="{StaticResource Chat.Headline}"
+                                       Text="{Binding AgentName}" />
+                            <TextBlock Style="{StaticResource Chat.Subhead}"
+                                       Text="{Binding Greeting}" />
+                            <TextBlock Style="{StaticResource Chat.Hint}"
+                                       Text="{Binding Gates.EmptyStateHint}" />
+
+                            <ItemsControl ItemsSource="{x:Static vm:ChatViewModel.Examples}"
+                                          Focusable="False"
+                                          IsTabStop="False"
+                                          Margin="0,12,0,0">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid>
+                                            <UniformGrid.Style>
+                                                <Style TargetType="UniformGrid">
+                                                    <Setter Property="Columns" Value="2" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}, Converter={StaticResource IsLessThan}, ConverterParameter=700}"
+                                                                     Value="True">
+                                                            <Setter Property="Columns" Value="1" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </UniformGrid.Style>
+                                        </UniformGrid>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:ChatExample}">
+                                        <Button Style="{StaticResource Chat.ExampleCard}"
+                                                Command="{Binding DataContext.UseExampleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                AutomationProperties.Name="{Binding Text}"
+                                                CommandParameter="{Binding Text}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <icons:VectorIcon Grid.Column="0"
+                                                                  Width="15"
+                                                                  Height="15"
+                                                                  VerticalAlignment="Top"
+                                                                  Margin="0,2,10,0"
+                                                                  Foreground="{DynamicResource Accent.Text}"
+                                                                  Kind="{Binding Icon}" />
+                                                <TextBlock Grid.Column="1"
+                                                           Text="{Binding Text}"
+                                                           TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource Fg.Primary}"
+                                                           FontWeight="{DynamicResource Font.Weight.Regular}"
+                                                           FontSize="{DynamicResource Font.Size.S}" />
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+
+                <chat:ChatTranscript Grid.Row="1"
+                                     Visibility="{Binding HasMessages, Converter={StaticResource BoolToVisibility}}" />
+            </Grid>
+
+            <chat:ChatComposer Grid.Row="1" />
         </Grid>
     </Grid>
 </UserControl>
