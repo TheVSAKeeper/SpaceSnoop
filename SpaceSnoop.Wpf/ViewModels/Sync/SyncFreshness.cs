@@ -55,9 +55,14 @@ internal static class SyncFreshness
 {
     internal static FreshnessSummary Compute(DirectoryComparison root)
     {
+        return Summarize(root).Freshness;
+    }
+
+    internal static SyncComparisonSummary Summarize(DirectoryComparison root)
+    {
         var accumulator = new FreshnessAccumulator(DirectoryComparer.FatTimestampTolerance);
-        accumulator.Walk(root);
-        return accumulator.Build();
+        var (files, directories) = ComparisonResult.CollectStatistics(root, accumulator.AddFile);
+        return new(files, directories, accumulator.Build());
     }
 
     internal static (int Count, DateTime? Newest) DeletionRecency(DirectoryComparison root)
@@ -78,19 +83,6 @@ internal static class SyncFreshness
         private DateTime? _leftChangedMax;
         private DateTime? _rightChangedMax;
 
-        public void Walk(DirectoryComparison dir)
-        {
-            foreach (var file in dir.Files)
-            {
-                AddFile(file);
-            }
-
-            foreach (var sub in dir.SubDirectories)
-            {
-                Walk(sub);
-            }
-        }
-
         public FreshnessSummary Build()
         {
             return new(_leftNewer, _rightNewer, _leftMax, _rightMax, _leftOnly, _rightOnly, _leftChangedMax, _rightChangedMax);
@@ -104,7 +96,7 @@ internal static class SyncFreshness
             }
         }
 
-        private void AddFile(FileComparison file)
+        public void AddFile(FileComparison file)
         {
             Bump(ref _leftMax, file.LeftModified);
             Bump(ref _rightMax, file.RightModified);

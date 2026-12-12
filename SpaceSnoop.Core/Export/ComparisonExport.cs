@@ -84,6 +84,7 @@ public static class ComparisonExport
         var selection = new EntrySelection(entryLimit);
         selection.Collect(result.Root);
         var entries = selection.Entries();
+        var (files, directories) = ComparisonResult.CollectStatistics(result.Root);
 
         return new()
         {
@@ -93,8 +94,8 @@ public static class ComparisonExport
             RightPath = result.RightPath,
             Options = options,
             Totals = new(
-                result.GetStatistics().ToDictionary(static x => x.Key.ToString(), static x => x.Value),
-                result.GetDirectoryStatistics().ToDictionary(static x => x.Key.ToString(), static x => x.Value),
+                files.ToDictionary(static x => x.Key.ToString(), static x => x.Value),
+                directories.ToDictionary(static x => x.Key.ToString(), static x => x.Value),
                 result.CountPlannedActions()),
             Directories = BuildDirectories(result.Root),
             Entries = entries,

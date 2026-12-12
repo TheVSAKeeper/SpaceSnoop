@@ -830,9 +830,15 @@ public class ComparisonResultTests
 
         var result = new ComparisonResult("C:\\Left", "C:\\Right", root);
         var stats = result.GetStatistics();
+        var visited = new List<FileComparison>();
+        var (files, directories) = ComparisonResult.CollectStatistics(root, visited.Add);
 
         using (Assert.EnterMultipleScope())
         {
+            Assert.That(files, Is.EquivalentTo(stats));
+            Assert.That(directories, Is.EquivalentTo(result.GetDirectoryStatistics()));
+            Assert.That(directories.Values.Sum(), Is.EqualTo(1));
+            Assert.That(visited, Is.EquivalentTo(root.Files.Concat(sub.Files)));
             Assert.That(stats[ComparisonStatus.Identical], Is.EqualTo(1));
             Assert.That(stats[ComparisonStatus.LeftOnly], Is.EqualTo(1));
             Assert.That(stats[ComparisonStatus.RightOnly], Is.EqualTo(1));

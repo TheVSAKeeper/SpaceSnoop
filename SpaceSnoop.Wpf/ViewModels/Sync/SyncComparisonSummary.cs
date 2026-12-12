@@ -7,6 +7,6 @@ internal sealed record SyncComparisonSummary(
 {
     internal static SyncComparisonSummary Capture(ComparisonResult comparison)
     {
-        return new(comparison.GetStatistics(), comparison.GetDirectoryStatistics(), SyncFreshness.Compute(comparison.Root));
+        return SyncFreshness.Summarize(comparison.Root);
     }
 }

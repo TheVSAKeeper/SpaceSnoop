@@ -2,34 +2,25 @@
 
 public sealed class ComparisonResult(string leftPath, string rightPath, DirectoryComparison root)
 {
+    private static readonly ComparisonStatus[] Statuses = Enum.GetValues<ComparisonStatus>();
+    private static readonly int StatusSlots = (int)Statuses[^1] + 1;
+
     public string LeftPath { get; } = leftPath;
     public string RightPath { get; } = rightPath;
     public DirectoryComparison Root { get; } = root;
 
     public Dictionary<ComparisonStatus, int> GetStatistics()
     {
-        var stats = new Dictionary<ComparisonStatus, int>();
-
-        foreach (var status in Enum.GetValues<ComparisonStatus>())
-        {
-            stats[status] = 0;
-        }
-
-        CountRecursive(Root, stats);
-        return stats;
+        var files = new int[StatusSlots];
+        CountRecursive(Root, files, null, null);
+        return ToStatistics(files);
     }
 
     public Dictionary<ComparisonStatus, int> GetDirectoryStatistics()
     {
-        var stats = new Dictionary<ComparisonStatus, int>();
-
-        foreach (var status in Enum.GetValues<ComparisonStatus>())
-        {
-            stats[status] = 0;
-        }
-
-        CountDirectoriesRecursive(Root, stats);
-        return stats;
+        var directories = new int[StatusSlots];
+        CountRecursive(Root, null, directories, null);
+        return ToStatistics(directories);
     }
 
     public void ApplyMode(SyncMode mode, bool mirror = false, SyncWinner winner = SyncWinner.Newest)
@@ -66,6 +57,16 @@ public sealed class ComparisonResult(string leftPath, string rightPath, Director
     public PlannedActions CountPlannedActions()
     {
         return CountPlannedActions(out _);
+    }
+
+    internal static (Dictionary<ComparisonStatus, int> Files, Dictionary<ComparisonStatus, int> Directories) CollectStatistics(
+        DirectoryComparison root,
+        Action<FileComparison>? visitFile = null)
+    {
+        var files = new int[StatusSlots];
+        var directories = new int[StatusSlots];
+        CountRecursive(root, files, directories, visitFile);
+        return (ToStatistics(files), ToStatistics(directories));
     }
 
     internal PlannedActions CountPlannedActions(out bool hasPending)
@@ -186,25 +187,30 @@ public sealed class ComparisonResult(string leftPath, string rightPath, Director
         return count;
     }
 
-    private static void CountRecursive(DirectoryComparison dir, Dictionary<ComparisonStatus, int> stats)
+    private static Dictionary<ComparisonStatus, int> ToStatistics(int[] counts)
     {
-        foreach (var file in dir.Files)
-        {
-            stats[file.Status]++;
-        }
-
-        foreach (var sub in dir.SubDirectories)
-        {
-            CountRecursive(sub, stats);
-        }
+        return Statuses.ToDictionary(static x => x, x => counts[(int)x]);
     }
 
-    private static void CountDirectoriesRecursive(DirectoryComparison dir, Dictionary<ComparisonStatus, int> stats)
+    private static void CountRecursive(DirectoryComparison dir, int[]? files, int[]? directories, Action<FileComparison>? visitFile)
     {
+        if (files is not null)
+        {
+            foreach (var file in dir.Files)
+            {
+                files[(int)file.Status]++;
+                visitFile?.Invoke(file);
+            }
+        }
+
         foreach (var sub in dir.SubDirectories)
         {
-            stats[sub.Status]++;
-            CountDirectoriesRecursive(sub, stats);
+            if (directories is not null)
+            {
+                directories[(int)sub.Status]++;
+            }
+
+            CountRecursive(sub, files, directories, visitFile);
         }
     }
 
