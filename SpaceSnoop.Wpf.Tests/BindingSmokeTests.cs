@@ -1396,19 +1396,27 @@ public partial class BindingSmokeTests
     [Test]
     public void Замер_Windows_не_блокирует_вкладки_и_остаётся_видимым_после_перехода()
     {
-        Assert.That(_shell.TryNavigate(SectionKey.Cleanup), Is.True);
+        Assert.That(_shell.TryNavigate(SectionKey.Scan), Is.True);
+        Settle();
         var page = _services.GetRequiredService<CleanupPageViewModel>();
         VisualTestHost.Run(() => GalleryStates.SettleCleanupAsync(_services));
         page.Development.ShowForAutomation();
         page.Windows.ShowBusyForAutomation([new(1200, 3, [], CleanupAvailability.Available)]);
         try
         {
+            page.SelectedSectionIndex = 0;
+            Assert.That(_shell.TryNavigate(SectionKey.Cleanup), Is.True);
             Settle();
             var view = Descendant<CleanupView>(_window)!;
+            var targets = Descendant<CleanupTargetList>(view);
+            Assert.That(targets, Is.Not.Null);
+            Assert.That(Descendant<DockerView>(view), Is.Null);
+            Assert.That(Descendant<DeveloperCleanupView>(view), Is.Null);
             var sections = Descendants<ListBox>(view).Single(x => AutomationProperties.GetName(x) == "Раздел очистки");
             Assert.That(sections.IsEnabled, Is.True);
             sections.SelectedIndex = 2;
             Settle();
+            Assert.That(Descendant<ProjectCleanupView>(view), Is.Null);
             var areas = Descendants<ListBox>(view).Single(x => AutomationProperties.GetName(x) == "Область разработки");
             Assert.That(areas.IsEnabled, Is.True);
             areas.SelectedIndex = 1;
@@ -1418,6 +1426,9 @@ public partial class BindingSmokeTests
             {
                 Assert.That(page.IsDevelopmentActive, Is.True);
                 Assert.That(page.Development.IsProjectsActive, Is.True);
+                Assert.That(Descendant<ProjectCleanupView>(view)?.IsVisible, Is.True);
+                Assert.That(Descendant<WorkloadCleanupView>(view), Is.Null);
+                Assert.That(Descendant<DotNetCleanView>(view), Is.Null);
                 Assert.That(page.IsBusy, Is.True);
                 Assert.That(page.StatusCaption, Is.EqualTo(page.Windows.StatusCaption));
                 Assert.That(page.ProgressValue, Is.EqualTo(1));
@@ -1427,6 +1438,10 @@ public partial class BindingSmokeTests
                 Assert.That(Descendants<Button>(operations).Any(x => x.IsVisible && ReferenceEquals(x.Command, page.CancelCommand)), Is.True);
                 Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
             });
+
+            sections.SelectedIndex = 0;
+            Settle();
+            Assert.That(Descendant<CleanupTargetList>(view), Is.SameAs(targets));
         }
         finally
         {
