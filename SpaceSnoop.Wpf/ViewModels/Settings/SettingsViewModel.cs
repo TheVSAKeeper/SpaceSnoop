@@ -26,6 +26,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageHeader
     private readonly ISettingsStore _settings;
     private readonly IDialogService _dialogs;
     private readonly AgentBackends _agentBackends;
+    private readonly ChatHistoryStore _chatHistory;
     private readonly IClipboardService _clipboard;
     private readonly IShellLauncher _shell;
     private readonly IApplicationLifetime _lifetime;
@@ -276,6 +277,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageHeader
         AgentPreferences agent,
         AgentModelSelector agentModels,
         AgentBackends agentBackends,
+        ChatHistoryStore chatHistory,
         ISettingsStore settings,
         IDialogService dialogs,
         IClipboardService clipboard,
@@ -287,6 +289,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageHeader
         Agent = agent;
         AgentModel = agentModels;
         _agentBackends = agentBackends;
+        _chatHistory = chatHistory;
         Theme = theme;
         ThemePacks = themePacks;
         Shell = shell;

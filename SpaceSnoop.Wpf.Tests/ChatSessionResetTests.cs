@@ -13,6 +13,7 @@ public class ChatSessionResetTests
 {
     private string _directory = string.Empty;
     private McpServerController? _mcpServer;
+    private ChatHistoryStore? _store;
 
     [SetUp]
     public void SetUp()
@@ -26,6 +27,8 @@ public class ChatSessionResetTests
     {
         _mcpServer?.Dispose();
         _mcpServer = null;
+        _store?.Dispose();
+        _store = null;
 
         try
         {
@@ -202,9 +205,9 @@ public class ChatSessionResetTests
 
         backends = new(preferences, Path.Combine(_directory, "agents"));
 
-        var store = new ChatHistoryStore(NullLogger<ChatHistoryStore>.Instance, Path.Combine(_directory, ChatHistoryStore.FileName));
+        _store = new ChatHistoryStore(NullLogger<ChatHistoryStore>.Instance, Path.Combine(_directory, ChatHistoryStore.FileName));
 
-        store.Save(
+        _store.Save(
         [
             new()
             {
@@ -226,7 +229,7 @@ public class ChatSessionResetTests
         ]);
 
         return new(
-            store,
+            _store,
             new NoopDialogs(),
             NullLogger.Instance,
             backends,

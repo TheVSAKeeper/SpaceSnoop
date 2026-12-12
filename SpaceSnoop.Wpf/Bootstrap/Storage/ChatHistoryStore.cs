@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 
 namespace SpaceSnoop.Wpf.Bootstrap.Storage;
 
-public sealed class ChatHistoryStore
+public sealed class ChatHistoryStore : IDisposable
 {
     public const string FileName = "chat-history.json";
 
@@ -26,6 +26,9 @@ public sealed class ChatHistoryStore
     };
 
     private readonly ILogger<ChatHistoryStore> _logger;
+    private readonly ConcurrentExclusiveSchedulerPair _queue = new(TaskScheduler.Default);
+    private readonly TaskFactory _work;
+    private Task _pending = Task.CompletedTask;
 
     public string FilePath { get; }
 
@@ -33,6 +36,11 @@ public sealed class ChatHistoryStore
     {
         _logger = logger;
         FilePath = filePath ?? Path.Combine(AppStorage.DataDirectory, FileName);
+        _work = new(
+            CancellationToken.None,
+            TaskCreationOptions.DenyChildAttach | TaskCreationOptions.HideScheduler,
+            TaskContinuationOptions.None,
+            _queue.ExclusiveScheduler);
     }
 
     public static string MakeTitle(string prompt)
@@ -71,6 +79,13 @@ public sealed class ChatHistoryStore
         return [.. conversations.Where(conversation => conversation.Messages.Count > 0).Take(AppDefaults.AgentHistoryLimit)];
     }
 
+    internal Task<List<ChatConversationRecord>> LoadAsync()
+    {
+        var read = _work.StartNew(Load, CancellationToken.None);
+        _pending = read;
+        return read;
+    }
+
     public List<ChatConversationRecord> Load()
     {
         if (!File.Exists(FilePath))
@@ -104,13 +119,33 @@ public sealed class ChatHistoryStore
         return JsonSerializer.Deserialize<ChatHistoryDocument>(reader.BaseStream, Options);
     }
 
+    internal Task SaveAsync(IEnumerable<ChatConversationRecord> conversations)
+    {
+        var snapshot = Trim(conversations);
+        var write = _work.StartNew(() => Write(snapshot), CancellationToken.None);
+        _pending = write;
+        return write;
+    }
+
+    internal async Task WaitForPendingAsync()
+    {
+        Task operation;
+        do
+        {
+            operation = _pending;
+            await operation;
+        }
+        while (!ReferenceEquals(operation, _pending));
+    }
+
     public void Save(IEnumerable<ChatConversationRecord> conversations)
     {
-        var document = new ChatHistoryDocument
-        {
-            Conversations = Trim(conversations),
-        };
+        SaveAsync(conversations).GetAwaiter().GetResult();
+    }
 
+    private void Write(List<ChatConversationRecord> conversations)
+    {
+        var document = new ChatHistoryDocument { Conversations = conversations };
         try
         {
             if (document.Conversations.Count == 0 && !File.Exists(FilePath))
@@ -128,5 +163,11 @@ public sealed class ChatHistoryStore
         {
             _logger.ChatHistoryWriteFailed(exception, FilePath);
         }
+    }
+
+    public void Dispose()
+    {
+        _queue.Complete();
+        _queue.Completion.GetAwaiter().GetResult();
     }
 }

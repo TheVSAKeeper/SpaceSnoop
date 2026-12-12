@@ -25,9 +25,61 @@ public class ChatHistoryTests
     }
 
     [Test]
+    public async Task Очередь_сохраняет_снимок_на_момент_вызова_и_не_воскрешает_удалённый_разговор()
+    {
+        using var store = new ChatHistoryStore(NullLogger<ChatHistoryStore>.Instance, _path);
+        var records = new List<ChatConversationRecord> { Conversation("old", new string('я', 100_000)) };
+        var save = store.SaveAsync(records);
+        records.Clear();
+        var initial = store.LoadAsync();
+        var clear = store.SaveAsync(records);
+        var current = store.LoadAsync();
+        await store.WaitForPendingAsync();
+        await Task.WhenAll(save, clear);
+        Assert.That((await initial).Single().Id, Is.EqualTo("old"));
+        Assert.That(await current, Is.Empty);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Выход_или_перенос_данных_дожидается_последней_поставленной_в_очередь_версии(bool migrate)
+    {
+        var root = Directory.CreateTempSubdirectory("spacesnoop-history-");
+        var source = root.CreateSubdirectory("source").FullName;
+        var target = migrate ? root.CreateSubdirectory("moved").FullName : source;
+        try
+        {
+            Task previous;
+            Task last;
+            using (var store = new ChatHistoryStore(NullLogger<ChatHistoryStore>.Instance, Path.Combine(source, ChatHistoryStore.FileName)))
+            {
+                previous = store.SaveAsync([Conversation("previous", new string('я', 100_000))]);
+                last = store.SaveAsync([Conversation("last", "Последняя версия")]);
+                if (migrate)
+                {
+                    await store.WaitForPendingAsync();
+                    Assert.That(last.IsCompletedSuccessfully, Is.True);
+                    Assert.That(AppStorage.Migrate(source, target), Is.Zero);
+                    Assert.That(File.Exists(store.FilePath), Is.False);
+                }
+            }
+
+            Assert.That(previous.IsCompletedSuccessfully, Is.True);
+            Assert.That(last.IsCompletedSuccessfully, Is.True);
+            using var next = new ChatHistoryStore(NullLogger<ChatHistoryStore>.Instance, Path.Combine(target, ChatHistoryStore.FileName));
+            Assert.That((await next.LoadAsync()).Single().Id, Is.EqualTo("last"));
+            Assert.That(Directory.EnumerateFiles(root.FullName, "*.tmp", SearchOption.AllDirectories), Is.Empty);
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [Test]
     public void Сбой_замены_сохраняет_предыдущую_историю_до_успешной_повторной_записи()
     {
-        var store = new ChatHistoryStore(NullLogger<ChatHistoryStore>.Instance, _path);
+        using var store = new ChatHistoryStore(NullLogger<ChatHistoryStore>.Instance, _path);
         store.Save([Conversation("first", "Первый")]);
         using (File.Open(_path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
         {
@@ -44,7 +96,7 @@ public class ChatHistoryTests
     {
         File.WriteAllText(_path, "{ не json");
 
-        var store = new ChatHistoryStore(NullLogger<ChatHistoryStore>.Instance, _path);
+        using var store = new ChatHistoryStore(NullLogger<ChatHistoryStore>.Instance, _path);
 
         Assert.That(store.Load(), Is.Empty);
     }
@@ -92,7 +144,7 @@ public class ChatHistoryTests
             },
             .. Enumerable.Range(0, AppDefaults.AgentHistoryLimit + 5).Select(index => Conversation($"старый-{index}", "Вопрос")),
         ];
-        var store = new ChatHistoryStore(NullLogger<ChatHistoryStore>.Instance, _path);
+        using var store = new ChatHistoryStore(NullLogger<ChatHistoryStore>.Instance, _path);
         store.Save(conversations);
 
         using var document = JsonDocument.Parse(File.ReadAllText(_path));
@@ -108,7 +160,7 @@ public class ChatHistoryTests
     [Test]
     public void Разговор_переживает_запись_и_чтение()
     {
-        var store = new ChatHistoryStore(NullLogger<ChatHistoryStore>.Instance, _path);
+        using var store = new ChatHistoryStore(NullLogger<ChatHistoryStore>.Instance, _path);
         var saved = Conversation("разговор", "Куда делось место?") with
         {
             Backend = AgentBackendKind.Codex,
@@ -144,7 +196,7 @@ public class ChatHistoryTests
         File.WriteAllText(_path, """
             {"version":1,"conversations":[{"id":"old","sessionId":"old-session","messages":[{"role":"User","text":"Вопрос"}]}]}
             """, System.Text.Encoding.GetEncoding(encoding));
-        var store = new ChatHistoryStore(NullLogger<ChatHistoryStore>.Instance, _path);
+        using var store = new ChatHistoryStore(NullLogger<ChatHistoryStore>.Instance, _path);
         var record = store.Load().Single();
 
         Assert.Multiple(() =>

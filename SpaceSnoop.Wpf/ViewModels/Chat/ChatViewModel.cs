@@ -218,7 +218,7 @@ public sealed partial class ChatViewModel : ObservableObject, IPageHeader
     }
 
     [RelayCommand(CanExecute = nameof(CanManageConversation))]
-    private void RewindTo(ChatMessageViewModel? message)
+    private async Task RewindToAsync(ChatMessageViewModel? message)
     {
         if (message is not { IsUser: true })
         {
@@ -247,9 +247,10 @@ public sealed partial class ChatViewModel : ObservableObject, IPageHeader
         History.SessionId = null;
         History.ResumedFromDisk = false;
 
-        PersistRewind();
+        var save = Messages.Count > 0 ? History.CaptureTurnAsync() : History.DiscardEmptyConversationAsync();
         _logger.ChatRewound(removed);
         FocusRequested?.Invoke();
+        await save;
     }
 
     private int PreviousQuestion(int index)
@@ -284,28 +285,15 @@ public sealed partial class ChatViewModel : ObservableObject, IPageHeader
         }
     }
 
-    private void PersistRewind()
-    {
-        if (Messages.Count > 0)
-        {
-            History.CaptureTurn();
-
-            return;
-        }
-
-        History.DiscardEmptyConversation();
-    }
-
     [RelayCommand(CanExecute = nameof(CanSend))]
     private async Task SendAsync()
     {
-        var prompt = InputText.Trim();
-
-        if (prompt.Length == 0)
+        if (!CanSend)
         {
             return;
         }
 
+        var prompt = InputText.Trim();
         InputText = string.Empty;
         await RunTurnAsync(prompt);
     }
@@ -362,7 +350,7 @@ public sealed partial class ChatViewModel : ObservableObject, IPageHeader
             }
         }
 
-        History.CaptureTurn();
+        await History.CaptureTurnAsync();
     }
 
     private TurnContext PrepareTurn(string prompt)

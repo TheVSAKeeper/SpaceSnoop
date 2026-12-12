@@ -87,7 +87,7 @@ public sealed partial class ChatHistoryViewModel : ObservableObject
 
     private async Task ReadHistoryAsync()
     {
-        var records = await Task.Run(_history.Load);
+        var records = await _history.LoadAsync();
 
         foreach (var record in records)
         {
@@ -98,7 +98,7 @@ public sealed partial class ChatHistoryViewModel : ObservableObject
         OnPropertyChanged(nameof(HasConversations));
     }
 
-    internal void DiscardEmptyConversation()
+    internal Task DiscardEmptyConversationAsync()
     {
         if (CurrentConversation is { } conversation && Conversations.Remove(conversation))
         {
@@ -106,14 +106,14 @@ public sealed partial class ChatHistoryViewModel : ObservableObject
         }
 
         NewConversation();
-        Persist();
+        return PersistAsync();
     }
 
-    internal void CaptureTurn()
+    internal Task CaptureTurnAsync()
     {
         if (_messages.Count == 0)
         {
-            return;
+            return Task.CompletedTask;
         }
 
         _conversationId ??= Guid.NewGuid().ToString("n");
@@ -155,7 +155,7 @@ public sealed partial class ChatHistoryViewModel : ObservableObject
             OnPropertyChanged(nameof(HasConversations));
         }
 
-        Persist();
+        return PersistAsync();
     }
 
     [RelayCommand(CanExecute = nameof(CanManageConversation))]
@@ -204,8 +204,8 @@ public sealed partial class ChatHistoryViewModel : ObservableObject
         _notifyMessagesChanged();
     }
 
-    [RelayCommand(CanExecute = nameof(CanManageConversation))]
-    private void DeleteConversation(ChatConversationViewModel? conversation)
+    [RelayCommand(CanExecute = nameof(CanManageConversation), AllowConcurrentExecutions = true)]
+    private async Task DeleteConversationAsync(ChatConversationViewModel? conversation)
     {
         if (conversation is null || !Conversations.Remove(conversation))
         {
@@ -218,11 +218,11 @@ public sealed partial class ChatHistoryViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(HasConversations));
-        Persist();
+        await PersistAsync();
     }
 
     [RelayCommand(CanExecute = nameof(CanManageConversation))]
-    private void ClearHistory()
+    private async Task ClearHistoryAsync()
     {
         var count = Conversations.Count;
 
@@ -241,13 +241,13 @@ public sealed partial class ChatHistoryViewModel : ObservableObject
         Conversations.Clear();
         NewConversation();
         OnPropertyChanged(nameof(HasConversations));
-        Persist();
+        await PersistAsync();
         _logger.ChatHistoryCleared(count);
     }
 
-    private void Persist()
+    private Task PersistAsync()
     {
-        _history.Save(Conversations.Select(conversation => conversation.Record));
+        return _history.SaveAsync(Conversations.Select(conversation => conversation.Record));
     }
 
     partial void OnIsHistoryVisibleChanged(bool value)

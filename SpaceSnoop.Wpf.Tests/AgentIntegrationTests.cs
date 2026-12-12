@@ -136,7 +136,7 @@ public class AgentIntegrationTests
         File.WriteAllText(path, $$"""
             {"version":1,"conversations":[{"id":"old","backend":"{{name}}","sessionId":"old-session","messages":[{"role":"Assistant","text":"Ответ","costUsd":0.25,"tokens":12,"tools":["get_app_state"]}]}]}
             """);
-        var store = new ChatHistoryStore(NullLogger<ChatHistoryStore>.Instance, path);
+        using var store = new ChatHistoryStore(NullLogger<ChatHistoryStore>.Instance, path);
         var record = store.Load().Single();
         store.Save([record]);
         var reopened = store.Load().Single();

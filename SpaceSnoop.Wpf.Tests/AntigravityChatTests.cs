@@ -26,6 +26,7 @@ public class AntigravityChatTests
     private KeepShellLogging _logging = null!;
     private ServiceProvider _services = null!;
     private AgentBackends _backends = null!;
+    private ChatHistoryStore _store = null!;
     private bool _keepArtifacts;
 
     [SetUp]
@@ -53,12 +54,14 @@ public class AntigravityChatTests
         _logging = KeepShellLogging.Bootstrap(new() { LogsDirectory = Path.Combine(_directory, "logs"), FileNamePrefix = "agent-test" });
         _services = App.ConfigureServices(settings, _logging);
         _backends = new(_services.GetRequiredService<AgentPreferences>(), Path.Combine(_directory, "agents"), _logging.LoggerFactory);
+        _store = new(NullLogger<ChatHistoryStore>.Instance, Path.Combine(_directory, ChatHistoryStore.FileName));
     }
 
     [TearDown]
     public void TearDown()
     {
         _backends?.Dispose();
+        _store?.Dispose();
         _services?.Dispose();
         _logging?.Dispose();
         if (!_keepArtifacts && Directory.Exists(_directory))
@@ -97,7 +100,7 @@ public class AntigravityChatTests
         });
 
         var answer = chat.Messages[^1];
-        var history = new ChatHistoryStore(NullLogger<ChatHistoryStore>.Instance, Path.Combine(_directory, ChatHistoryStore.FileName)).Load().Single();
+        var history = _store.Load().Single();
         Assert.Multiple(() =>
         {
             Assert.That(answer.IsError, Is.False, answer.Text);
@@ -228,7 +231,7 @@ public class AntigravityChatTests
         var selector = new AgentModelSelector(preferences, _backends, NullLogger<AgentModelSelector>.Instance);
         return new(_backends, preferences, _services.GetRequiredService<ScanPreferences>(), selector,
             _services.GetRequiredService<McpPreferences>(), _services.GetRequiredService<McpServerController>(), _services.GetRequiredService<Lazy<McpBridge>>(),
-            new(NullLogger<ChatHistoryStore>.Instance, Path.Combine(_directory, ChatHistoryStore.FileName)),
+            _store,
             new(preferences, NullLogger<AgentTranscriptStore>.Instance, Path.Combine(_directory, "transcripts")),
             new NoopDialogs(), new FakeClipboard(), new FakeShellLauncher(), new FakeUiDispatcher(),
             NullLogger<ChatViewModel>.Instance, new FakeAppNavigator());

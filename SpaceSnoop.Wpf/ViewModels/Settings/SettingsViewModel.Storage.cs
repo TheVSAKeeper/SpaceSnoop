@@ -58,6 +58,7 @@ public sealed partial class SettingsViewModel
 
         try
         {
+            await _chatHistory.WaitForPendingAsync();
             _settings.Flush();
 
             var migrateChosen = ReferenceEquals(confirm.Chosen, migrate);
