@@ -1,4 +1,5 @@
 ﻿using KeepShell.Bootstrap;
+using KeepShell.Services.Platform;
 using SpaceSnoop.Wpf.Bootstrap;
 using SpaceSnoop.Wpf.Bootstrap.Storage;
 using Tomlyn.Model;
@@ -8,6 +9,19 @@ namespace SpaceSnoop.Wpf.Tests;
 [TestFixture]
 public class AppStorageTests
 {
+    [Test]
+    public void При_запуске_с_переносимым_профилем_данные_и_снимки_остаются_рядом_с_приложением()
+    {
+        var application = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(AppStorage.UseAppData, Is.False);
+            Assert.That(Path.TrimEndingDirectorySeparator(AppStorage.PortableDirectory), Is.EqualTo(application).IgnoreCase);
+            Assert.That(Path.TrimEndingDirectorySeparator(AppStorage.DataDirectory), Is.EqualTo(application).IgnoreCase);
+            Assert.That(AppStorage.ShotsDirectory, Is.EqualTo(Path.Combine(application, ViewCapture.FolderName)).IgnoreCase);
+        }
+    }
+
     [Test]
     public void Migrate_переносит_файлы_не_оставляя_дубликатов_в_источнике()
     {

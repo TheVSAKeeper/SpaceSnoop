@@ -23,20 +23,25 @@ public static class AppStorage
 
     private const string PortableBuildMetadataKey = "PortableBuild";
 
-    private static readonly string ExecutableDirectory = ResolveExecutableDirectory(Environment.ProcessPath, AppContext.BaseDirectory);
+    static AppStorage()
+    {
+        UseAppData = Resolve(PortableDirectory, AppDataDirectory, IsPortableBuild);
+        DataDirectory = EnsureExists(DirectoryFor(UseAppData));
+        ShotsDirectory = Path.Combine(DataDirectory, ViewCapture.FolderName);
+    }
 
     public static string AppDataDirectory { get; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppInfo.Name);
 
     public static bool IsPortableBuild { get; } = ReadPortableBuildMetadata();
 
-    public static bool UseAppData { get; } = Resolve(ExecutableDirectory, AppDataDirectory, IsPortableBuild);
+    public static bool UseAppData { get; }
 
-    public static string PortableDirectory => ExecutableDirectory;
+    public static string PortableDirectory { get; } = ResolveExecutableDirectory(Environment.ProcessPath, AppContext.BaseDirectory);
 
-    public static string DataDirectory { get; } = EnsureExists(DirectoryFor(UseAppData));
+    public static string DataDirectory { get; }
 
-    public static string ShotsDirectory { get; } = Path.Combine(DataDirectory, ViewCapture.FolderName);
+    public static string ShotsDirectory { get; }
 
     public static string DirectoryFor(bool useAppData)
     {
@@ -51,7 +56,7 @@ public static class AppStorage
 
     public static void SetUseAppData(bool useAppData, bool migrated = false)
     {
-        SetUseAppData(ExecutableDirectory, AppDataDirectory, useAppData, migrated);
+        SetUseAppData(PortableDirectory, AppDataDirectory, useAppData, migrated);
     }
 
     public static int Migrate(string source, string destination)
@@ -156,38 +161,44 @@ public static class AppStorage
         if (useAppData)
         {
             EnsureExists(appDataDirectory);
-            UpdateToml(appDataTomlPath, table =>
-            {
-                TomlSettingsFile.SetString(table, StorageModeKey, AppDataModeValue);
-                UpdateAppDataDirectories(table, executableDirectory, include: true);
-                return true;
-            });
+            UpdateToml(
+                appDataTomlPath,
+                table =>
+                {
+                    TomlSettingsFile.SetString(table, StorageModeKey, AppDataModeValue);
+                    UpdateAppDataDirectories(table, executableDirectory, true);
+                    return true;
+                });
 
             if (File.Exists(portableTomlPath) && !sameDirectory)
             {
-                UpdateToml(portableTomlPath, static table =>
-                {
-                    TomlSettingsFile.SetString(table, StorageModeKey, AppDataModeValue);
-                    table.Remove(AppDataDirectoriesKey);
-                    return true;
-                });
+                UpdateToml(
+                    portableTomlPath,
+                    static table =>
+                    {
+                        TomlSettingsFile.SetString(table, StorageModeKey, AppDataModeValue);
+                        table.Remove(AppDataDirectoriesKey);
+                        return true;
+                    });
             }
 
             return;
         }
 
         EnsureExists(executableDirectory);
-        UpdateToml(portableTomlPath, static table =>
-        {
-            TomlSettingsFile.SetString(table, StorageModeKey, PortableModeValue);
-            table.Remove(AppDataDirectoriesKey);
-            return true;
-        });
+        UpdateToml(
+            portableTomlPath,
+            static table =>
+            {
+                TomlSettingsFile.SetString(table, StorageModeKey, PortableModeValue);
+                table.Remove(AppDataDirectoriesKey);
+                return true;
+            });
 
         if (!sameDirectory && File.Exists(appDataTomlPath))
         {
             var table = TomlSettingsFile.Read(appDataTomlPath);
-            var changed = UpdateAppDataDirectories(table, executableDirectory, include: false);
+            var changed = UpdateAppDataDirectories(table, executableDirectory, false);
 
             if (changed)
             {
@@ -300,6 +311,18 @@ public static class AppStorage
         catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
         {
             return false;
+        }
+    }
+
+    internal static TomlTable? TryParseToml(string path)
+    {
+        try
+        {
+            return TomlSerializer.Deserialize<TomlTable>(File.ReadAllText(path));
+        }
+        catch (Exception)
+        {
+            return null;
         }
     }
 
@@ -477,18 +500,6 @@ public static class AppStorage
         }
 
         table[AppDataDirectoriesKey] = array;
-    }
-
-    internal static TomlTable? TryParseToml(string path)
-    {
-        try
-        {
-            return TomlSerializer.Deserialize<TomlTable>(File.ReadAllText(path));
-        }
-        catch (Exception)
-        {
-            return null;
-        }
     }
 
     private static void UpdateToml(string path, Func<TomlTable, bool> mutate)
