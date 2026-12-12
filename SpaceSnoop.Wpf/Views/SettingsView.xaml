@@ -17,6 +17,23 @@
                 <ResourceDictionary
                     Source="pack://application:,,,/SpaceSnoop.Wpf;component/Views/Settings/SettingsResources.xaml" />
             </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="SectionScroll"
+                   TargetType="ScrollViewer"
+                   BasedOn="{StaticResource {x:Type ScrollViewer}}">
+                <Setter Property="VerticalScrollBarVisibility"
+                        Value="Auto" />
+                <Setter Property="HorizontalScrollBarVisibility"
+                        Value="Disabled" />
+                <Setter Property="Padding"
+                        Value="0,0,12,0" />
+                <Style.Triggers>
+                    <Trigger Property="IsVisible"
+                             Value="True">
+                        <Setter Property="AutomationProperties.AutomationId"
+                                Value="Cards" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
         </ResourceDictionary>
     </UserControl.Resources>
 
@@ -29,105 +46,129 @@
 
         <keepshell:SettingsRail Sections="{Binding Sections}" />
 
-        <ScrollViewer x:Name="Cards"
-                      Grid.Column="1"
-                      VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled"
-                      Margin="16,0,0,0"
-                      Padding="0,0,12,0"
-                      ScrollChanged="OnCardsScrolled">
-            <Grid x:Name="CardHost"
-                  RequestBringIntoView="SuppressAutoScroll">
+        <Grid x:Name="CardHost"
+              Grid.Column="1"
+              Margin="16,0,0,0"
+              ScrollViewer.ScrollChanged="OnCardsScrolled">
+            <ScrollViewer Style="{StaticResource SectionScroll}"
+                          Visibility="{Binding DataContext.Sections[appearance].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
                 <ContentPresenter Content="{Binding}"
-                                  Visibility="{Binding DataContext.Sections[appearance].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                                  RequestBringIntoView="SuppressAutoScroll">
                     <ContentPresenter.ContentTemplate>
                         <DataTemplate>
                             <settings:SettingsAppearanceCard />
                         </DataTemplate>
                     </ContentPresenter.ContentTemplate>
                 </ContentPresenter>
+            </ScrollViewer>
 
+            <ScrollViewer Style="{StaticResource SectionScroll}"
+                          Visibility="{Binding DataContext.Sections[startup].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
                 <ContentPresenter Content="{Binding}"
-                                  Visibility="{Binding DataContext.Sections[startup].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                                  RequestBringIntoView="SuppressAutoScroll">
                     <ContentPresenter.ContentTemplate>
                         <DataTemplate>
                             <settings:SettingsStartupCard />
                         </DataTemplate>
                     </ContentPresenter.ContentTemplate>
                 </ContentPresenter>
+            </ScrollViewer>
 
+            <ScrollViewer Style="{StaticResource SectionScroll}"
+                          Visibility="{Binding DataContext.Sections[scan].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
                 <ContentPresenter Content="{Binding}"
-                                  Visibility="{Binding DataContext.Sections[scan].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                                  RequestBringIntoView="SuppressAutoScroll">
                     <ContentPresenter.ContentTemplate>
                         <DataTemplate>
                             <settings:SettingsScanCard />
                         </DataTemplate>
                     </ContentPresenter.ContentTemplate>
                 </ContentPresenter>
+            </ScrollViewer>
 
+            <ScrollViewer Style="{StaticResource SectionScroll}"
+                          Visibility="{Binding DataContext.Sections[sync].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
                 <ContentPresenter Content="{Binding}"
-                                  Visibility="{Binding DataContext.Sections[sync].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                                  RequestBringIntoView="SuppressAutoScroll">
                     <ContentPresenter.ContentTemplate>
                         <DataTemplate>
                             <settings:SettingsExclusionsCard />
                         </DataTemplate>
                     </ContentPresenter.ContentTemplate>
                 </ContentPresenter>
+            </ScrollViewer>
 
+            <ScrollViewer Style="{StaticResource SectionScroll}"
+                          Visibility="{Binding DataContext.Sections[delete].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
                 <ContentPresenter Content="{Binding}"
-                                  Visibility="{Binding DataContext.Sections[delete].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                                  RequestBringIntoView="SuppressAutoScroll">
                     <ContentPresenter.ContentTemplate>
                         <DataTemplate>
                             <settings:SettingsDeleteCard />
                         </DataTemplate>
                     </ContentPresenter.ContentTemplate>
                 </ContentPresenter>
+            </ScrollViewer>
 
+            <ScrollViewer Style="{StaticResource SectionScroll}"
+                          Visibility="{Binding DataContext.Sections[archive].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
                 <ContentPresenter Content="{Binding}"
-                                  Visibility="{Binding DataContext.Sections[archive].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                                  RequestBringIntoView="SuppressAutoScroll">
                     <ContentPresenter.ContentTemplate>
                         <DataTemplate>
                             <settings:SettingsArchiveCard />
                         </DataTemplate>
                     </ContentPresenter.ContentTemplate>
                 </ContentPresenter>
+            </ScrollViewer>
 
+            <ScrollViewer Style="{StaticResource SectionScroll}"
+                          Visibility="{Binding DataContext.Sections[update].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
                 <ContentPresenter Content="{Binding}"
-                                  Visibility="{Binding DataContext.Sections[update].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                                  RequestBringIntoView="SuppressAutoScroll">
                     <ContentPresenter.ContentTemplate>
                         <DataTemplate>
                             <settings:SettingsUpdateCard />
                         </DataTemplate>
                     </ContentPresenter.ContentTemplate>
                 </ContentPresenter>
+            </ScrollViewer>
 
+            <ScrollViewer Style="{StaticResource SectionScroll}"
+                          Visibility="{Binding DataContext.Sections[storage].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
                 <ContentPresenter Content="{Binding}"
-                                  Visibility="{Binding DataContext.Sections[storage].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                                  RequestBringIntoView="SuppressAutoScroll">
                     <ContentPresenter.ContentTemplate>
                         <DataTemplate>
                             <settings:SettingsFileCard />
                         </DataTemplate>
                     </ContentPresenter.ContentTemplate>
                 </ContentPresenter>
+            </ScrollViewer>
 
+            <ScrollViewer Style="{StaticResource SectionScroll}"
+                          Visibility="{Binding DataContext.Sections[mcp].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
                 <ContentPresenter Content="{Binding}"
-                                  Visibility="{Binding DataContext.Sections[mcp].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                                  RequestBringIntoView="SuppressAutoScroll">
                     <ContentPresenter.ContentTemplate>
                         <DataTemplate>
                             <settings:SettingsMcpCard />
                         </DataTemplate>
                     </ContentPresenter.ContentTemplate>
                 </ContentPresenter>
+            </ScrollViewer>
 
+            <ScrollViewer Style="{StaticResource SectionScroll}"
+                          Visibility="{Binding DataContext.Sections[agent].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
                 <ContentPresenter Content="{Binding}"
-                                  Visibility="{Binding DataContext.Sections[agent].IsSelected, ElementName=CardHost, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                                  RequestBringIntoView="SuppressAutoScroll">
                     <ContentPresenter.ContentTemplate>
                         <DataTemplate>
                             <settings:SettingsAgentCard />
                         </DataTemplate>
                     </ContentPresenter.ContentTemplate>
                 </ContentPresenter>
-            </Grid>
-        </ScrollViewer>
+            </ScrollViewer>
+        </Grid>
     </Grid>
 </UserControl>

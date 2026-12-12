@@ -12,6 +12,9 @@ public partial class SettingsView : UserControl, IView<SettingsViewModel>
     private readonly List<FrameworkElement> _anchors = [];
 
     private SettingsSectionList? _sections;
+    private int _scrollVersion;
+
+    private ScrollViewer? ActiveViewer => CardHost.Children.OfType<ScrollViewer>().FirstOrDefault(viewer => viewer.IsVisible);
 
     public SettingsView()
     {
@@ -52,6 +55,8 @@ public partial class SettingsView : UserControl, IView<SettingsViewModel>
         _sections.ChildActivated -= OnChildActivated;
         _sections.PropertyChanged -= OnSectionsChanged;
         _sections = null;
+        _scrollVersion++;
+        _anchors.Clear();
     }
 
     private void OnChildActivated(object? sender, SettingsSubsection child)
@@ -64,29 +69,31 @@ public partial class SettingsView : UserControl, IView<SettingsViewModel>
         if (e.PropertyName == nameof(SettingsSectionList.Selected))
         {
             _anchors.Clear();
-            Cards.ScrollToTop();
+            QueueScroll(null);
         }
     }
 
     private void OnCardsScrolled(object sender, ScrollChangedEventArgs e)
     {
-        if (_sections?.Selected is not { Children.Count: > 0 } section || Cards.ScrollableHeight <= 0)
+        if (_sections?.Selected is not { Children.Count: > 0 } section
+            || e.OriginalSource is not ScrollViewer { IsVisible: true, ScrollableHeight: > 0 } cards
+            || !ReferenceEquals(cards.Parent, CardHost))
         {
             return;
         }
 
-        _sections.SelectedChild = Cards.VerticalOffset >= (Cards.ScrollableHeight - AnchorSlack)
+        _sections.SelectedChild = cards.VerticalOffset >= (cards.ScrollableHeight - AnchorSlack)
             ? LastAnchored(section)
-            : Reached(section);
+            : Reached(section, cards);
     }
 
-    private SettingsSubsection Reached(SettingsSection section)
+    private SettingsSubsection Reached(SettingsSection section, ScrollViewer cards)
     {
         SettingsSubsection? reached = null;
 
         foreach (var child in section.Children)
         {
-            if (Offset(child) is { } offset && offset <= (Cards.VerticalOffset + AnchorSlack))
+            if (Offset(child, cards) is { } offset && offset <= (cards.VerticalOffset + AnchorSlack))
             {
                 reached = child;
             }
@@ -99,7 +106,7 @@ public partial class SettingsView : UserControl, IView<SettingsViewModel>
     {
         for (var index = section.Children.Count - 1; index >= 0; index--)
         {
-            if (Offset(section.Children[index]) is not null)
+            if (Find(section.Children[index].Key) is not null)
             {
                 return section.Children[index];
             }
@@ -110,36 +117,41 @@ public partial class SettingsView : UserControl, IView<SettingsViewModel>
 
     private void QueueScroll(SettingsSubsection? child)
     {
-        if (child is null)
-        {
-            return;
-        }
-
+        var version = ++_scrollVersion;
         var section = _sections?.Selected;
         _ = Dispatcher.InvokeAsync(() =>
         {
-            if (section is not null && ReferenceEquals(section, _sections?.Selected) && Offset(child) is { } offset)
+            if (version != _scrollVersion || section is null || !ReferenceEquals(section, _sections?.Selected) || ActiveViewer is not { } cards)
             {
-                Cards.ScrollToVerticalOffset(offset);
+                return;
+            }
+
+            if (child is null)
+            {
+                cards.ScrollToTop();
+            }
+            else if (Offset(child, cards) is { } offset)
+            {
+                cards.ScrollToVerticalOffset(offset);
             }
         }, DispatcherPriority.Loaded);
     }
 
-    private double? Offset(SettingsSubsection child)
+    private double? Offset(SettingsSubsection child, ScrollViewer cards)
     {
         if (Find(child.Key) is not { } block)
         {
             return null;
         }
 
-        return block.TransformToAncestor(Cards).Transform(default).Y + Cards.VerticalOffset;
+        return block.TransformToAncestor(cards).Transform(default).Y + cards.VerticalOffset;
     }
 
     private FrameworkElement? Find(string key)
     {
-        if (_anchors.Count == 0)
+        if (_anchors.Count == 0 && ActiveViewer is { } cards)
         {
-            Collect(CardHost);
+            Collect(cards);
         }
 
         return _anchors.FirstOrDefault(anchor => anchor.IsVisible

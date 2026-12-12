@@ -953,8 +953,6 @@ public partial class BindingSmokeTests
             Assert.That(_shell.TryNavigate(SectionKey.Settings), Is.True, "Страница «Настройки» не открылась.");
             Settle();
 
-            var cards = Descendants<ScrollViewer>(_window).First(viewer => viewer.Name == "Cards");
-            var host = (FrameworkElement)cards.Content;
             var problems = new List<string>();
 
             foreach (var section in sections.Items)
@@ -962,6 +960,7 @@ public partial class BindingSmokeTests
                 sections.SelectCommand.Execute(section);
                 Settle();
 
+                var host = (FrameworkElement)ActiveSettingsViewer().Content;
                 foreach (var element in Descendants<FrameworkElement>(host).Where(element => element.IsVisible && element is TextBlock or Control))
                 {
                     var bounds = element.TransformToAncestor(host).TransformBounds(new(element.RenderSize));
@@ -981,7 +980,7 @@ public partial class BindingSmokeTests
             sections.SelectCommand.Execute(sections["appearance"]);
             Settle();
 
-            var slider = Descendants<Slider>(cards).Single(candidate => candidate.IsVisible);
+            var slider = Descendants<Slider>(ActiveSettingsViewer()).Single(candidate => candidate.IsVisible);
             var reset = RowResetButton("Сбросить: масштаб шрифта");
             reset.Command.Execute(reset.CommandParameter);
             Settle();
@@ -1356,15 +1355,14 @@ public partial class BindingSmokeTests
 
         var sections = _services.GetRequiredService<SettingsViewModel>().Sections;
         var restore = sections.SelectedPath;
-        var cards = Descendants<ScrollViewer>(_window).FirstOrDefault(viewer => viewer.Name == "Cards");
-
-        Assert.That(cards, Is.Not.Null, "Прокручиваемая карточка настроек не найдена.");
+        var host = SettingsCardHost();
+        var previousHeight = host.MaxHeight;
 
         try
         {
-            cards.MaxHeight = SettingsCardsProbeHeight;
+            host.MaxHeight = SettingsCardsProbeHeight;
 
-            var section = sections.Items.FirstOrDefault(item => item.Children.Count > 1 && Scrollable(sections, item, cards));
+            var section = sections.Items.FirstOrDefault(item => item.Children.Count > 1 && Scrollable(sections, item));
 
             Assert.That(section, Is.Not.Null, "Ни одна карточка с подпунктами не прокручивается на этом окне – сценарий краёв невыразим.");
 
@@ -1377,7 +1375,7 @@ public partial class BindingSmokeTests
                 Is.SameAs(last),
                 $"Клик по последнему подпункту «{last.Title}» подсветил «{sections.SelectedChild?.Title}»: прокрутку зажало по ScrollableHeight.");
 
-            cards.ScrollToTop();
+            ActiveSettingsViewer().ScrollToTop();
             Settle();
 
             Assert.That(
@@ -1387,7 +1385,7 @@ public partial class BindingSmokeTests
         }
         finally
         {
-            cards.MaxHeight = double.PositiveInfinity;
+            host.MaxHeight = previousHeight;
             sections.Restore(restore);
             Settle();
         }
@@ -1921,12 +1919,12 @@ public partial class BindingSmokeTests
         return null;
     }
 
-    private bool Scrollable(SettingsSectionList sections, SettingsSection section, ScrollViewer cards)
+    private bool Scrollable(SettingsSectionList sections, SettingsSection section)
     {
         sections.SelectCommand.Execute(section);
         Settle();
 
-        return cards.ScrollableHeight > 0;
+        return ActiveSettingsViewer().ScrollableHeight > 0;
     }
 
     private static bool CanReset(Button button)
