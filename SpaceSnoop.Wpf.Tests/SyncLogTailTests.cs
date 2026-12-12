@@ -1,8 +1,10 @@
-﻿using System.Text.Json;
+﻿using Microsoft.Extensions.Logging;
 using SpaceSnoop.Core;
 using SpaceSnoop.Core.Domain;
 using SpaceSnoop.Wpf.Bootstrap.Storage;
 using SpaceSnoop.Wpf.ViewModels.Sync;
+using System.Text;
+using System.Text.Json;
 
 namespace SpaceSnoop.Wpf.Tests;
 
@@ -70,6 +72,54 @@ public class SyncLogTailTests
     }
 
     [Test]
+    public void История_не_открывает_старую_часть_если_в_новой_хватает_запусков()
+    {
+        using var locked = File.Create(Path.Combine(_dir, "sync-log.jsonl"));
+        var path = Path.Combine(_dir, "sync-log_001.jsonl");
+        SyncLog.Append(path, SyncLogOrigin.Scheduled, "расписание", new(), SyncVerifyState.None, Stamp);
+        SyncLog.Append(path, SyncLogOrigin.Manual, "вручную", new(), SyncVerifyState.None, Stamp);
+        var logger = new JournalLogger();
+
+        var result = SyncLog.ReadTail(_dir, SyncLogOrigin.Scheduled, 1, logger);
+
+        Assert.That(result.Single().Name, Is.EqualTo("расписание"));
+        Assert.That(logger.Failures, Is.Empty);
+    }
+
+    [TestCase("\r\n", true)]
+    [TestCase("\n", false)]
+    [TestCase("\r", true)]
+    public void История_сохраняет_длинную_строку_и_кириллицу_на_границе_блоков(string newline, bool bom)
+    {
+        var path = Path.Combine(_dir, "sync-log.jsonl");
+        var name = new string('Я', 70_000);
+        string[] names = ["первый", new string('Ф', 6_000), name, "последний"];
+        var lines = names.Select(value =>
+            $$$"""{"version":1,"run":{"origin":1,"name":"{{{value}}}"}}""");
+        File.WriteAllText(path, string.Join(newline, lines), new UTF8Encoding(bom));
+
+        var runs = SyncLog.ReadTail(_dir, SyncLogOrigin.Scheduled, names.Length);
+
+        Assert.That(runs.Select(x => x.Name), Is.EqualTo(names.Reverse()));
+    }
+
+    [TestCase(0)]
+    [TestCase(1)]
+    [TestCase(3)]
+    public void История_учитывает_кодировку_старого_журнала_и_отбирает_последние_запуски(int count)
+    {
+        File.WriteAllLines(Path.Combine(_dir, "sync-log.txt"),
+        [
+            "[2026-08-03 19:32:05] Автосинхронизация [первый]: 1 успешно, 0 ошибок",
+            "[2026-08-03 19:33:05] Автосинхронизация [второй]: 1 успешно, 0 ошибок",
+            "[2026-08-03 19:34:05] Обзор [третий]: 1 успешно, 0 ошибок",
+        ], Encoding.Unicode);
+
+        var runs = SyncLog.ReadTail(_dir, SyncLogOrigin.Scheduled, count);
+        Assert.That(runs.Select(x => x.Name), Is.EqualTo(new[] { "второй", "первый" }.Take(count)));
+    }
+
+    [Test]
     public void История_читает_старые_и_новые_запуски_расписания_через_ротацию()
     {
         File.WriteAllLines(Path.Combine(_dir, "sync-log.txt"),
@@ -101,5 +151,24 @@ public class SyncLogTailTests
             Assert.That(runs[2].MismatchCount, Is.EqualTo(1234));
             Assert.That(runs[2].HasErrors, Is.True);
         });
+    }
+
+    private sealed class JournalLogger : ILogger
+    {
+        public List<Exception?> Failures { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            Failures.Add(exception);
+        }
     }
 }

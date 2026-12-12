@@ -1,5 +1,6 @@
 ﻿using Serilog;
 using System.IO;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ILogger = Microsoft.Extensions.Logging.ILogger;
@@ -81,30 +82,20 @@ public static class SyncLog
     internal static IReadOnlyList<SyncLogRun> ReadTail(string directory, SyncLogOrigin origin, int count, ILogger? logger = null)
     {
         var files = EnumerateFiles(directory)
-            .OrderBy(static file => Path.GetExtension(file) == ".jsonl")
-            .ThenBy(Path.GetFileName, StringComparer.Ordinal);
-        var tail = new Queue<SyncLogRun>(count);
+            .OrderByDescending(static file => Path.GetExtension(file).Equals(".jsonl", StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(Path.GetFileName, StringComparer.Ordinal);
+        var tail = new List<SyncLogRun>(count);
 
         foreach (var file in files)
         {
-            var legacy = Path.GetExtension(file).Equals(".txt", StringComparison.OrdinalIgnoreCase);
+            if (tail.Count == count)
+            {
+                break;
+            }
 
             try
             {
-                foreach (var line in File.ReadLines(file))
-                {
-                    var run = legacy ? LegacySyncLog.Parse(line) : Parse(line);
-                    if (run is null || run.Origin != origin)
-                    {
-                        continue;
-                    }
-
-                    tail.Enqueue(run);
-                    if (tail.Count > count)
-                    {
-                        tail.Dequeue();
-                    }
-                }
+                tail.AddRange(ReadNewest(file, origin, count - tail.Count));
             }
             catch (IOException exception)
             {
@@ -112,7 +103,83 @@ public static class SyncLog
             }
         }
 
-        return tail.Reverse().ToList();
+        return tail;
+    }
+
+    private static IEnumerable<SyncLogRun> ReadNewest(string path, SyncLogOrigin origin, int count)
+    {
+        var legacy = Path.GetExtension(path).Equals(".txt", StringComparison.OrdinalIgnoreCase);
+        using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(stream);
+        _ = reader.Peek();
+        var utf8 = reader.CurrentEncoding.CodePage == Encoding.UTF8.CodePage;
+        var lines = utf8 ? ReadUtf8Backwards(stream, reader) : ReadForward(reader);
+        var runs = lines.Select(line => legacy ? LegacySyncLog.Parse(line) : Parse(line))
+            .OfType<SyncLogRun>()
+            .Where(run => run.Origin == origin);
+
+        foreach (var run in utf8 ? runs.Take(count) : runs.TakeLast(count).Reverse())
+        {
+            yield return run;
+        }
+    }
+
+    private static IEnumerable<string> ReadForward(StreamReader reader)
+    {
+        while (reader.ReadLine() is { } line)
+        {
+            yield return line;
+        }
+    }
+
+    private static IEnumerable<string> ReadUtf8Backwards(FileStream stream, StreamReader reader)
+    {
+        var buffer = new byte[16 * 1024];
+        var position = stream.Length;
+        var end = position;
+        var blockEnd = position;
+
+        while (position > 0)
+        {
+            blockEnd = position;
+            var length = (int)Math.Min(position, buffer.Length);
+            position -= length;
+            stream.Position = position;
+            stream.ReadExactly(buffer, 0, length);
+
+            for (var index = length - 1; index >= 0; index--)
+            {
+                if (buffer[index] is not ((byte)'\n' or (byte)'\r'))
+                {
+                    continue;
+                }
+
+                var start = position + index + 1;
+                if (end > start)
+                {
+                    yield return ReadLine(start, end);
+                }
+
+                end = start - 1;
+            }
+        }
+
+        if (end > 0)
+        {
+            yield return ReadLine(0, end).TrimStart('\uFEFF');
+        }
+
+        string ReadLine(long start, long stop)
+        {
+            if (stop <= blockEnd)
+            {
+                return Encoding.UTF8.GetString(buffer, (int)(start - position), (int)(stop - start));
+            }
+
+            reader.DiscardBufferedData();
+            stream.Position = start;
+            return reader.ReadLine() ?? string.Empty;
+        }
     }
 
     private static SyncLogRun? Parse(string line)
