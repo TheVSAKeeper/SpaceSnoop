@@ -13,6 +13,7 @@ public sealed partial class DeveloperCleanupViewModel : ObservableObject, IPageH
     private readonly IUiDispatcher _uiDispatcher;
     private readonly ILogger<DeveloperCleanupViewModel> _logger;
     private readonly CleanupOperation _operation = new();
+    private readonly SelectionNotifications _selection;
     private NuGetCleanupPlan? _plan;
     private bool _loaded;
 
@@ -111,6 +112,7 @@ public sealed partial class DeveloperCleanupViewModel : ObservableObject, IPageH
         _dialogs = dialogs;
         _uiDispatcher = uiDispatcher;
         _logger = logger;
+        _selection = new(NotifySelection);
         Projects = projects;
         Workloads = workloads;
         DotNetClean = dotNetClean;
@@ -378,10 +380,7 @@ public sealed partial class DeveloperCleanupViewModel : ObservableObject, IPageH
             return;
         }
 
-        foreach (var row in Caches)
-        {
-            row.IsSelected = row.CanSelect && row.IsRecommended;
-        }
+        _selection.Apply(Caches, static row => row.IsSelected = row.CanSelect && row.IsRecommended);
     }
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
@@ -392,10 +391,7 @@ public sealed partial class DeveloperCleanupViewModel : ObservableObject, IPageH
             return;
         }
 
-        foreach (var row in Caches)
-        {
-            row.IsSelected = false;
-        }
+        _selection.Apply(Caches, static row => row.IsSelected = false);
     }
 
     private void ClearRows()
@@ -416,7 +412,7 @@ public sealed partial class DeveloperCleanupViewModel : ObservableObject, IPageH
     {
         if (args.PropertyName == nameof(NuGetCacheViewModel.IsSelected))
         {
-            NotifySelection();
+            _selection.Changed();
         }
     }
 

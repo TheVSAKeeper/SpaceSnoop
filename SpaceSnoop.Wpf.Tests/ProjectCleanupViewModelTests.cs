@@ -63,6 +63,34 @@ public sealed class ProjectCleanupViewModelTests
     }
 
     [Test]
+    public void Массовый_выбор_показывает_только_итог_и_учитывает_фильтр()
+    {
+        var vm = Create();
+        vm.ShowForAutomation();
+        var counts = new List<int>();
+        vm.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(vm.SelectionText))
+            {
+                counts.Add(vm.Artifacts.Count(row => row.IsSelected));
+            }
+        };
+
+        vm.SelectBuildArtifactsCommand.Execute(null);
+        vm.SearchText = "data.bin";
+        Assert.That(vm.HasHiddenSelection, Is.True);
+        vm.ClearSelectionCommand.Execute(null);
+        vm.SelectBuildArtifactsCommand.Execute(null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(counts, Is.EqualTo(new[] { 2, 0, 1 }));
+            Assert.That(vm.Artifacts.Single(row => row.IsSelected).Kind, Is.EqualTo(ProjectArtifactKind.Obj));
+            Assert.That(vm.HasHiddenSelection, Is.False);
+        }
+    }
+
+    [Test]
     public async Task Выбор_каталога_запускает_поиск_а_отмена_диалога_сохраняет_состояние()
     {
         var picker = new FakeFilePicker

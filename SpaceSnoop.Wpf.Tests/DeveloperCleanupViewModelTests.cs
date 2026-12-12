@@ -243,6 +243,15 @@ public sealed class DeveloperCleanupViewModelTests
         var vm = Create();
         await vm.RefreshCommand.ExecuteAsync(null);
         vm.Caches.Single(x => x.Kind == NuGetCacheKind.GlobalPackages).IsSelected = true;
+        var summaries = new List<string>();
+        vm.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(vm.SelectionText))
+            {
+                summaries.Add(vm.SelectionText);
+            }
+        };
+
         vm.ClearSelectionCommand.Execute(null);
         Assert.Multiple(() =>
         {
@@ -254,6 +263,7 @@ public sealed class DeveloperCleanupViewModelTests
         vm.SelectRecommendedCommand.Execute(null);
         Assert.Multiple(() =>
         {
+            Assert.That(summaries, Is.EqualTo(new[] { "Категорий: 0 из 4", "Категорий: 2 из 4" }));
             Assert.That(
                 vm.Caches.Where(x => x.IsSelected).Select(x => x.Kind),
                 Is.EquivalentTo(

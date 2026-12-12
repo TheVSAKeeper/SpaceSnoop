@@ -39,19 +39,13 @@ public sealed partial class CleanupViewModel
     [RelayCommand]
     private void SelectAll()
     {
-        foreach (var row in Targets)
-        {
-            row.IsSelected = row.CanClean;
-        }
+        _selection.Apply(Targets, static row => row.IsSelected = row.CanClean);
     }
 
     [RelayCommand]
     private void ClearSelection()
     {
-        foreach (var row in Targets)
-        {
-            row.IsSelected = false;
-        }
+        _selection.Apply(Targets, static row => row.IsSelected = false);
     }
 
     [RelayCommand]

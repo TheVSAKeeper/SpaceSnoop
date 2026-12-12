@@ -17,6 +17,7 @@ public sealed partial class CleanupViewModel : ObservableObject, IPageHeader, IP
     private readonly IUiDispatcher _uiDispatcher;
     private readonly ToastNotifier _notifier;
     private readonly ILogger<CleanupViewModel> _logger;
+    private readonly SelectionNotifications _selection;
 
     private readonly Func<TimeSpan, IReadOnlyList<CleanupTarget>> _catalog;
     private readonly Func<CleanupTarget, CancellationToken, Task<CleanupMeasurement>> _measure;
@@ -137,6 +138,7 @@ public sealed partial class CleanupViewModel : ObservableObject, IPageHeader, IP
         _uiDispatcher = uiDispatcher;
         _notifier = notifier;
         _logger = logger;
+        _selection = new(ApplySelection);
 
         LoadSettings();
         BuildTargets();
@@ -227,6 +229,11 @@ public sealed partial class CleanupViewModel : ObservableObject, IPageHeader, IP
             return;
         }
 
+        _selection.Changed();
+    }
+
+    private void ApplySelection()
+    {
         UpdateTotals();
         PersistSelection();
     }

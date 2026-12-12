@@ -16,6 +16,7 @@ public sealed partial class ProjectCleanupViewModel : ObservableObject
     private readonly ISettingsStore _settings;
     private readonly ILogger<ProjectCleanupViewModel> _logger;
     private readonly CleanupOperation _operation = new();
+    private readonly SelectionNotifications _selection;
     private ProjectCleanupPlan? _plan;
     private long _inputVersion;
     private bool _restoring;
@@ -106,6 +107,7 @@ public sealed partial class ProjectCleanupViewModel : ObservableObject
         _dispatcher = dispatcher;
         _settings = settings;
         _logger = logger;
+        _selection = new(NotifySelection);
         RowsView = CollectionViewSource.GetDefaultView(Artifacts);
         RowsView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ProjectArtifactViewModel.ProjectDirectory)));
         RowsView.SortDescriptions.Add(new(nameof(ProjectArtifactViewModel.ProjectBytes), ListSortDirection.Descending));
@@ -335,12 +337,10 @@ public sealed partial class ProjectCleanupViewModel : ObservableObject
             return;
         }
 
-        foreach (var row in Artifacts.Where(row => row.CanSelect
-            && FilterArtifact(row)
-            && row.Kind is ProjectArtifactKind.Bin or ProjectArtifactKind.Obj))
-        {
-            row.IsSelected = true;
-        }
+        var visible = Artifacts.Where(row => row.CanSelect
+            && row.Kind is ProjectArtifactKind.Bin or ProjectArtifactKind.Obj
+            && FilterArtifact(row));
+        _selection.Apply(visible, static row => row.IsSelected = true);
     }
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
@@ -351,10 +351,7 @@ public sealed partial class ProjectCleanupViewModel : ObservableObject
             return;
         }
 
-        foreach (var row in Artifacts)
-        {
-            row.IsSelected = false;
-        }
+        _selection.Apply(Artifacts, static row => row.IsSelected = false);
     }
 
     [RelayCommand]
@@ -385,7 +382,7 @@ public sealed partial class ProjectCleanupViewModel : ObservableObject
     {
         if (args.PropertyName == nameof(ProjectArtifactViewModel.IsSelected))
         {
-            NotifySelection();
+            _selection.Changed();
         }
     }
 
