@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SpaceSnoop.Wpf.Bootstrap;
 using SpaceSnoop.Wpf.Bootstrap.Gallery;
 using SpaceSnoop.Wpf.ViewModels;
+using SpaceSnoop.Wpf.ViewModels.About;
 using SpaceSnoop.Wpf.Views;
 using SpaceSnoop.Wpf.Views.About;
 using System.Windows;
@@ -16,6 +17,86 @@ namespace SpaceSnoop.Wpf.Tests;
 
 public partial class BindingSmokeTests
 {
+    [TestCase(1440, 900, 1.0)]
+    [TestCase(880, 600, 1.6)]
+    public void Повторное_открытие_страницы_О_программе_не_строит_всю_историю_изменений(double width, double height, double fontScale)
+    {
+        var page = _services.GetRequiredService<AboutViewModel>();
+        var previous = page.ChangelogEntries;
+        var preferences = _services.GetRequiredService<ShellPreferences>();
+        var (oldWidth, oldHeight, oldScale) = (_window.Width, _window.Height, preferences.FontScale);
+        var entries = Enumerable.Range(1, 100)
+            .Select(i => new ReleaseChangelogEntry(
+                $"Версия {i}",
+                $"v1.0.{i}",
+                "2026-12-13",
+                [new($"Изменение {i}", [$"Подробности {i}"])],
+                $"https://github.com/x/y/compare/v1.0.{i - 1}...v1.0.{i}"))
+            .ToArray();
+
+        try
+        {
+            _window.Width = width;
+            _window.Height = height;
+            preferences.FontScale = fontScale;
+            page.ApplyChangelogForAutomation(entries);
+            Assert.That(_shell.TryNavigate(SectionKey.About), Is.True);
+            Settle();
+            Assert.That(_shell.TryNavigate(SectionKey.Scan), Is.True);
+            Settle();
+            Assert.That(_shell.TryNavigate(SectionKey.About), Is.True);
+            Settle();
+
+            var view = Descendant<AboutView>(_window)!;
+            var viewer = Descendants<ScrollViewer>(view).Single();
+            Assert.That(RealizedTitles().Count(), Is.LessThan(entries.Length));
+            Assert.That(RealizedTitles(), Does.Not.Contain(entries[^1].Title));
+
+            viewer.ScrollToBottom();
+            Settle();
+            var last = Descendants<Button>(view).Single(button => Equals(button.CommandParameter, entries[^1].CompareUrl));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(RealizedTitles(), Does.Contain(entries[^1].Title));
+                Assert.That(RealizedTitles(), Does.Not.Contain(entries[0].Title));
+                Assert.That(last.Command, Is.SameAs(page.OpenReleaseUrlCommand));
+                var caption = Descendant<TextBlock>(last)!;
+                var bottom = caption.TranslatePoint(new(0, caption.ActualHeight), last).Y;
+                Assert.That(bottom, Is.LessThanOrEqualTo(last.ActualHeight));
+                Assert.That(viewer.VerticalOffset, Is.EqualTo(viewer.ScrollableHeight).And.Positive);
+            }
+
+            viewer.ScrollToTop();
+            Settle();
+            Assert.That(Descendant<AboutHeroCard>(view)!.IsVisible, Is.True);
+            page.ApplyChangelogForAutomation([]);
+            Settle();
+            Assert.That(RealizedTitles(), Is.Empty);
+            page.ApplyChangelogForAutomation(entries);
+            Settle();
+            viewer.ScrollToBottom();
+            Settle();
+            Assert.That(RealizedTitles(), Does.Contain(entries[^1].Title));
+            Assert.That(RealizedTitles(), Does.Not.Contain(entries[0].Title));
+            Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+
+            IEnumerable<string> RealizedTitles()
+            {
+                return Descendants<TextBlock>(view)
+                    .Where(static label => label.DataContext is ReleaseChangelogEntry entry && label.Text == entry.Title)
+                    .Select(static label => label.Text);
+            }
+        }
+        finally
+        {
+            page.ApplyChangelogForAutomation(previous);
+            preferences.FontScale = oldScale;
+            _window.Width = oldWidth;
+            _window.Height = oldHeight;
+            Settle();
+        }
+    }
+
     [TestCase(AppThemes.LightKey)]
     [TestCase(AppThemes.DarkKey)]
     public void При_наведении_фон_плитки_отличается_от_фона_карточки_и_покоя(string theme)
