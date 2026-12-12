@@ -16,6 +16,7 @@ public class OverviewConfirmationTests
     [TestCase(true, "comparison")]
     [TestCase(false, "mode")]
     [TestCase(true, "selection")]
+    [TestCase(true, "replace")]
     public async Task Перемены_во_время_подготовки_не_оставляют_устаревший_запрос(bool batch, string change)
     {
         var dialogs = new NoopDialogs();
@@ -49,6 +50,11 @@ public class OverviewConfirmationTests
                         break;
                     case "selection":
                         row.IncludeInBatch = false;
+                        break;
+                    case "replace":
+                        row.IncludeInBatch = false;
+                        overview.Rows.Rows[1].IncludeInBatch = true;
+                        Assert.That(overview.Rows.Rows.Single(item => item.IncludeInBatch), Is.SameAs(overview.Rows.Rows[1]));
                         break;
                 }
             }
