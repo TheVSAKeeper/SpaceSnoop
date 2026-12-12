@@ -60,6 +60,42 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+
+        <DataTemplate x:Key="Row.Settings">
+            <Border Background="{DynamicResource Bg.Surface}"
+                    BorderBrush="{DynamicResource Border.Subtle}"
+                    BorderThickness="1"
+                    CornerRadius="{DynamicResource Radius.M}"
+                    Padding="12"
+                    MinWidth="280">
+                <StackPanel>
+                    <CheckBox IsChecked="{Binding IncludeInBatch}"
+                              Content="{x:Static l:Strings.Overview_Row_IncludeBatch}"
+                              ToolTip="{Binding BatchTooltip}" />
+
+                    <TextBlock Text="{x:Static l:Strings.Overview_Row_Direction}"
+                               Style="{StaticResource TextBlock.Subtle}"
+                               Margin="0,12,0,4" />
+                    <ListBox Style="{StaticResource ListBox.Segmented}"
+                             ItemsSource="{Binding Modes}"
+                             SelectedIndex="{Binding SelectedModeIndex}"
+                             HorizontalAlignment="Stretch"
+                             AutomationProperties.Name="{x:Static l:Strings.Overview_Row_DirectionName}" />
+
+                    <StackPanel
+                        Visibility="{Binding WinnerApplicable, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{x:Static l:Strings.Overview_Row_Winner}"
+                                   Style="{StaticResource TextBlock.Subtle}"
+                                   Margin="0,12,0,4" />
+                        <ListBox Style="{StaticResource ListBox.Segmented}"
+                                 ItemsSource="{Binding Winners}"
+                                 SelectedIndex="{Binding SelectedWinnerIndex}"
+                                 HorizontalAlignment="Stretch"
+                                 AutomationProperties.Name="{x:Static l:Strings.Overview_Row_WinnerName}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
     </UserControl.Resources>
 
     <Border Style="{StaticResource RowCard}"
@@ -225,39 +261,8 @@
                        PopupAnimation="Fade"
                        HorizontalOffset="-232"
                        VerticalOffset="4">
-                    <Border Background="{DynamicResource Bg.Surface}"
-                            BorderBrush="{DynamicResource Border.Subtle}"
-                            BorderThickness="1"
-                            CornerRadius="{DynamicResource Radius.M}"
-                            Padding="12"
-                            MinWidth="280">
-                        <StackPanel>
-                            <CheckBox IsChecked="{Binding IncludeInBatch}"
-                                      Content="{x:Static l:Strings.Overview_Row_IncludeBatch}"
-                                      ToolTip="{Binding BatchTooltip}" />
-
-                            <TextBlock Text="{x:Static l:Strings.Overview_Row_Direction}"
-                                       Style="{StaticResource TextBlock.Subtle}"
-                                       Margin="0,12,0,4" />
-                            <ListBox Style="{StaticResource ListBox.Segmented}"
-                                     ItemsSource="{Binding Modes}"
-                                     SelectedIndex="{Binding SelectedModeIndex}"
-                                     HorizontalAlignment="Stretch"
-                                     AutomationProperties.Name="{x:Static l:Strings.Overview_Row_DirectionName}" />
-
-                            <StackPanel
-                                Visibility="{Binding WinnerApplicable, Converter={StaticResource BoolToVisibility}}">
-                                <TextBlock Text="{x:Static l:Strings.Overview_Row_Winner}"
-                                           Style="{StaticResource TextBlock.Subtle}"
-                                           Margin="0,12,0,4" />
-                                <ListBox Style="{StaticResource ListBox.Segmented}"
-                                         ItemsSource="{Binding Winners}"
-                                         SelectedIndex="{Binding SelectedWinnerIndex}"
-                                         HorizontalAlignment="Stretch"
-                                         AutomationProperties.Name="{x:Static l:Strings.Overview_Row_WinnerName}" />
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
+                    <ContentPresenter Content="{Binding}"
+                                      ContentTemplate="{StaticResource Row.Settings}" />
                 </Popup>
             </StackPanel>
         </Grid>

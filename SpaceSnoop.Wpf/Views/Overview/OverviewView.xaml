@@ -12,14 +12,11 @@
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance vm:OverviewViewModel}"
              d:DesignHeight="640"
-             d:DesignWidth="900"
-             Loaded="OnLoaded">
+             d:DesignWidth="900">
 
     <UserControl.Resources>
         <Style x:Key="GroupExpander"
                TargetType="Expander">
-            <Setter Property="IsExpanded"
-                    Value="True" />
             <Setter Property="Margin"
                     Value="0,0,0,4" />
             <Setter Property="Template">
@@ -89,268 +86,274 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding Name}"
-                             Value="{x:Static l:Strings.Overview_Row_GroupUnchanged}">
-                    <Setter Property="IsExpanded"
-                            Value="False" />
-                </DataTrigger>
-            </Style.Triggers>
         </Style>
+
+        <CollectionViewSource x:Key="ProfilesSource"
+                              Source="{Binding Rows.Profiles.VisibleItems}" />
+        <CollectionViewSource x:Key="UnchangedSource"
+                              Source="{Binding Rows.Unchanged.VisibleItems}" />
+        <DataTemplate DataType="{x:Type vm:OverviewRowViewModel}">
+            <views:OverviewRow />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:OverviewRowGroup}">
+            <Expander Style="{StaticResource GroupExpander}"
+                      IsExpanded="{Binding IsExpanded, Mode=TwoWay}">
+                <Expander.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding Name}"
+                                   Style="{StaticResource Caption}" />
+                        <TextBlock Text="{Binding ItemCount, StringFormat=' ({0})'}"
+                                   Style="{StaticResource Caption}" />
+                    </StackPanel>
+                </Expander.Header>
+                <Border Height="6" />
+            </Expander>
+        </DataTemplate>
     </UserControl.Resources>
 
-    <ScrollViewer x:Name="Scroller"
-                  VerticalScrollBarVisibility="Auto"
-                  HorizontalScrollBarVisibility="Disabled"
-                  Padding="0,0,12,0"
-                  ScrollChanged="OnScrollChanged">
-        <StackPanel>
+    <ItemsControl x:Name="ProfileList"
+                  VirtualizingPanel.IsVirtualizing="True"
+                  VirtualizingPanel.VirtualizationMode="Recycling"
+                  VirtualizingPanel.ScrollUnit="Pixel">
+        <ItemsControl.Template>
+            <ControlTemplate TargetType="ItemsControl">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Padding="0,0,12,0"
+                              CanContentScroll="True"
+                              ScrollChanged="OnScrollChanged">
+                    <ItemsPresenter />
+                </ScrollViewer>
+            </ControlTemplate>
+        </ItemsControl.Template>
+        <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+                <VirtualizingStackPanel Loaded="OnRowsLoaded" />
+            </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemsSource>
+            <CompositeCollection>
+                <StackPanel VirtualizingPanel.IsContainerVirtualizable="False">
+                    <Border Style="{StaticResource Card.Inset}"
+                            Margin="0,0,0,12"
+                            Visibility="{Binding Rows.HasRows, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel>
+                            <keepshell:StretchWrapPanel ItemWidth="280">
+                                <StackPanel keepshell:StretchWrapPanel.Stretch="True"
+                                            keepshell:StretchWrapPanel.StretchWidth="280"
+                                            VerticalAlignment="Center"
+                                            Margin="0,0,12,0">
+                                    <TextBlock Text="{x:Static l:Strings.Overview_Heading}"
+                                               FontWeight="{DynamicResource Font.Weight.SemiBold}"
+                                               FontSize="{DynamicResource Font.Size.L}"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource Fg.Primary}" />
+                                    <TextBlock Text="{Binding StatusCaption}"
+                                               Style="{StaticResource TextBlock.Subtle}"
+                                               TextWrapping="Wrap"
+                                               ToolTip="{Binding StatusCaption}"
+                                               Margin="0,4,0,0" />
+                                </StackPanel>
 
-            <Border Style="{StaticResource Card.Inset}"
-                    Margin="0,0,0,12"
-                    Visibility="{Binding Rows.HasRows, Converter={StaticResource BoolToVisibility}}">
-                <StackPanel>
-                    <keepshell:StretchWrapPanel ItemWidth="280">
-                        <StackPanel keepshell:StretchWrapPanel.Stretch="True"
-                                    keepshell:StretchWrapPanel.StretchWidth="280"
-                                    VerticalAlignment="Center"
-                                    Margin="0,0,12,0">
-                            <TextBlock Text="{x:Static l:Strings.Overview_Heading}"
-                                       FontWeight="{DynamicResource Font.Weight.SemiBold}"
-                                       FontSize="{DynamicResource Font.Size.L}"
-                                       TextWrapping="Wrap"
-                                       Foreground="{DynamicResource Fg.Primary}" />
-                            <TextBlock Text="{Binding StatusCaption}"
-                                       Style="{StaticResource TextBlock.Subtle}"
-                                       TextWrapping="Wrap"
-                                       ToolTip="{Binding StatusCaption}"
-                                       Margin="0,4,0,0" />
+                                <WrapPanel Orientation="Horizontal"
+                                           VerticalAlignment="Center">
+                                    <Button Style="{StaticResource Button.Ghost}"
+                                            Command="{Binding Batch.SkipCurrentCommand}"
+                                            MinHeight="{DynamicResource Control.Height.Default}"
+                                            Padding="14,6"
+                                            VerticalAlignment="Center"
+                                            Margin="0,2,8,2"
+                                            ToolTip="{x:Static l:Strings.Overview_SkipTip}"
+                                            Visibility="{Binding Batch.IsBatchRunning, Converter={StaticResource BoolToVisibility}}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <icons:VectorIcon Glyph="{x:Static icons:IconKind.SkipForward}"
+                                                                      Width="14"
+                                                                      Height="14"
+                                                                      VerticalAlignment="Center"
+                                                                      Margin="0,0,6,0" />
+                                            <TextBlock Text="{x:Static l:Strings.Overview_Skip}" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource Button.Ghost}"
+                                            Command="{Binding CancelCommand}"
+                                            Content="{x:Static l:Strings.Overview_Stop}"
+                                            ToolTip="{x:Static l:Strings.Overview_StopTip}"
+                                            AutomationProperties.Name="{x:Static l:Strings.Overview_StopName}"
+                                            MinHeight="{DynamicResource Control.Height.Default}"
+                                            Padding="14,6"
+                                            VerticalAlignment="Center"
+                                            Margin="0,2,8,2"
+                                            Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                                    <Button Style="{StaticResource Button.Ghost}"
+                                            Command="{Binding CycleAllDirectionsCommand}"
+                                            MinHeight="{DynamicResource Control.Height.Default}"
+                                            Padding="14,6"
+                                            VerticalAlignment="Center"
+                                            Margin="0,2,8,2"
+                                            ToolTip="{x:Static l:Strings.Overview_DirAllTip}"
+                                            AutomationProperties.Name="{x:Static l:Strings.Overview_DirAllName}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <icons:VectorIcon Glyph="{x:Static icons:IconKind.ArrowRightLeft}"
+                                                                      Width="14"
+                                                                      Height="14"
+                                                                      VerticalAlignment="Center"
+                                                                      Margin="0,0,6,0" />
+                                            <TextBlock Text="{x:Static l:Strings.Overview_DirAll}" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource Button.Secondary}"
+                                            Command="{Binding Batch.CompareAllCommand}"
+                                            MinHeight="{DynamicResource Control.Height.Default}"
+                                            Padding="14,6"
+                                            VerticalAlignment="Center"
+                                            Margin="0,2,8,2">
+                                        <StackPanel Orientation="Horizontal">
+                                            <icons:VectorIcon
+                                                Glyph="{x:Static icons:IconKind.GitCompareArrows}"
+                                                Width="14"
+                                                Height="14"
+                                                VerticalAlignment="Center"
+                                                Margin="0,0,6,0" />
+                                            <TextBlock Text="{x:Static l:Strings.Overview_CompareAll}" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource Button.Primary}"
+                                            Command="{Binding Batch.SyncAllCommand}"
+                                            MinHeight="{DynamicResource Control.Height.Default}"
+                                            Padding="14,6"
+                                            VerticalAlignment="Center"
+                                            Margin="0,2,0,2"
+                                            ToolTip="{x:Static l:Strings.Overview_SyncAllTip}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <icons:VectorIcon Glyph="{x:Static icons:IconKind.FolderSync}"
+                                                                      Width="14"
+                                                                      Height="14"
+                                                                      VerticalAlignment="Center"
+                                                                      Margin="0,0,6,0" />
+                                            <TextBlock Text="{x:Static l:Strings.Overview_SyncAll}" />
+                                        </StackPanel>
+                                    </Button>
+                                </WrapPanel>
+                            </keepshell:StretchWrapPanel>
+
+                            <ProgressBar Height="6"
+                                         Minimum="0"
+                                         Maximum="{Binding ProgressMax}"
+                                         Value="{Binding ProgressValue, Mode=OneWay}"
+                                         IsIndeterminate="{Binding IsIndeterminate}"
+                                         Margin="0,12,0,0"
+                                         Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
                         </StackPanel>
+                    </Border>
 
-                        <WrapPanel Orientation="Horizontal"
-                                   VerticalAlignment="Center">
-                            <Button Style="{StaticResource Button.Ghost}"
-                                    Command="{Binding Batch.SkipCurrentCommand}"
-                                    MinHeight="{DynamicResource Control.Height.Default}"
-                                    Padding="14,6"
-                                    VerticalAlignment="Center"
-                                    Margin="0,2,8,2"
-                                    ToolTip="{x:Static l:Strings.Overview_SkipTip}"
-                                    Visibility="{Binding Batch.IsBatchRunning, Converter={StaticResource BoolToVisibility}}">
-                                <StackPanel Orientation="Horizontal">
-                                    <icons:VectorIcon Glyph="{x:Static icons:IconKind.SkipForward}"
-                                                              Width="14"
-                                                              Height="14"
-                                                              VerticalAlignment="Center"
-                                                              Margin="0,0,6,0" />
-                                    <TextBlock Text="{x:Static l:Strings.Overview_Skip}" />
-                                </StackPanel>
-                            </Button>
-                            <Button Style="{StaticResource Button.Ghost}"
-                                    Command="{Binding CancelCommand}"
-                                    Content="{x:Static l:Strings.Overview_Stop}"
-                                    ToolTip="{x:Static l:Strings.Overview_StopTip}"
-                                    AutomationProperties.Name="{x:Static l:Strings.Overview_StopName}"
-                                    MinHeight="{DynamicResource Control.Height.Default}"
-                                    Padding="14,6"
-                                    VerticalAlignment="Center"
-                                    Margin="0,2,8,2"
-                                    Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
-                            <Button Style="{StaticResource Button.Ghost}"
-                                    Command="{Binding CycleAllDirectionsCommand}"
-                                    MinHeight="{DynamicResource Control.Height.Default}"
-                                    Padding="14,6"
-                                    VerticalAlignment="Center"
-                                    Margin="0,2,8,2"
-                                    ToolTip="{x:Static l:Strings.Overview_DirAllTip}"
-                                    AutomationProperties.Name="{x:Static l:Strings.Overview_DirAllName}">
-                                <StackPanel Orientation="Horizontal">
-                                    <icons:VectorIcon Glyph="{x:Static icons:IconKind.ArrowRightLeft}"
-                                                              Width="14"
-                                                              Height="14"
-                                                              VerticalAlignment="Center"
-                                                              Margin="0,0,6,0" />
-                                    <TextBlock Text="{x:Static l:Strings.Overview_DirAll}" />
-                                </StackPanel>
-                            </Button>
-                            <Button Style="{StaticResource Button.Secondary}"
-                                    Command="{Binding Batch.CompareAllCommand}"
-                                    MinHeight="{DynamicResource Control.Height.Default}"
-                                    Padding="14,6"
-                                    VerticalAlignment="Center"
-                                    Margin="0,2,8,2">
-                                <StackPanel Orientation="Horizontal">
-                                    <icons:VectorIcon
-                                        Glyph="{x:Static icons:IconKind.GitCompareArrows}"
-                                        Width="14"
-                                        Height="14"
-                                        VerticalAlignment="Center"
-                                        Margin="0,0,6,0" />
-                                    <TextBlock Text="{x:Static l:Strings.Overview_CompareAll}" />
-                                </StackPanel>
-                            </Button>
-                            <Button Style="{StaticResource Button.Primary}"
-                                    Command="{Binding Batch.SyncAllCommand}"
-                                    MinHeight="{DynamicResource Control.Height.Default}"
-                                    Padding="14,6"
-                                    VerticalAlignment="Center"
-                                    Margin="0,2,0,2"
-                                    ToolTip="{x:Static l:Strings.Overview_SyncAllTip}">
-                                <StackPanel Orientation="Horizontal">
-                                    <icons:VectorIcon Glyph="{x:Static icons:IconKind.FolderSync}"
-                                                              Width="14"
-                                                              Height="14"
-                                                              VerticalAlignment="Center"
-                                                              Margin="0,0,6,0" />
-                                    <TextBlock Text="{x:Static l:Strings.Overview_SyncAll}" />
-                                </StackPanel>
-                            </Button>
-                        </WrapPanel>
-                    </keepshell:StretchWrapPanel>
+                    <keepshell:EmptyState Icon="LayoutGrid"
+                                          IconSize="40"
+                                          Heading="{x:Static l:Strings.Overview_EmptyHeading}"
+                                          Description="{x:Static l:Strings.Overview_EmptyDesc}"
+                                          DescriptionMaxWidth="460"
+                                          ActionText="{x:Static l:Strings.Overview_EmptyAction}"
+                                          ActionCommand="{Binding CreateProfileCommand}"
+                                          Margin="0,60,0,10"
+                                          HorizontalAlignment="Center"
+                                          Visibility="{Binding Rows.HasRows, Converter={StaticResource InverseBoolToVisibility}}" />
 
-                    <ProgressBar Height="6"
-                                 Minimum="0"
-                                 Maximum="{Binding ProgressMax}"
-                                 Value="{Binding ProgressValue, Mode=OneWay}"
-                                 IsIndeterminate="{Binding IsIndeterminate}"
-                                 Margin="0,12,0,0"
-                                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                    <Border Style="{StaticResource Card.Inset}"
+                            Margin="0,0,0,10"
+                            Padding="14,10"
+                            Visibility="{Binding Rows.HasRows, Converter={StaticResource BoolToVisibility}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <Grid Grid.Column="0"
+                                  HorizontalAlignment="Stretch">
+                                <TextBox Text="{Binding Rows.SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource TextBox.IconField}"
+                                         Tag="{x:Static iconPacks:PackIconLucideKind.Search}"
+                                         ToolTip="{x:Static l:Strings.Overview_SearchTip}" />
+                                <TextBlock Text="{x:Static l:Strings.Overview_SearchHint}"
+                                           Margin="36,0,8,0"
+                                           VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Fg.Muted}"
+                                           IsHitTestVisible="False"
+                                           Visibility="{Binding Rows.SearchTextEmpty, Converter={StaticResource BoolToVisibility}}" />
+                            </Grid>
+
+                            <ComboBox Grid.Column="1"
+                                      SelectedValuePath="Tag"
+                                      SelectedValue="{Binding Rows.SortField}"
+                                      Style="{StaticResource ComboBox.Toolbar}"
+                                      MinWidth="160"
+                                      Margin="8,0,0,0"
+                                      HorizontalAlignment="Stretch"
+                                      VerticalAlignment="Center"
+                                      ToolTip="{x:Static l:Strings.Overview_SortTip}">
+                                <ComboBoxItem Content="{x:Static l:Strings.Overview_SortNone}"
+                                              Tag="{x:Static vm:OverviewSortField.None}" />
+                                <ComboBoxItem Content="{x:Static l:Strings.Overview_SortName}"
+                                              Tag="{x:Static vm:OverviewSortField.Name}" />
+                                <ComboBoxItem Content="{x:Static l:Strings.Overview_SortDiff}"
+                                              Tag="{x:Static vm:OverviewSortField.Differences}" />
+                                <ComboBoxItem Content="{x:Static l:Strings.Overview_SortDate}"
+                                              Tag="{x:Static vm:OverviewSortField.Date}" />
+                                <ComboBoxItem Content="{x:Static l:Strings.Overview_SortFreshness}"
+                                              Tag="{x:Static vm:OverviewSortField.Freshness}" />
+                            </ComboBox>
+
+                            <ToggleButton Grid.Column="2"
+                                          Style="{StaticResource ToggleButton.Toolbar}"
+                                          IsChecked="{Binding Rows.SortDescending}"
+                                          MinWidth="0"
+                                          Padding="9,0"
+                                          Margin="8,0,0,0"
+                                          VerticalAlignment="Center"
+                                          ToolTip="{x:Static l:Strings.Overview_SortDescTip}"
+                                          AutomationProperties.Name="{x:Static l:Strings.Overview_SortDescTip}">
+                                <icons:VectorIcon Glyph="{x:Static icons:IconKind.ArrowDownUp}"
+                                                          Width="14"
+                                                          Height="14" />
+                            </ToggleButton>
+
+                            <ToggleButton Grid.Column="3"
+                                          Style="{StaticResource ToggleButton.Toolbar}"
+                                          IsChecked="{Binding Rows.GroupUnchanged}"
+                                          MinWidth="0"
+                                          Padding="9,0"
+                                          Margin="8,0,0,0"
+                                          VerticalAlignment="Center"
+                                          ToolTip="{x:Static l:Strings.Overview_GroupUnchangedTip}"
+                                          AutomationProperties.Name="{x:Static l:Strings.Overview_GroupUnchangedName}">
+                                <StackPanel Orientation="Horizontal">
+                                    <icons:VectorIcon Glyph="{x:Static icons:IconKind.Layers}"
+                                                              Width="14"
+                                                              Height="14"
+                                                              VerticalAlignment="Center"
+                                                              Margin="0,0,6,0" />
+                                    <TextBlock Text="{x:Static l:Strings.Overview_Groups}"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                            </ToggleButton>
+                        </Grid>
+                    </Border>
+
+                    <TextBlock Text="{x:Static l:Strings.Overview_NoMatches}"
+                               Style="{StaticResource TextBlock.Subtle}"
+                               Margin="2,2,0,8"
+                               Visibility="{Binding Rows.NoMatches, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
                 </StackPanel>
-            </Border>
-
-            <keepshell:EmptyState Icon="LayoutGrid"
-                                  IconSize="40"
-                                  Heading="{x:Static l:Strings.Overview_EmptyHeading}"
-                                  Description="{x:Static l:Strings.Overview_EmptyDesc}"
-                                  DescriptionMaxWidth="460"
-                                  ActionText="{x:Static l:Strings.Overview_EmptyAction}"
-                                  ActionCommand="{Binding CreateProfileCommand}"
-                                  Margin="0,60,0,10"
-                                  HorizontalAlignment="Center"
-                                  Visibility="{Binding Rows.HasRows, Converter={StaticResource InverseBoolToVisibility}}" />
-
-            <Border Style="{StaticResource Card.Inset}"
-                    Margin="0,0,0,10"
-                    Padding="14,10"
-                    Visibility="{Binding Rows.HasRows, Converter={StaticResource BoolToVisibility}}">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="2*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <Grid Grid.Column="0"
-                          HorizontalAlignment="Stretch">
-                        <TextBox Text="{Binding Rows.SearchText, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource TextBox.IconField}"
-                                 Tag="{x:Static iconPacks:PackIconLucideKind.Search}"
-                                 ToolTip="{x:Static l:Strings.Overview_SearchTip}" />
-                        <TextBlock Text="{x:Static l:Strings.Overview_SearchHint}"
-                                   Margin="36,0,8,0"
-                                   VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Fg.Muted}"
-                                   IsHitTestVisible="False"
-                                   Visibility="{Binding Rows.SearchTextEmpty, Converter={StaticResource BoolToVisibility}}" />
-                    </Grid>
-
-                    <ComboBox Grid.Column="1"
-                              SelectedValuePath="Tag"
-                              SelectedValue="{Binding Rows.SortField}"
-                              Style="{StaticResource ComboBox.Toolbar}"
-                              MinWidth="160"
-                              Margin="8,0,0,0"
-                              HorizontalAlignment="Stretch"
-                              VerticalAlignment="Center"
-                              ToolTip="{x:Static l:Strings.Overview_SortTip}">
-                        <ComboBoxItem Content="{x:Static l:Strings.Overview_SortNone}"
-                                      Tag="{x:Static vm:OverviewSortField.None}" />
-                        <ComboBoxItem Content="{x:Static l:Strings.Overview_SortName}"
-                                      Tag="{x:Static vm:OverviewSortField.Name}" />
-                        <ComboBoxItem Content="{x:Static l:Strings.Overview_SortDiff}"
-                                      Tag="{x:Static vm:OverviewSortField.Differences}" />
-                        <ComboBoxItem Content="{x:Static l:Strings.Overview_SortDate}"
-                                      Tag="{x:Static vm:OverviewSortField.Date}" />
-                        <ComboBoxItem Content="{x:Static l:Strings.Overview_SortFreshness}"
-                                      Tag="{x:Static vm:OverviewSortField.Freshness}" />
-                    </ComboBox>
-
-                    <ToggleButton Grid.Column="2"
-                                  Style="{StaticResource ToggleButton.Toolbar}"
-                                  IsChecked="{Binding Rows.SortDescending}"
-                                  MinWidth="0"
-                                  Padding="9,0"
-                                  Margin="8,0,0,0"
-                                  VerticalAlignment="Center"
-                                  ToolTip="{x:Static l:Strings.Overview_SortDescTip}"
-                                  AutomationProperties.Name="{x:Static l:Strings.Overview_SortDescTip}">
-                        <icons:VectorIcon Glyph="{x:Static icons:IconKind.ArrowDownUp}"
-                                                  Width="14"
-                                                  Height="14" />
-                    </ToggleButton>
-
-                    <ToggleButton Grid.Column="3"
-                                  Style="{StaticResource ToggleButton.Toolbar}"
-                                  IsChecked="{Binding Rows.GroupUnchanged}"
-                                  MinWidth="0"
-                                  Padding="9,0"
-                                  Margin="8,0,0,0"
-                                  VerticalAlignment="Center"
-                                  ToolTip="{x:Static l:Strings.Overview_GroupUnchangedTip}"
-                                  AutomationProperties.Name="{x:Static l:Strings.Overview_GroupUnchangedName}">
-                        <StackPanel Orientation="Horizontal">
-                            <icons:VectorIcon Glyph="{x:Static icons:IconKind.Layers}"
-                                                      Width="14"
-                                                      Height="14"
-                                                      VerticalAlignment="Center"
-                                                      Margin="0,0,6,0" />
-                            <TextBlock Text="{x:Static l:Strings.Overview_Groups}"
-                                       VerticalAlignment="Center" />
-                        </StackPanel>
-                    </ToggleButton>
-                </Grid>
-            </Border>
-
-            <TextBlock Text="{x:Static l:Strings.Overview_NoMatches}"
-                       Style="{StaticResource TextBlock.Subtle}"
-                       Margin="2,2,0,8"
-                       Visibility="{Binding Rows.NoMatches, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
-
-            <ItemsControl ItemsSource="{Binding Rows.RowsView}"
-                          Visibility="{Binding Rows.HasRows, Converter={StaticResource BoolToVisibility}}">
-                <ItemsControl.GroupStyle>
-                    <GroupStyle>
-                        <GroupStyle.ContainerStyle>
-                            <Style TargetType="GroupItem">
-                                <Setter Property="Template">
-                                    <Setter.Value>
-                                        <ControlTemplate TargetType="GroupItem">
-                                            <Expander Style="{StaticResource GroupExpander}">
-                                                <Expander.Header>
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <TextBlock Text="{Binding Name}"
-                                                                   Style="{StaticResource Caption}" />
-                                                        <TextBlock Text="{Binding ItemCount, StringFormat=' ({0})'}"
-                                                                   Style="{StaticResource Caption}" />
-                                                    </StackPanel>
-                                                </Expander.Header>
-                                                <ItemsPresenter Margin="0,6,0,0" />
-                                            </Expander>
-                                        </ControlTemplate>
-                                    </Setter.Value>
-                                </Setter>
-                            </Style>
-                        </GroupStyle.ContainerStyle>
-                    </GroupStyle>
-                </ItemsControl.GroupStyle>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <views:OverviewRow />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-
-        </StackPanel>
-    </ScrollViewer>
+                <ContentControl Content="{Binding Rows.Profiles}"
+                                HorizontalContentAlignment="Stretch"
+                                Visibility="{Binding Rows.Profiles.HasHeader, Converter={StaticResource BoolToVisibility}}" />
+                <CollectionContainer Collection="{Binding Source={StaticResource ProfilesSource}}" />
+                <ContentControl Content="{Binding Rows.Unchanged}"
+                                HorizontalContentAlignment="Stretch"
+                                Visibility="{Binding Rows.Unchanged.HasHeader, Converter={StaticResource BoolToVisibility}}" />
+                <CollectionContainer Collection="{Binding Source={StaticResource UnchangedSource}}" />
+            </CompositeCollection>
+        </ItemsControl.ItemsSource>
+    </ItemsControl>
 </UserControl>

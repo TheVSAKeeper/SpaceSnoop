@@ -1,5 +1,4 @@
-﻿using System.Collections.ObjectModel;
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Windows.Data;
 
 namespace SpaceSnoop.Wpf.ViewModels.Overview;
@@ -24,7 +23,11 @@ public sealed partial class OverviewRowsViewModel : ObservableObject
     [ObservableProperty]
     private bool _groupUnchanged = AppDefaults.OverviewGroupUnchangedDefault;
 
-    public ObservableCollection<OverviewRowViewModel> Rows { get; } = [];
+    public RangeObservableCollection<OverviewRowViewModel> Rows { get; } = [];
+
+    public OverviewRowGroup Profiles { get; } = new(Strings.Overview_Row_GroupProfiles, true);
+
+    public OverviewRowGroup Unchanged { get; } = new(Strings.Overview_Row_GroupUnchanged, false);
 
     public ICollectionView RowsView { get; }
 
@@ -35,6 +38,10 @@ public sealed partial class OverviewRowsViewModel : ObservableObject
     public bool NoMatches => Rows.Count > 0 && RowsView.IsEmpty;
 
     public double ScrollOffset { get; set; }
+
+    internal bool ScrolledToEnd { get; set; }
+
+    internal (string Id, double Top)? ScrollAnchor { get; set; }
 
     internal OverviewRowsViewModel(ISettingsStore settings, Func<bool> isBusy, Func<bool> suppressReload, Action reload)
     {
@@ -53,6 +60,7 @@ public sealed partial class OverviewRowsViewModel : ObservableObject
         _suppressPersist = false;
 
         UpdateSortAndGroup();
+        RowsView.CollectionChanged += (_, _) => RebuildVisibleItems();
         _settings.Changed += OnSettingsChanged;
     }
 
@@ -66,6 +74,22 @@ public sealed partial class OverviewRowsViewModel : ObservableObject
     {
         RowsView.Refresh();
         OnPropertyChanged(nameof(NoMatches));
+    }
+
+    private void RebuildVisibleItems()
+    {
+        if (RowsView.Groups is not { } groups)
+        {
+            Profiles.Update(RowsView.Cast<OverviewRowViewModel>(), false);
+            Unchanged.Update([], false);
+            return;
+        }
+
+        foreach (var section in new[] { Profiles, Unchanged })
+        {
+            var group = groups.Cast<CollectionViewGroup>().FirstOrDefault(x => Equals(x.Name, section.Name));
+            section.Update(group?.Items.Cast<OverviewRowViewModel>() ?? [], true);
+        }
     }
 
     private void OnSettingsChanged(object? sender, string key)
@@ -105,7 +129,6 @@ public sealed partial class OverviewRowsViewModel : ObservableObject
             if (GroupUnchanged)
             {
                 RowsView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(OverviewRowViewModel.GroupKey)));
-                RowsView.SortDescriptions.Add(new(nameof(OverviewRowViewModel.GroupOrder), ListSortDirection.Ascending));
             }
 
             var direction = SortDescending ? ListSortDirection.Descending : ListSortDirection.Ascending;
