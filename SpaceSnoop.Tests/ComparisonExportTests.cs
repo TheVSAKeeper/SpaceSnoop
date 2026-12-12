@@ -89,6 +89,25 @@ public class ComparisonExportTests
         }
     }
 
+    [TestCase(0, "")]
+    [TestCase(1, "z")]
+    [TestCase(2, "b,z")]
+    [TestCase(3, "a,b,z")]
+    [TestCase(4, "a,b,d,z")]
+    public void При_равных_размерах_отбираются_первые_по_обходу_и_выводятся_по_пути(int limit, string paths)
+    {
+        var root = new DirectoryComparison("root", string.Empty);
+        root.Files.Add(new("z", "z") { Status = ComparisonStatus.Modified, LeftSize = 1, RightSize = 10 });
+        root.Files.Add(new("b", "b") { Status = ComparisonStatus.LeftOnly, LeftSize = 10 });
+        root.Files.Add(new("a", "a") { Status = ComparisonStatus.RightOnly, RightSize = 10 });
+        root.SubDirectories.Add(new("d", "d") { Status = ComparisonStatus.LeftOnly });
+
+        var model = ComparisonExport.Build(new("L", "R", root), Options, entryLimit: limit);
+
+        Assert.That(string.Join(",", model.Entries.Select(x => x.Path)), Is.EqualTo(paths));
+        Assert.That(model.OmittedEntries, Is.EqualTo(4 - limit));
+    }
+
     [Test]
     public void Build_SkipsIdenticalFilesAndKeepsDifferences()
     {

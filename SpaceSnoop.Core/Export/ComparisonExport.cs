@@ -81,16 +81,9 @@ public static class ComparisonExport
         string? version = null,
         int entryLimit = DefaultEntryLimit)
     {
-        var collected = new List<ComparisonExportEntry>();
-        Collect(result.Root, collected);
-
-        var omitted = Math.Max(0, collected.Count - entryLimit);
-
-        var entries = collected
-            .OrderByDescending(Weight)
-            .Take(entryLimit)
-            .OrderBy(static x => x.Path, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var selection = new EntrySelection(entryLimit);
+        selection.Collect(result.Root);
+        var entries = selection.Entries();
 
         return new()
         {
@@ -105,7 +98,7 @@ public static class ComparisonExport
                 result.CountPlannedActions()),
             Directories = BuildDirectories(result.Root),
             Entries = entries,
-            OmittedEntries = omitted,
+            OmittedEntries = selection.Count - entries.Count,
             Incomplete = DescribeIncomplete(result),
             SkippedLinks = DescribeSkippedLinks(result),
         };
@@ -142,74 +135,6 @@ public static class ComparisonExport
     public static string ToJson(ComparisonExportModel model)
     {
         return JsonSerializer.Serialize(model, ExportJson.Options);
-    }
-
-    private static long Weight(ComparisonExportEntry entry)
-    {
-        return Math.Max(entry.LeftSize ?? 0, entry.RightSize ?? 0);
-    }
-
-    private static void Collect(DirectoryComparison dir, List<ComparisonExportEntry> entries)
-    {
-        foreach (var file in dir.Files)
-        {
-            if (file.Status == ComparisonStatus.Identical)
-            {
-                continue;
-            }
-
-            entries.Add(FromFile(file));
-        }
-
-        foreach (var sub in dir.SubDirectories)
-        {
-            if (sub.Status is ComparisonStatus.LeftOnly or ComparisonStatus.RightOnly)
-            {
-                entries.Add(FromDirectory(sub));
-            }
-
-            Collect(sub, entries);
-        }
-    }
-
-    private static ComparisonExportEntry FromFile(FileComparison file)
-    {
-        var compared = file.TypeConflict == FileTypeConflict.None
-            && file.Status is ComparisonStatus.Modified or ComparisonStatus.Conflict;
-
-        double? delta = compared && file is { LeftModified: { } left, RightModified: { } right }
-            ? Math.Round((left - right).TotalSeconds, 1)
-            : null;
-
-        return new()
-        {
-            Path = file.RelativePath,
-            Kind = ComparisonEntryKind.File,
-            Status = file.Status,
-            Action = file.Action,
-            TypeConflict = file.TypeConflict,
-            LeftSize = file.LeftSize,
-            RightSize = file.RightSize,
-            LeftModified = file.LeftModified,
-            RightModified = file.RightModified,
-            SizeDiffers = compared ? file.LeftSize != file.RightSize : null,
-            TimeDeltaSeconds = delta,
-            LeftHash = file.LeftHash,
-            RightHash = file.RightHash,
-        };
-    }
-
-    private static ComparisonExportEntry FromDirectory(DirectoryComparison dir)
-    {
-        return new()
-        {
-            Path = dir.RelativePath,
-            Kind = ComparisonEntryKind.Directory,
-            Status = dir.Status,
-            Action = dir.Action,
-            LeftModified = dir.LeftModified,
-            RightModified = dir.RightModified,
-        };
     }
 
     private static List<ComparisonExportDirectory> BuildDirectories(DirectoryComparison root)
@@ -284,6 +209,108 @@ public static class ComparisonExport
             {
                 Walk(sub);
             }
+        }
+    }
+
+    private sealed class EntrySelection(int limit)
+    {
+        private readonly PriorityQueue<Candidate, (long Bytes, int ReverseOrder)> _largest = new();
+
+        public int Count { get; private set; }
+
+        public void Collect(DirectoryComparison dir)
+        {
+            foreach (var file in dir.Files)
+            {
+                if (file.Status != ComparisonStatus.Identical)
+                {
+                    Consider(new(file, null), Math.Max(file.LeftSize ?? 0, file.RightSize ?? 0));
+                }
+            }
+
+            foreach (var sub in dir.SubDirectories)
+            {
+                if (sub.Status is ComparisonStatus.LeftOnly or ComparisonStatus.RightOnly)
+                {
+                    Consider(new(null, sub), 0);
+                }
+
+                Collect(sub);
+            }
+        }
+
+        public List<ComparisonExportEntry> Entries()
+        {
+            return _largest.UnorderedItems
+                .OrderBy(static x => x.Element.Path, StringComparer.OrdinalIgnoreCase)
+                .ThenByDescending(static x => x.Priority)
+                .Select(static x => x.Element.ToEntry())
+                .ToList();
+        }
+
+        private void Consider(Candidate candidate, long bytes)
+        {
+            var priority = (bytes, -Count);
+            Count++;
+
+            if (_largest.Count < limit)
+            {
+                _largest.Enqueue(candidate, priority);
+            }
+            else if (limit > 0)
+            {
+                _largest.EnqueueDequeue(candidate, priority);
+            }
+        }
+    }
+
+    private readonly record struct Candidate(FileComparison? File, DirectoryComparison? Directory)
+    {
+        public string Path => File?.RelativePath ?? Directory!.RelativePath;
+
+        public ComparisonExportEntry ToEntry()
+        {
+            return File is null ? FromDirectory(Directory!) : FromFile(File);
+        }
+
+        private static ComparisonExportEntry FromFile(FileComparison file)
+        {
+            var compared = file.TypeConflict == FileTypeConflict.None
+                && file.Status is ComparisonStatus.Modified or ComparisonStatus.Conflict;
+
+            double? delta = compared && file is { LeftModified: { } left, RightModified: { } right }
+                ? Math.Round((left - right).TotalSeconds, 1)
+                : null;
+
+            return new()
+            {
+                Path = file.RelativePath,
+                Kind = ComparisonEntryKind.File,
+                Status = file.Status,
+                Action = file.Action,
+                TypeConflict = file.TypeConflict,
+                LeftSize = file.LeftSize,
+                RightSize = file.RightSize,
+                LeftModified = file.LeftModified,
+                RightModified = file.RightModified,
+                SizeDiffers = compared ? file.LeftSize != file.RightSize : null,
+                TimeDeltaSeconds = delta,
+                LeftHash = file.LeftHash,
+                RightHash = file.RightHash,
+            };
+        }
+
+        private static ComparisonExportEntry FromDirectory(DirectoryComparison dir)
+        {
+            return new()
+            {
+                Path = dir.RelativePath,
+                Kind = ComparisonEntryKind.Directory,
+                Status = dir.Status,
+                Action = dir.Action,
+                LeftModified = dir.LeftModified,
+                RightModified = dir.RightModified,
+            };
         }
     }
 }
