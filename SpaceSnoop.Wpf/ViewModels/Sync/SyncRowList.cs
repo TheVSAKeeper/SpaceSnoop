@@ -18,6 +18,8 @@ public sealed class SyncRowList : ObservableObject, IReadOnlyList<SyncNodeViewMo
 
     internal int RealizedCount => _realized.Count;
 
+    internal bool IsResetting { get; private set; }
+
     public SyncNodeViewModel this[int index]
     {
         get
@@ -55,7 +57,15 @@ public sealed class SyncRowList : ObservableObject, IReadOnlyList<SyncNodeViewMo
         _realized = [];
         OnPropertyChanged(nameof(Count));
         OnPropertyChanged("Item[]");
-        CollectionChanged?.Invoke(this, new(NotifyCollectionChangedAction.Reset));
+        IsResetting = true;
+        try
+        {
+            CollectionChanged?.Invoke(this, new(NotifyCollectionChangedAction.Reset));
+        }
+        finally
+        {
+            IsResetting = false;
+        }
     }
 
     internal void RefreshSubtreeActions()

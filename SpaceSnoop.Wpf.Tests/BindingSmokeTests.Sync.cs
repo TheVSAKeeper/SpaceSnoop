@@ -66,6 +66,59 @@ public partial class BindingSmokeTests
         }
     }
 
+    [Test]
+    public void Строки_результата_используются_повторно_с_командами_нового_файла()
+    {
+        var page = PrepareDiffPage().Page;
+        var panel = new SyncDiffPanel { DataContext = page };
+        using var host = VisualTestHost.Show(new Window { Content = panel }, 960, 480);
+        var rows = page.Rows.Rows;
+        var list = Descendants<ListBox>(panel).Single(x => ReferenceEquals(x.ItemsSource, rows));
+        var previous = Descendants<ListBoxItem>(list).ToDictionary(static item => item, static item => (SyncNodeViewModel)item.Content);
+
+        Assert.That(previous, Is.Not.Empty);
+        var first = previous.Keys.First();
+        var menu = first.ContextMenu;
+        menu.PlacementTarget = first;
+        menu.IsOpen = true;
+        host.Settle();
+
+        try
+        {
+            page.Rows.SearchText = "file-09";
+            VisualTestHost.Run(() => page.Rows.PendingRebuild);
+            host.Settle();
+
+            var visible = Descendants<ListBoxItem>(list).Where(static item => item.IsVisible).ToArray();
+            Assert.That(menu.IsOpen, Is.False);
+            Assert.That(visible.Any(previous.ContainsKey), Is.True);
+            Assert.That(visible, Does.Not.Contain(first));
+
+            var reused = visible.First(previous.ContainsKey);
+            var file = (SyncNodeViewModel)reused.DataContext;
+            var action = Descendants<Button>(reused).Single(button => ReferenceEquals(button.Command, file.CycleActionCommand));
+            var before = previous[reused].Action;
+            var current = file.Action;
+            action.Command.Execute(action.CommandParameter);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(file.Name, Does.StartWith("file-09"));
+                Assert.That(file.Action, Is.Not.EqualTo(current));
+                Assert.That(previous[reused].Action, Is.EqualTo(before));
+                Assert.That(reused.Content, Is.SameAs(file));
+                Assert.That(reused.IsSelected, Is.False);
+                Assert.That(Descendants<TextBlock>(reused).Any(text => Equals(text.ToolTip, file.DisplayName)), Is.True);
+                Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+            }
+        }
+        finally
+        {
+            menu.IsOpen = false;
+            menu.ClearValue(ContextMenu.PlacementTargetProperty);
+        }
+    }
+
     private (SyncViewModel Page, DirectoryComparison Root) PrepareDiffPage()
     {
         var page = ActivatorUtilities.CreateInstance<SyncViewModel>(_services, new MemorySettings());

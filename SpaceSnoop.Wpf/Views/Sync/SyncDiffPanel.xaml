@@ -46,22 +46,23 @@
 
             <sync:SyncDiffHeaderBar Grid.Row="0" />
 
-            <ListBox Grid.Row="1"
-                     ItemsSource="{Binding Rows.Rows}"
-                     SelectedItem="{Binding Rows.SelectedRow}"
-                     Background="Transparent"
-                     BorderThickness="0"
-                     Margin="0,4,0,0"
-                     Foreground="{DynamicResource Fg.Primary}"
-                     MouseDoubleClick="OnRowDoubleClick"
-                     ItemContainerStyle="{StaticResource DiffRow}"
-                     ItemTemplate="{StaticResource DiffRowTemplate}"
-                     HorizontalContentAlignment="Stretch"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     ScrollViewer.VerticalScrollBarVisibility="Auto"
-                     VirtualizingStackPanel.IsVirtualizing="True"
-                     VirtualizingStackPanel.VirtualizationMode="Recycling"
-                     Visibility="{Binding Ledger.HasResult, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
+            <sync:SyncDiffListBox Grid.Row="1"
+                                  Style="{DynamicResource {x:Type ListBox}}"
+                                  ItemsSource="{Binding Rows.Rows}"
+                                  SelectedItem="{Binding Rows.SelectedRow}"
+                                  Background="Transparent"
+                                  BorderThickness="0"
+                                  Margin="0,4,0,0"
+                                  Foreground="{DynamicResource Fg.Primary}"
+                                  MouseDoubleClick="OnRowDoubleClick"
+                                  ItemContainerStyle="{StaticResource DiffRow}"
+                                  ItemTemplate="{StaticResource DiffRowTemplate}"
+                                  HorizontalContentAlignment="Stretch"
+                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                  ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                  VirtualizingStackPanel.IsVirtualizing="True"
+                                  VirtualizingStackPanel.VirtualizationMode="Recycling"
+                                  Visibility="{Binding Ledger.HasResult, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
 
             <sync:SyncDiffEmptyState Grid.Row="1" />
 
