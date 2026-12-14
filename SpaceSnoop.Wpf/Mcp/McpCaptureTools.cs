@@ -1,4 +1,5 @@
 ﻿using ModelContextProtocol;
+using KeepShell.Views.Controls;
 using System.Globalization;
 using System.IO;
 using System.Windows.Threading;
@@ -39,6 +40,31 @@ internal sealed class McpCaptureTools(McpNavigator navigator, ILogger logger)
         return McpDispatch.Run(() => CaptureCore(element, scale, deferred));
     }
 
+    internal static (int Width, int Height) SaveMasked(Window window, FrameworkElement target, string path, double scale)
+    {
+        if (McpPrivacy.GetIsSensitive(target) || target is PasswordBox)
+        {
+            throw new McpException("A private field cannot be captured separately.");
+        }
+
+        if (ViewCapture.Find(window, "McpTokenEditor") is not RevealableTextBox { IsRevealed: true } editor)
+        {
+            return ViewCapture.Save(target, path, scale);
+        }
+
+        try
+        {
+            editor.IsRevealed = false;
+            window.UpdateLayout();
+            return ViewCapture.Save(target, path, scale);
+        }
+        finally
+        {
+            editor.IsRevealed = true;
+            window.UpdateLayout();
+        }
+    }
+
     private string CaptureCore(string? element, double scale, bool deferred)
     {
         if (Application.Current?.MainWindow is not { } window)
@@ -71,7 +97,7 @@ internal sealed class McpCaptureTools(McpNavigator navigator, ILogger logger)
 
         try
         {
-            (width, height) = ViewCapture.Save(target, path, scale);
+            (width, height) = SaveMasked(window, target, path, scale);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

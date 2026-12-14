@@ -118,6 +118,7 @@
                 </Grid.ColumnDefinitions>
                 <TextBox Grid.Column="0"
                          Style="{StaticResource TextBox.Form}"
+                         AutomationProperties.Name="{x:Static l:Strings.Settings_Mcp_Port}"
                          Text="{Binding Mcp.Port, UpdateSourceTrigger=LostFocus}"
                          FontFamily="{DynamicResource Font.Mono}"
                          Width="120"
@@ -140,9 +141,10 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBox Style="{StaticResource TextBox.Form}"
-                         Text="{Binding Mcp.Token, UpdateSourceTrigger=LostFocus}"
-                         FontFamily="{DynamicResource Font.Mono}" />
+                <keepshell:RevealableTextBox x:Name="McpTokenEditor"
+                                             Password="{Binding Mcp.Token, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                             AutomationProperties.Name="{x:Static l:Strings.Settings_Mcp_Token}"
+                                             IsVisibleChanged="OnTokenVisibilityChanged" />
                 <Button Grid.Column="1"
                         Style="{StaticResource Button.Secondary}"
                         Content="{x:Static l:Strings.Settings_Mcp_Regen}"
@@ -181,6 +183,7 @@
                      Margin="0,8,0,0"
                      AutomationProperties.Name="{x:Static l:Strings.Settings_Mcp_FormatName}" />
             <TextBox Style="{StaticResource TextBox.Form}"
+                     AutomationProperties.Name="{x:Static l:Strings.Settings_Mcp_Connect}"
                      Text="{Binding McpConnectSnippet, Mode=OneWay}"
                      FontFamily="{DynamicResource Font.Mono}"
                      FontSize="{DynamicResource Font.Size.S}"

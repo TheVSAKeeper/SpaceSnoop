@@ -6,4 +6,12 @@ public partial class SettingsMcpCard : UserControl
     {
         InitializeComponent();
     }
+
+    private void OnTokenVisibilityChanged(object sender, DependencyPropertyChangedEventArgs args)
+    {
+        if (args.NewValue is false)
+        {
+            McpTokenEditor.IsRevealed = false;
+        }
+    }
 }

@@ -1,5 +1,8 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using KeepShell.Testing;
+using KeepShell.Services.Platform;
+using KeepShell.Views.Controls;
+using SpaceSnoop.Wpf.Mcp;
 using SpaceSnoop.Wpf.Bootstrap;
 using SpaceSnoop.Wpf.ViewModels;
 using SpaceSnoop.Wpf.ViewModels.Settings;
@@ -16,6 +19,54 @@ namespace SpaceSnoop.Wpf.Tests;
 
 public partial class BindingSmokeTests
 {
+    [Test]
+    public void Токен_попадает_только_в_явную_копию_подключения()
+    {
+        using var services = App.ConfigureServices(new MemorySettings(), _logging, _fixture);
+        var model = services.GetRequiredService<SettingsViewModel>();
+        const string token = "synthetic-token-orchid";
+        model.Mcp.Token = token;
+        var card = new SettingsMcpCard { DataContext = model };
+        var window = new Window { Content = card };
+        using var host = VisualTestHost.Show(window, 850, 900, keyboardFocus: true);
+        host.Settle();
+        var editor = Descendant<RevealableTextBox>(card)!;
+        Assert.That(editor.IsRevealed, Is.False);
+        Assert.That(editor.Password, Is.EqualTo(token));
+        var clipboard = new FakeClipboard();
+        for (var index = 0; index < model.McpConnectFormats.Count; index++)
+        {
+            model.SelectedMcpFormatIndex = index;
+            Assert.That(model.McpConnectSnippet, Does.Contain(McpPrivacy.RedactedText).And.Not.Contain(token));
+            model.CopyConnectionTo(clipboard);
+            Assert.That(clipboard.LastText, Is.EqualTo(McpConnectSnippets.For(index, model.McpEndpointUrl, token)));
+        }
+
+        var before = Path.Combine(_fixture.Root, "before.png");
+        var during = Path.Combine(_fixture.Root, "during.png");
+        host.Settle();
+        ViewCapture.Save(card, before);
+        editor.IsRevealed = true;
+        host.Settle();
+        var plain = Descendants<TextBox>(editor).Single(box => box.Name == "Plain");
+        Assert.That(plain.Text, Is.EqualTo(token));
+        Assert.Throws<ModelContextProtocol.McpException>(() => McpCaptureTools.SaveMasked(window, plain, during, 1));
+        McpCaptureTools.SaveMasked(window, card, during, 1);
+        Assert.That(File.ReadAllBytes(during), Is.EqualTo(File.ReadAllBytes(before)));
+        Assert.That(editor.IsRevealed, Is.True);
+        Assert.That(plain.Focus(), Is.True);
+        plain.Text = "changed";
+        Assert.That(model.Mcp.Token, Is.EqualTo(token));
+        Descendants<TextBox>(card).First(box => box.IsVisible && box != plain).Focus();
+        host.Settle();
+        Assert.That(model.Mcp.Token, Is.EqualTo("changed"));
+        card.Visibility = Visibility.Collapsed;
+        host.Settle();
+        card.Visibility = Visibility.Visible;
+        host.Settle();
+        Assert.That(editor.IsRevealed, Is.False);
+    }
+
     [Test]
     public void Основное_меню_вмещает_подписи_при_крупном_шрифте()
     {

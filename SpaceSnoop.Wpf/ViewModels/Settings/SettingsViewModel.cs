@@ -100,7 +100,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageHeader
 
     public string McpEndpointUrl => $"http://127.0.0.1:{Mcp.Port}{AppDefaults.McpEndpointPath}";
 
-    public string McpConnectSnippet => McpConnectSnippets.For(SelectedMcpFormatIndex, McpEndpointUrl, Mcp.Token);
+    public string McpConnectSnippet => McpConnectSnippets.For(SelectedMcpFormatIndex, McpEndpointUrl, McpPrivacy.RedactedText);
 
     public IReadOnlyList<string> UpdateRepositoryPresets { get; } =
     [
@@ -417,7 +417,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageHeader
     {
         RefreshResetAvailability();
 
-        if (e.PropertyName is nameof(McpPreferences.Port) or nameof(McpPreferences.Token))
+        if (e.PropertyName == nameof(McpPreferences.Port))
         {
             OnPropertyChanged(nameof(McpEndpointUrl));
             OnPropertyChanged(nameof(McpConnectSnippet));
@@ -446,6 +446,11 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageHeader
     [RelayCommand]
     private void CopyMcpConnection()
     {
-        _clipboard.TrySetText(McpConnectSnippet);
+        CopyConnectionTo(_clipboard);
+    }
+
+    internal void CopyConnectionTo(IClipboardService clipboard)
+    {
+        clipboard.TrySetText(McpConnectSnippets.For(SelectedMcpFormatIndex, McpEndpointUrl, Mcp.Token));
     }
 }

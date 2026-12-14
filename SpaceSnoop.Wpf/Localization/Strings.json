@@ -341,7 +341,7 @@
   "Settings.Mcp.RegenTip": "Issue a new token – previous connections will stop working",
   "Settings.Mcp.NoToken": "Without a token the server stays off: an unauthenticated endpoint would accept any client. Click Regenerate to issue one.",
   "Settings.Mcp.Connect": "Connection",
-  "Settings.Mcp.ConnectHint": "Different MCP clients expect different formats – pick the one your client asks for.",
+  "Settings.Mcp.ConnectHint": "Select your client’s format. Copying replaces [REDACTED] with the actual token.",
   "Settings.Mcp.FormatName": "Connection string format",
   "Settings.Mcp.Copy": "Copy",
   "Settings.Mcp.ListeningPrefix": "Server listening on",
