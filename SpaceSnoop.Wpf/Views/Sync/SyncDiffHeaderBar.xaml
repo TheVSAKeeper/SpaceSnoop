@@ -96,6 +96,7 @@
                   Width="240"
                   HorizontalAlignment="Left">
                 <TextBox x:Name="SyncSearchBox"
+                         AutomationProperties.Name="{x:Static l:Strings.Sync_Diff_SearchHint}"
                          Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=200}"
                          Style="{StaticResource TextBox.IconField}"
                          Tag="{x:Static iconPacks:PackIconLucideKind.Search}"

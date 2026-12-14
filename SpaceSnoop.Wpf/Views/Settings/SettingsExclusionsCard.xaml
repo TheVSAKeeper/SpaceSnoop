@@ -108,6 +108,7 @@
             <TextBlock Style="{StaticResource Form.Hint}"
                        Text="{x:Static l:Strings.Settings_Sync_ExclusionsHint}" />
             <TextBox Style="{StaticResource TextBox.Form}"
+                     AutomationProperties.Name="{x:Static l:Strings.Settings_Sync_ExclusionsLabel}"
                      Text="{Binding Operations.DefaultExclusions, UpdateSourceTrigger=PropertyChanged}"
                      FontFamily="{DynamicResource Font.Mono}"
                      Margin="0,10,0,0" />
@@ -123,6 +124,7 @@
                            Text="{x:Static l:Strings.Settings_Sync_GroupFoldersBody}" />
             </Expander>
             <TextBox Style="{StaticResource TextBox.Form}"
+                     AutomationProperties.Name="{x:Static l:Strings.Settings_Sync_GroupFoldersLabel}"
                      Text="{Binding Operations.GroupFolders, UpdateSourceTrigger=PropertyChanged}"
                      FontFamily="{DynamicResource Font.Mono}"
                      Margin="0,10,0,0" />

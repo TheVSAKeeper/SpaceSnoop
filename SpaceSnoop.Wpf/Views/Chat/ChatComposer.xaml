@@ -102,6 +102,7 @@
 
                 <Grid Grid.Column="0">
                     <TextBox x:Name="Input"
+                             AutomationProperties.Name="{Binding InputPlaceholder}"
                              Style="{StaticResource TextBox.Form}"
                              Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}"
                              ToolTip="{x:Static l:Strings.Chat_Composer_Hint}"
