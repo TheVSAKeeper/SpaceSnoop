@@ -1,4 +1,5 @@
 ﻿using KeepShell.Bootstrap;
+using KeepShell.Diagnostics;
 using KeepShell.Testing;
 using Microsoft.Extensions.Logging.Abstractions;
 using SpaceSnoop.Wpf.Agent;
@@ -263,6 +264,47 @@ public class AgentIntegrationTests
         {
             Directory.Delete(link);
         }
+    }
+
+    [Test]
+    public async Task Память_запроса_попадает_в_монитор_и_очищается_после_отмены()
+    {
+        var path = Path.Combine(_directory, "agy.cmd");
+        await File.WriteAllTextAsync(path, """
+            @echo off
+            if "%~1"=="--version" (echo 1.0-fixture&exit /b 0)
+            set /p inputLine=
+            echo {"event":"text_delta","text":"ready"}
+            powershell.exe -NoProfile -Command "Start-Sleep -Seconds 30"
+            """);
+        var preferences = new AgentPreferences(new MemorySettings())
+        {
+            Backend = AgentBackendKind.Antigravity,
+            CliPath = path,
+        };
+        var dispatcher = new FakeUiDispatcher();
+        using var monitor = new PerformanceMonitor(new(), dispatcher);
+        using var registry = new AgentBackends(preferences, _directory, monitor: monitor);
+        monitor.Start();
+        var timer = dispatcher.Timers.Single();
+        using var cancellation = new CancellationTokenSource();
+        await using var stream = registry.Current.RunAsync(new() { Prompt = "sample" }, cancellation.Token).GetAsyncEnumerator();
+        Assert.That(await stream.MoveNextAsync(), Is.True);
+        timer.Tick();
+        await registry.PendingSample;
+        timer.Tick();
+        var usage = monitor.Snapshot.Children;
+        Assert.That(usage, Is.Not.Null);
+        Assert.That(usage.Count, Is.EqualTo(1));
+        Assert.That(usage.PrivateBytes, Is.Positive);
+        Assert.That(usage.Items.Single(), Is.EqualTo(new ChildProcessEntry("agy", 1, usage.PrivateBytes)));
+        await registry.PendingSample;
+        await cancellation.CancelAsync();
+        await Assert.CatchAsync<OperationCanceledException>(async () => await stream.MoveNextAsync());
+        timer.Tick();
+        await registry.PendingSample;
+        timer.Tick();
+        Assert.That(monitor.Snapshot.Children, Is.Null);
     }
 
     private string WriteCli(string name, string version)
