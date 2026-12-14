@@ -3,8 +3,10 @@ using KeepShell.Diagnostics;
 using KeepShell.Testing;
 using SpaceSnoop.Core;
 using SpaceSnoop.Wpf.Bootstrap;
+using SpaceSnoop.Wpf.Bootstrap.Schedule;
 using SpaceSnoop.Wpf.Bootstrap.Storage;
 using SpaceSnoop.Wpf.Diagnostics;
+using SpaceSnoop.Wpf.Localization;
 using SpaceSnoop.Wpf.ViewModels.Scan;
 using System.Text.Json;
 using Tomlyn.Model;
@@ -32,6 +34,69 @@ public class DiagnosticsBundleTests
         {
             Directory.Delete(_root, true);
         }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Копия_для_поддержки_скрывает_имена_профилей_и_причину_с_секретом(bool original)
+    {
+        var path = Path.Combine(_root, "settings.toml");
+        using var settings = new SettingsStore(path);
+        const string name = "Орхидея \"Blue\"";
+        SyncProfileStore.Save(settings, [new() { Name = name }, new() { Name = name }, new() { Name = "UniqueFlower" }]);
+        settings.SetValue(SettingsKeys.McpToken, Token);
+        settings.Flush();
+        var before = File.ReadAllText(path);
+        using var monitor = TestDiagnostics.Monitor();
+        var options = new DiagnosticsOptions { DataDirectory = _root };
+        var logging = new KeepShellLoggingOptions { LogsDirectory = _root };
+        File.WriteAllLines(Path.Combine(_root, "log-20261214.log"),
+        [
+            "[10:00:00 INF] [app] [2303] Diagnostics session first",
+            "[10:00:01 INF] [app] [1250] Schedule profile saved: \"OldFlower\" (enabled: True)",
+            "[10:00:02 ERR] [app] [1482] Unhandled UI thread exception",
+            "System.Exception: wrapper",
+            $" ---> System.IO.IOException: OldFlower {name} {Token}",
+            "   at Example",
+            "[10:00:03 INF] [app] [2303] Diagnostics session second",
+        ]);
+        var journal = new UnhandledExceptionJournal();
+        var logs = new DiagnosticLogSource(settings, journal, logging, options);
+        var collector = new DiagnosticsCollector(monitor, new(options), options, logging,
+            [new SpaceSnoopBundleSource(settings, new(monitor), path), logs], [new SpaceSnoopSecretSource(settings)], []);
+        var entries = collector.Build(original).Entries;
+        var text = string.Join("\n", entries.Select(static entry => entry.Text));
+        var incident = Text(entries, "incident.txt");
+        var encoded = JsonEncodedText.Encode(name).ToString().Replace(@"\", @"\\", StringComparison.Ordinal);
+
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (var literal in new[] { name, encoded, "Орхидея", "Blue", "UniqueFlower", "OldFlower" })
+            {
+                Assert.That(text.Contains(literal, StringComparison.Ordinal), Is.EqualTo(original), literal);
+            }
+
+            Assert.That(text, Does.Not.Contain(Token));
+            Assert.That(incident, Does.Contain("first").And.Not.Contain("second").And.Contain("System.IO.IOException"));
+            Assert.That(Text(entries, "contents.txt"), Does.Contain("settings.toml | collected"));
+            Assert.That(File.ReadAllText(path), Is.EqualTo(before));
+        }
+
+        journal.Record("UI", new InvalidOperationException($"current {Token}"), true);
+        var current = Text(collector.Build(original).Entries, "incident.txt");
+        Assert.That(current, Does.Contain("current").And.Not.Contain(Token).And.Not.Contain("OldFlower"));
+    }
+
+    [Test]
+    public void Пустой_файл_настроек_отмечен_как_отсутствие_данных()
+    {
+        var path = Path.Combine(_root, "empty.toml");
+        File.WriteAllText(path, string.Empty);
+        using var monitor = TestDiagnostics.Monitor();
+        var source = new SpaceSnoopBundleSource(new MemorySettings(), new(monitor), path);
+        var bundle = Bundle(Secrets(null), source.Collect().ToList());
+        Assert.That(Text(bundle.Entries, "contents.txt"), Does.Contain("settings-unavailable.txt | missing"));
+        Assert.That(Text(bundle.Entries, SpaceSnoopBundleSource.SettingsFailureEntry), Does.Contain(Strings.Diag_Bundle_EmptyFile));
     }
 
     [Test]
@@ -70,6 +135,7 @@ public class DiagnosticsBundleTests
                 Does.Contain("занят другой программой"));
 
             Assert.That(bundle.Describe(), Does.Contain(SpaceSnoopBundleSource.SettingsFailureEntry));
+            Assert.That(Text(bundle.Entries, "contents.txt"), Does.Contain("settings-unavailable.txt | read error"));
         }
     }
 
@@ -116,6 +182,7 @@ public class DiagnosticsBundleTests
                 Does.Contain("Настройки приложения в пакет не попали").And.Contain("Файла настроек ещё нет"));
 
             Assert.That(bundle.Describe(), Does.Contain(SpaceSnoopBundleSource.SettingsFailureEntry));
+            Assert.That(Text(bundle.Entries, "contents.txt"), Does.Contain("settings-unavailable.txt | missing"));
         }
     }
 

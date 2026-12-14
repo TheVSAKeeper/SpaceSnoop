@@ -17,6 +17,7 @@ public partial class App : Application
     private static volatile bool _skipUpdateApply;
     private static volatile bool _restartOnExit;
 
+    private readonly UnhandledExceptionJournal _exceptions = new();
     private ServiceProvider? _services;
     private KeepShellLogging? _logging;
     private ILogger? _logger;
@@ -38,7 +39,7 @@ public partial class App : Application
         return restartRequested && !updateApplied && !skipUpdateApply;
     }
 
-    internal static ServiceProvider ConfigureServices(ISettingsStore settings, KeepShellLogging logging, GalleryFixture? gallery = null)
+    internal static ServiceProvider ConfigureServices(ISettingsStore settings, KeepShellLogging logging, GalleryFixture? gallery = null, UnhandledExceptionJournal? exceptions = null)
     {
         var services = new ServiceCollection();
 
@@ -141,6 +142,8 @@ public partial class App : Application
             provider.GetRequiredService<PerformanceOperations>(),
             Path.Combine(AppStorage.DataDirectory, TomlSettingsFile.PrimaryFileName)));
 
+        services.AddSingleton(exceptions ?? new UnhandledExceptionJournal());
+        services.AddSingleton<IDiagnosticsBundleSource, DiagnosticLogSource>();
         services.AddSingleton<IDiagnosticsSecretSource, SpaceSnoopSecretSource>();
         services.AddSingleton<DiagnosticsCaptureSession>();
         services.AddSingleton<DiagnosticsTrace>();
@@ -337,7 +340,7 @@ public partial class App : Application
 
             using (splash.StartSpan(Strings.App_SplashPrepareServices))
             {
-                _services = ConfigureServices(settings, _logging);
+                _services = ConfigureServices(settings, _logging, exceptions: _exceptions);
             }
 
             ReportSettingsWriteFailures(settings, _services);
@@ -653,10 +656,18 @@ public partial class App : Application
     private void AttachExceptionHandlers(string logsDirectory)
     {
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            if (args.ExceptionObject is Exception error)
+            {
+                _exceptions.Record(nameof(AppDomain), error.GetBaseException(), handled: false);
+            }
+
             _logger?.AppUnhandledDomainException(args.ExceptionObject as Exception);
+        };
 
         DispatcherUnhandledException += (_, args) =>
         {
+            _exceptions.Record(nameof(DispatcherUnhandledException), args.Exception.GetBaseException(), handled: true);
             _logger?.AppUnhandledUiException(args.Exception);
             StyledMessageBox.Show(
                 UnexpectedErrorNote.Describe(logsDirectory),

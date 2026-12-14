@@ -33,9 +33,7 @@ public sealed class SpaceSnoopBundleSource(ISettingsStore settings, PerformanceO
 
     public IEnumerable<DiagnosticsEntry> Collect()
     {
-        var (name, text) = ReadSettings();
-
-        yield return new(name, text);
+        yield return ReadSettings();
 
         using var process = Process.GetCurrentProcess();
         yield return new(
@@ -72,7 +70,7 @@ public sealed class SpaceSnoopBundleSource(ISettingsStore settings, PerformanceO
             Strings.Diag_Bundle_NoteFooter);
     }
 
-    private (string Name, string Text) ReadSettings()
+    private DiagnosticsEntry ReadSettings()
     {
         settings.Flush();
 
@@ -84,16 +82,16 @@ public sealed class SpaceSnoopBundleSource(ISettingsStore settings, PerformanceO
             var text = reader.ReadToEnd();
 
             return text.Length > 0
-                ? (SettingsEntry, text)
-                : (SettingsFailureEntry, Note(Strings.Diag_Bundle_EmptyFile));
+                ? new(SettingsEntry, text)
+                : new(SettingsFailureEntry, Note(Strings.Diag_Bundle_EmptyFile)) { Status = DiagnosticsSourceStatus.Missing };
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
-            return (SettingsFailureEntry, Note(Strings.Diag_Bundle_MissingFile));
+            return new(SettingsFailureEntry, Note(Strings.Diag_Bundle_MissingFile)) { Status = DiagnosticsSourceStatus.Missing };
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return (SettingsFailureEntry, Note(Strings.Diag_Bundle_LockedFile));
+            return new(SettingsFailureEntry, Note(Strings.Diag_Bundle_LockedFile)) { Status = DiagnosticsSourceStatus.ReadError };
         }
     }
 }
