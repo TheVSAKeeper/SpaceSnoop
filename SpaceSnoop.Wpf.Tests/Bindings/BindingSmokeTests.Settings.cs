@@ -68,6 +68,39 @@ public partial class BindingSmokeTests
     }
 
     [Test]
+    public void Поле_масштаба_сохраняет_диапазон_шаг_процент_и_сброс()
+    {
+        using var services = App.ConfigureServices(new MemorySettings(), _logging, _fixture);
+        var model = services.GetRequiredService<SettingsViewModel>();
+        var card = new SettingsAppearanceCard { DataContext = model };
+        var previous = model.Shell.FontScale;
+        try
+        {
+            model.Shell.FontScale = 1.6;
+            using var host = VisualTestHost.Show(new Window { Content = card }, 560, 850);
+            host.Settle();
+            var field = Descendant<FontScaleField>(card)!;
+            var slider = Descendant<Slider>(field)!;
+            Assert.That(slider.Minimum, Is.EqualTo(KeepShell.Bootstrap.FontScaleManager.MinScale));
+            Assert.That(slider.Maximum, Is.EqualTo(KeepShell.Bootstrap.FontScaleManager.MaxScale));
+            Assert.That(slider.TickFrequency, Is.EqualTo(0.1));
+            Assert.That(slider.IsSnapToTickEnabled, Is.True);
+            Assert.That(AutomationProperties.GetName(slider), Is.EqualTo(field.Label).And.Not.Empty);
+            Assert.That(Descendants<TextBlock>(field).Any(text => text.IsVisible && text.Text.Contains("160")), Is.True);
+            slider.SetCurrentValue(Slider.ValueProperty, 1.3);
+            host.Settle();
+            Assert.That(model.Shell.FontScale, Is.EqualTo(1.3).Within(0.001));
+            model.ResetFields["wpf.shell.font_scale"].ResetCommand.Execute(null);
+            host.Settle();
+            Assert.That(slider.Value, Is.EqualTo(KeepShell.Bootstrap.FontScaleManager.DefaultScale));
+        }
+        finally
+        {
+            model.Shell.FontScale = previous;
+        }
+    }
+
+    [Test]
     public void Основное_меню_вмещает_подписи_при_крупном_шрифте()
     {
         var preferences = _services.GetRequiredService<ShellPreferences>();

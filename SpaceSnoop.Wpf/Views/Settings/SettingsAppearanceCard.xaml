@@ -60,31 +60,9 @@
             </Grid>
 
             <keepshell:SettingRowPanel Margin="0,16,0,0">
-                <StackPanel>
-                    <TextBlock Text="{x:Static l:Strings.Settings_Appearance_FontScaleLabel}"
-                               Style="{StaticResource Form.Label}"
-                               TextWrapping="Wrap" />
-                    <TextBlock Text="{x:Static l:Strings.Settings_Appearance_FontScaleHint}"
-                               Style="{StaticResource Form.Hint}"
-                               Margin="0,2,0,0" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal"
-                            Margin="16,0,0,0"
-                            VerticalAlignment="Center">
-                    <Slider Minimum="{x:Static keepshell:FontScaleManager.MinScale}"
-                            Maximum="{x:Static keepshell:FontScaleManager.MaxScale}"
-                            AutomationProperties.Name="{x:Static l:Strings.Settings_Appearance_FontScaleLabel}"
-                            Value="{Binding Shell.FontScale, Mode=TwoWay}"
-                            TickFrequency="0.1"
-                            IsSnapToTickEnabled="True"
-                            Width="{StaticResource Setting.SliderWidth}"
-                            VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding Shell.FontScale, StringFormat={}{0:P0}}"
-                               Style="{StaticResource Form.Label}"
-                               TextAlignment="Right"
-                               MinWidth="44"
-                               Margin="8,0,0,0" />
-                </StackPanel>
+                <keepshell:FontScaleField Label="{x:Static l:Strings.Settings_Appearance_FontScaleLabel}"
+                                          Hint="{x:Static l:Strings.Settings_Appearance_FontScaleHint}"
+                                          Scale="{Binding Shell.FontScale, Mode=TwoWay}" />
                 <Button Style="{StaticResource Form.RowReset}"
                         DataContext="{Binding ResetFields[wpf.shell.font_scale]}"
                         Command="{Binding ResetCommand}"
