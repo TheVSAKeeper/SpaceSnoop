@@ -1,5 +1,8 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using SpaceSnoop.Wpf.Views;
+using System.Windows.Automation;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 
 namespace SpaceSnoop.Wpf.Bootstrap.Gallery;
 
@@ -126,6 +129,20 @@ internal sealed class GalleryHost : IGalleryHost
     {
         Navigate(page, $"Page '{page}' is missing from navigation.");
 
+        if (_options.State == GalleryStates.SettingsEnd)
+        {
+            await context.SettleAsync().ConfigureAwait(true);
+            var cards = Visible<ScrollViewer>(Window).Single(static viewer => AutomationProperties.GetAutomationId(viewer) == "Cards");
+            cards.ScrollToEnd();
+            await context.SettleAsync(preserveScroll: true).ConfigureAwait(true);
+            return context.Save(Slug(string.Empty, page));
+        }
+
+        if (_options.State is GalleryStates.SyncMenu or GalleryStates.SyncProfiles)
+        {
+            return await CaptureSyncPopupAsync(context, Slug(string.Empty, page)).ConfigureAwait(true);
+        }
+
         try
         {
             await GalleryStates.ApplyPageAsync(page, _options.State, _services, _fixture).ConfigureAwait(true);
@@ -200,7 +217,7 @@ internal sealed class GalleryHost : IGalleryHost
         {
             await context.SettleAsync().ConfigureAwait(true);
 
-            return context.Save(Window, tooltip, context.OffsetTo(tooltip), Slug(TipFilePrefix, tip));
+            return SavePopup(context, tooltip, Slug(TipFilePrefix, tip));
         }
         finally
         {
@@ -208,6 +225,91 @@ internal sealed class GalleryHost : IGalleryHost
             Window.Left = OffScreenWindow.Position;
             Window.Top = OffScreenWindow.Position;
             await context.SettleAsync().ConfigureAwait(true);
+        }
+    }
+
+    private async Task<GalleryShot> CaptureSyncPopupAsync(GalleryContext context, string slug)
+    {
+        Window.Left = 0;
+        Window.Top = 0;
+        try
+        {
+            await context.SettleAsync().ConfigureAwait(true);
+            if (_options.State == GalleryStates.SyncProfiles)
+            {
+                var profiles = Visible<ComboBox>(Window).Single(static box =>
+                    box.GetBindingExpression(ItemsControl.ItemsSourceProperty)?.ParentBinding.Path.Path == "Setup.Profiles.Items");
+                profiles.IsDropDownOpen = true;
+                try
+                {
+                    await context.SettleAsync(preserveScroll: true).ConfigureAwait(true);
+                    var popup = (Popup)profiles.Template.FindName("PART_Popup", profiles);
+                    return SavePopup(context, (FrameworkElement)popup.Child, slug);
+                }
+                finally
+                {
+                    profiles.IsDropDownOpen = false;
+                }
+            }
+
+            var row = Visible<ListBoxItem>(Window).First(static item => item.DataContext is SyncNodeViewModel && item.ContextMenu is not null);
+            var menu = row.ContextMenu!;
+            menu.PlacementTarget = row;
+            menu.Placement = PlacementMode.Center;
+            try
+            {
+                menu.IsOpen = true;
+                await context.SettleAsync(preserveScroll: true).ConfigureAwait(true);
+                return SavePopup(context, menu, slug);
+            }
+            finally
+            {
+                menu.IsOpen = false;
+                menu.ClearValue(ContextMenu.PlacementTargetProperty);
+                menu.ClearValue(ContextMenu.PlacementProperty);
+            }
+        }
+        finally
+        {
+            Window.Left = OffScreenWindow.Position;
+            Window.Top = OffScreenWindow.Position;
+            await context.SettleAsync().ConfigureAwait(true);
+        }
+    }
+
+    private GalleryShot SavePopup(GalleryContext context, FrameworkElement popup, string slug)
+    {
+        var offset = context.OffsetTo(popup);
+        var bounds = new Rect(offset, popup.RenderSize);
+        var shot = context.Save(Window, popup, offset, slug);
+        if (!new Rect(Window.RenderSize).Contains(bounds))
+        {
+            return shot;
+        }
+
+        var layer = context.Save(popup, $"{slug}-popup");
+        return shot with { Layers = [GalleryLayer.FromBounds(layer.File, bounds, Window.RenderSize)] };
+    }
+
+    private static IEnumerable<T> Visible<T>(DependencyObject root) where T : FrameworkElement
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+        {
+            var child = VisualTreeHelper.GetChild(root, index);
+            if (child is UIElement { IsVisible: false })
+            {
+                continue;
+            }
+
+            if (child is T match)
+            {
+                yield return match;
+            }
+
+            foreach (var descendant in Visible<T>(child))
+            {
+                yield return descendant;
+            }
         }
     }
 

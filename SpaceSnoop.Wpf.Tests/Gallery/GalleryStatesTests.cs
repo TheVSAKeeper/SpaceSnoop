@@ -6,6 +6,17 @@ namespace SpaceSnoop.Wpf.Tests;
 [TestFixture]
 public class GalleryStatesTests
 {
+    [TestCase(GalleryStates.SettingsEnd, SectionKey.Settings)]
+    [TestCase(GalleryStates.SyncMenu, SectionKey.Sync)]
+    [TestCase(GalleryStates.SyncProfiles, SectionKey.Sync)]
+    public void Специальный_кадр_открывает_только_свою_страницу(string state, string page)
+    {
+        Assert.That(GalleryStates.Match(state), Is.EqualTo(state));
+        Assert.That(SectionKey.All.Where(key => GalleryStates.SupportsPage(key, state)), Is.EqualTo(new[] { page }));
+        Assert.That(GalleryDialogs.All.Any(dialog => GalleryStates.SupportsDialog(dialog, state)), Is.False);
+        Assert.That(GalleryStates.SupportsTip(state), Is.False);
+    }
+
     [Test]
     public void Выбор_цели_снимается_только_у_скана(
         [Values(SectionKey.Sync, SectionKey.Cleanup, SectionKey.Settings)]

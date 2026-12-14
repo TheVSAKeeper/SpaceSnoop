@@ -9,6 +9,9 @@ namespace SpaceSnoop.Wpf.Bootstrap.Gallery;
 public static class GalleryStates
 {
     public const string Idle = "idle";
+    public const string SettingsEnd = "settings-end";
+    public const string SyncMenu = "sync-menu";
+    public const string SyncProfiles = "sync-profiles";
     public const string Busy = "busy";
     public const string Done = "done";
     public const string Picker = "picker";
@@ -58,7 +61,7 @@ public static class GalleryStates
 
     private static readonly string[] OperationDialogs = [GalleryDialogs.Delete, GalleryDialogs.Archive];
 
-    public static IReadOnlyList<string> All { get; } = [Idle, Busy, Done, Picker, Welcome, Advice, Development, DevelopmentProjects, DevelopmentWorkloads, DevelopmentMsBuild];
+    public static IReadOnlyList<string> All { get; } = [Idle, SettingsEnd, SyncMenu, SyncProfiles, Busy, Done, Picker, Welcome, Advice, Development, DevelopmentProjects, DevelopmentWorkloads, DevelopmentMsBuild];
 
     public static string? Match(string state)
     {
@@ -74,6 +77,8 @@ public static class GalleryStates
     {
         return state switch
         {
+            SettingsEnd => page == SectionKey.Settings,
+            SyncMenu or SyncProfiles => page == SectionKey.Sync,
             Busy => BusyPages.Contains(page, StringComparer.Ordinal),
             Done => false,
             Development or DevelopmentProjects or DevelopmentWorkloads or DevelopmentMsBuild => string.Equals(page, SectionKey.Cleanup, StringComparison.Ordinal),
@@ -86,7 +91,7 @@ public static class GalleryStates
     {
         return state switch
         {
-            Picker or Welcome or Advice or Development or DevelopmentProjects or DevelopmentWorkloads or DevelopmentMsBuild => false,
+            SettingsEnd or SyncMenu or SyncProfiles or Picker or Welcome or Advice or Development or DevelopmentProjects or DevelopmentWorkloads or DevelopmentMsBuild => false,
             Idle => true,
             _ => OperationDialogs.Contains(dialog, StringComparer.Ordinal),
         };
