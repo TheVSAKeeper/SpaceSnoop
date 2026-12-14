@@ -130,6 +130,7 @@
                       MinWidth="150"
                       Margin="8,0,0,0"
                       VerticalAlignment="Center"
+                      AutomationProperties.Name="{x:Static l:Strings.Sync_Diff_SortTip}"
                       ToolTip="{x:Static l:Strings.Sync_Diff_SortTip}">
                 <ComboBoxItem Content="{x:Static l:Strings.Sync_Diff_SortPath}"
                               Tag="{x:Static vm:SyncSortField.Path}" />

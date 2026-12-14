@@ -65,6 +65,7 @@
                             VerticalAlignment="Top">
                     <Slider Minimum="1"
                             Maximum="{Binding Scan.ParallelismCeiling}"
+                            AutomationProperties.Name="{x:Static l:Strings.Settings_Scan_ParallelLabel}"
                             Value="{Binding Scan.MaxParallelism, Mode=TwoWay}"
                             TickFrequency="1"
                             IsSnapToTickEnabled="True"
@@ -267,6 +268,7 @@
                             VerticalAlignment="Center">
                     <Slider Minimum="{x:Static bootstrap:AppDefaults.IntensityMin}"
                             Maximum="{x:Static bootstrap:AppDefaults.IntensityMax}"
+                            AutomationProperties.Name="{x:Static l:Strings.Settings_Scan_IntensityLabel}"
                             Value="{Binding Scan.Intensity, Mode=TwoWay}"
                             TickFrequency="1"
                             IsSnapToTickEnabled="True"

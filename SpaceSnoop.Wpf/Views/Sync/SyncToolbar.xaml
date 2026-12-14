@@ -139,6 +139,7 @@
                     </StackPanel>
                 </Button>
                 <ToggleButton x:Name="MoreToggle"
+                              AutomationProperties.Name="{x:Static l:Strings.Sync_Toolbar_More}"
                               Style="{StaticResource ToggleButton.Toolbar}"
                               MinWidth="0"
                               Padding="9,0"
@@ -245,6 +246,7 @@
                                   Style="{StaticResource ComboBox.Toolbar}"
                                   ItemTemplate="{StaticResource SyncQuickProfileTemplate}"
                                   VerticalAlignment="Center"
+                                  AutomationProperties.Name="{x:Static l:Strings.Sync_Quick_ProfileDialogTitle}"
                                   ToolTip="{x:Static l:Strings.Sync_Quick_ProfileDialogTitle}" />
                     </Grid>
                 </Grid>

@@ -73,6 +73,7 @@
                             VerticalAlignment="Center">
                     <Slider Minimum="{x:Static keepshell:FontScaleManager.MinScale}"
                             Maximum="{x:Static keepshell:FontScaleManager.MaxScale}"
+                            AutomationProperties.Name="{x:Static l:Strings.Settings_Appearance_FontScaleLabel}"
                             Value="{Binding Shell.FontScale, Mode=TwoWay}"
                             TickFrequency="0.1"
                             IsSnapToTickEnabled="True"

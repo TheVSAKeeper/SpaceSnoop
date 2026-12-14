@@ -123,6 +123,7 @@
                                   SelectedItem="{Binding Sort.SelectedOption}"
                                   DisplayMemberPath="Name"
                                   Margin="0,0,6,0"
+                                  AutomationProperties.Name="{x:Static l:Strings.Scan_Struct_SortFieldTip}"
                                   ToolTip="{x:Static l:Strings.Scan_Struct_SortFieldTip}">
                             <ComboBox.Style>
                                 <Style TargetType="ComboBox"

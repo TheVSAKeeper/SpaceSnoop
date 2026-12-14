@@ -118,6 +118,7 @@
             <StackPanel Orientation="Horizontal"
                         Margin="0,8,0,0">
                 <ComboBox Style="{StaticResource ComboBox.Form}"
+                          AutomationProperties.Name="{x:Static l:Strings.Settings_Agent_ModelLabel}"
                           ItemsSource="{Binding AgentModel.ModelOptions}"
                           SelectedItem="{Binding AgentModel.SelectedModel, Mode=TwoWay}"
                           Width="{StaticResource Setting.ControlWidth}">
@@ -165,6 +166,7 @@
                        Style="{StaticResource Form.Label}"
                        Margin="0,16,0,0" />
             <ComboBox Style="{StaticResource ComboBox.Form}"
+                      AutomationProperties.Name="{x:Static l:Strings.Settings_Agent_Effort}"
                       ItemsSource="{Binding AgentModel.EffortOptions}"
                       SelectedItem="{Binding AgentModel.SelectedEffort, Mode=TwoWay}"
                       DisplayMemberPath="Title"
