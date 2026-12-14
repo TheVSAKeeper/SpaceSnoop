@@ -1675,6 +1675,8 @@
   "Cleanup.Proj.MovingToBin": "Moving selected files to the Recycle Bin…",
   "Cleanup.Proj.Result": "{0}. Recycled files: {1}, size: {2}. Skipped: {3}.",
   "Cleanup.Proj.RescanCancelled": "Re-scan cancelled. Cleanup result kept.",
+  "Cleanup.Proj.AccessDenied": "Access denied. Check your permissions for the project folder.",
+  "Cleanup.Proj.Missing": "A file or folder is missing. Check the selected paths.",
   "Cleanup.Proj.RescanFailed": "Re-scan failed: {0}",
   "Cleanup.Proj.PickRoot": "Projects folder to scan for artifacts",
   "Cleanup.Proj.PickExtra": "Additional project root",

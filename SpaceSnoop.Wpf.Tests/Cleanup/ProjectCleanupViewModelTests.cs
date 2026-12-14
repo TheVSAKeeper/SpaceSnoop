@@ -525,6 +525,23 @@ public sealed class ProjectCleanupViewModelTests
         });
     }
 
+    [Test]
+    public void Причина_и_сообщение_о_повторном_поиске_локализованы()
+    {
+        var russian = KeepShell.Localization.UiLanguage.Culture.TwoLetterISOLanguageName == "ru";
+        var model = Create();
+        const string original = "system exception details";
+        var cause = new UnauthorizedAccessException(original);
+        var message = model.FailureMessage(new AggregateException(cause));
+        Assert.That(message, Does.StartWith(russian ? "Нет доступа" : "Access denied").And.Not.Contain(original));
+        Assert.That(model.FailureMessage(cause, rescan: true),
+            Does.StartWith(russian ? "Повторный поиск не выполнен" : "Re-scan failed").And.EndWith(message));
+        Assert.That(cause.Message, Is.EqualTo(original));
+        Assert.That(model.FailureMessage(new DirectoryNotFoundException(original)),
+            Does.StartWith(russian ? "Файл или папка не найдены" : "A file or folder is missing"));
+        Assert.That(model.FailureMessage(new IOException(original)), Is.EqualTo(original));
+    }
+
     private ProjectCleanupViewModel Create(IDialogService? dialogs = null, FakeFilePicker? picker = null, ISettingsStore? settings = null)
     {
         return new(

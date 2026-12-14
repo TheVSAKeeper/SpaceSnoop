@@ -1700,6 +1700,8 @@
   "Cleanup.Proj.MovingToBin": "Отправляю выбранные файлы в корзину…",
   "Cleanup.Proj.Result": "{0}. В корзине файлов: {1}, данных: {2}. Пропущено: {3}.",
   "Cleanup.Proj.RescanCancelled": "Повторный поиск отменён. Результат очистки сохранён.",
+  "Cleanup.Proj.AccessDenied": "Нет доступа. Проверьте права на папку проекта.",
+  "Cleanup.Proj.Missing": "Файл или папка не найдены. Проверьте выбранные пути.",
   "Cleanup.Proj.RescanFailed": "Повторный поиск не выполнен: {0}",
   "Cleanup.Proj.PickRoot": "Каталог проектов для поиска артефактов",
   "Cleanup.Proj.PickExtra": "Дополнительный корень проектов",

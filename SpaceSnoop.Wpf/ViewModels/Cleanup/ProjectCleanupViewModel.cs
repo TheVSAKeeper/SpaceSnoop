@@ -1,5 +1,7 @@
 ﻿using KeepShell.Services;
+using KeepShell.Localization;
 using MahApps.Metro.IconPacks;
+using System.IO;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
@@ -196,13 +198,26 @@ public sealed partial class ProjectCleanupViewModel : ObservableObject
         }
         catch (Exception exception)
         {
-            _logger.ProjectCleanupFailed(exception.Unwrap());
-            StatusText = exception.Unwrap().Message;
+            StatusText = FailureMessage(exception);
         }
         finally
         {
             _operation.End();
         }
+    }
+
+    internal string FailureMessage(Exception exception, bool rescan = false)
+    {
+        var cause = exception.Unwrap();
+        _logger.ProjectCleanupFailed(cause);
+        var failure = cause switch
+        {
+            UnauthorizedAccessException => cause.WithDisplayMessage(Strings.Cleanup_Proj_AccessDenied),
+            DirectoryNotFoundException or FileNotFoundException => cause.WithDisplayMessage(Strings.Cleanup_Proj_Missing),
+            _ => cause,
+        };
+        var message = failure.GetDisplayMessage();
+        return rescan ? Strings.Format_Cleanup_Proj_RescanFailed(message) : message;
     }
 
     private async Task ScanAsync(CancellationToken token)
@@ -334,15 +349,13 @@ public sealed partial class ProjectCleanupViewModel : ObservableObject
             }
             catch (Exception exception)
             {
-                _logger.ProjectCleanupFailed(exception.Unwrap());
-                StatusText = Strings.Format_Cleanup_Proj_RescanFailed(exception.Unwrap().Message);
+                StatusText = FailureMessage(exception, rescan: true);
             }
         }
         catch (Exception exception)
         {
             _plan = null;
-            _logger.ProjectCleanupFailed(exception.Unwrap());
-            StatusText = exception.Unwrap().Message;
+            StatusText = FailureMessage(exception);
         }
         finally
         {
