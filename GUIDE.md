@@ -282,9 +282,19 @@ WinForms – классическая версия, вынесена в архи
 
 ## Сборка из исходников
 
-Нужна Windows и .NET SDK **11.0.100**: версия закреплена в `global.json`, автоматический переход на соседний SDK отключён. Пакеты KeepShell восстанавливаются из каталога `packages`, остальные зависимости – из NuGet.
+Нужны Windows и .NET SDK **11.0.100**. Версия закреплена в `global.json`, автоматический переход на соседний SDK отключён. Пакеты KeepShell восстанавливаются из каталога `packages`, остальные зависимости – из NuGet.
+
+`dotnet` сначала ищет SDK рядом с запущенным `dotnet.exe`, затем в папке `.dotnet` в корне проекта. Git игнорирует эту папку.
+
+Если `dotnet --version` сообщает, что нужного SDK нет, запусти [dotnet-install.ps1](https://learn.microsoft.com/dotnet/core/tools/dotnet-install-script) из корня проекта дважды.
+
+1. Установи SDK с параметрами `-JsonFile .\global.json -InstallDir .\.dotnet -NoPath`.
+2. Для запуска приложения и тестов под .NET 10 установи в ту же папку Desktop Runtime с параметрами `-Runtime windowsdesktop -Channel 10.0 -InstallDir .\.dotnet -SkipNonVersionedFiles -NoPath`.
+
+Проверь версию и запусти приложение.
 
 ```powershell
+dotnet --version
 dotnet restore SpaceSnoop.sln --locked-mode
 dotnet run --project SpaceSnoop.Wpf/SpaceSnoop.Wpf.csproj --no-restore
 ```
