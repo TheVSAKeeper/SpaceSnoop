@@ -57,6 +57,7 @@
                 <Button Style="{StaticResource Button.Primary}"
                         Command="{Binding Updater.InstallUpdateCommand}"
                         Margin="0,0,10,8"
+                        AutomationProperties.Name="{Binding Updater.ActionText}"
                         ToolTip="{x:Static l:Strings.About_InstallUpdateTip}"
                         Visibility="{Binding Updater.HasAction, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel Orientation="Horizontal">
@@ -74,6 +75,7 @@
                         Command="{Binding Updater.CheckNowCommand}"
                         IsEnabled="{Binding Updater.CanCheckNow}"
                         Margin="0,0,10,8"
+                        AutomationProperties.Name="{x:Static l:Strings.About_CheckUpdates}"
                         ToolTip="{x:Static l:Strings.About_CheckUpdatesTip}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.RefreshCw}"
@@ -89,6 +91,7 @@
                 <Button Style="{StaticResource Button.Base}"
                         Command="{Binding OpenRepositoryCommand}"
                         Margin="0,0,10,8"
+                        AutomationProperties.Name="{x:Static l:Strings.About_Repo}"
                         ToolTip="{x:Static l:Strings.About_OpenRepoTip}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Github}"
@@ -104,6 +107,7 @@
                 <Button Style="{StaticResource Button.Base}"
                         Command="{Binding OpenReleasesCommand}"
                         Margin="0,0,10,8"
+                        AutomationProperties.Name="{x:Static l:Strings.About_Releases}"
                         ToolTip="{x:Static l:Strings.About_ReleasesTip}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Tag}"
@@ -119,6 +123,7 @@
                 <Button Style="{StaticResource Button.Base}"
                         Command="{Binding ReportIssueCommand}"
                         Margin="0,0,10,8"
+                        AutomationProperties.Name="{x:Static l:Strings.About_Bug}"
                         ToolTip="{x:Static l:Strings.About_BugTip}">
                     <StackPanel Orientation="Horizontal">
                         <icons:VectorIcon Glyph="{x:Static icons:IconKind.Bug}"

@@ -21,6 +21,7 @@
                         <WrapPanel>
                             <Button Style="{StaticResource Button.Secondary}"
                                     Command="{Binding RefreshCommand}"
+                                    AutomationProperties.Name="{x:Static l:Strings.Cleanup_Toolbar_Scan}"
                                     ToolTip="{Binding RefreshTooltip}"
                                     MinHeight="{DynamicResource Control.Height.Default}"
                                     Padding="12,6"

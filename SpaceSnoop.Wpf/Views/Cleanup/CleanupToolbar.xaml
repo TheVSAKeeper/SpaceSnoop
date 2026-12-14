@@ -17,6 +17,7 @@
                     MinHeight="{DynamicResource Control.Height.Default}"
                     Padding="12,6"
                     Margin="0,0,12,8"
+                    AutomationProperties.Name="{x:Static l:Strings.Cleanup_Toolbar_Scan}"
                     ToolTip="{Binding RefreshTooltip}">
                 <StackPanel Orientation="Horizontal">
                     <icons:VectorIcon Glyph="{x:Static icons:IconKind.RefreshCw}"

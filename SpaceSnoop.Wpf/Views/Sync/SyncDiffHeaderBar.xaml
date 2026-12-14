@@ -175,6 +175,7 @@
                 </Grid.ColumnDefinitions>
                 <Button Style="{StaticResource SortHeader}"
                         CommandParameter="{x:Static vm:SyncSortField.Path}"
+                        AutomationProperties.Name="{x:Static l:Strings.Sync_Diff_Left}"
                         ToolTip="{x:Static l:Strings.Sync_Diff_SortByPathTip}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="{x:Static l:Strings.Sync_Diff_Left}"
@@ -187,6 +188,7 @@
                         Style="{StaticResource SortHeader}"
                         CommandParameter="{x:Static vm:SyncSortField.Modified}"
                         Margin="0,0,18,0"
+                        AutomationProperties.Name="{x:Static l:Strings.Sync_Diff_Date}"
                         ToolTip="{x:Static l:Strings.Sync_Diff_SortByDateTip}"
                         Visibility="{Binding ShowModified, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel Orientation="Horizontal">
@@ -200,6 +202,7 @@
                         Style="{StaticResource SortHeader}"
                         CommandParameter="{x:Static vm:SyncSortField.Size}"
                         HorizontalAlignment="Right"
+                        AutomationProperties.Name="{x:Static l:Strings.Sync_Diff_Size}"
                         ToolTip="{x:Static l:Strings.Sync_Diff_SortBySizeTip}"
                         Visibility="{Binding ShowSizes, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel Orientation="Horizontal">
@@ -229,6 +232,7 @@
                 </Grid.ColumnDefinitions>
                 <Button Style="{StaticResource SortHeader}"
                         CommandParameter="{x:Static vm:SyncSortField.Path}"
+                        AutomationProperties.Name="{x:Static l:Strings.Sync_Diff_Right}"
                         ToolTip="{x:Static l:Strings.Sync_Diff_SortByPathTip}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="{x:Static l:Strings.Sync_Diff_Right}"
@@ -241,6 +245,7 @@
                         Style="{StaticResource SortHeader}"
                         CommandParameter="{x:Static vm:SyncSortField.Modified}"
                         Margin="0,0,18,0"
+                        AutomationProperties.Name="{x:Static l:Strings.Sync_Diff_Date}"
                         ToolTip="{x:Static l:Strings.Sync_Diff_SortByDateTip}"
                         Visibility="{Binding ShowModified, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel Orientation="Horizontal">
@@ -254,6 +259,7 @@
                         Style="{StaticResource SortHeader}"
                         CommandParameter="{x:Static vm:SyncSortField.Size}"
                         HorizontalAlignment="Right"
+                        AutomationProperties.Name="{x:Static l:Strings.Sync_Diff_Size}"
                         ToolTip="{x:Static l:Strings.Sync_Diff_SortBySizeTip}"
                         Visibility="{Binding ShowSizes, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel Orientation="Horizontal">

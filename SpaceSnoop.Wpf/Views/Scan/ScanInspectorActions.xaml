@@ -29,6 +29,7 @@
                    Margin="0,0,0,4" />
 
         <Button Style="{StaticResource InspectorAction}"
+                AutomationProperties.Name="{x:Static l:Strings.Scan_Common_OpenExplorer}"
                 Command="{Binding Node.OpenInExplorerCommand}"
                 Visibility="{Binding IsSingleSelection, Converter={StaticResource BoolToVisibility}}">
             <StackPanel Orientation="Horizontal">
@@ -49,6 +50,7 @@
                 Visibility="{Binding IsSingleSelection, Converter={StaticResource BoolToVisibility}}" />
 
         <Button Style="{StaticResource InspectorAction}"
+                AutomationProperties.Name="{x:Static l:Strings.Scan_Common_Ignore}"
                 Command="{Binding Node.IgnoreCommand}"
                 Visibility="{Binding Node.CanIgnoreSelection, Converter={StaticResource BoolToVisibility}}"
                 ToolTip="{x:Static l:Strings.Scan_Inspector_IgnoreTip}">
@@ -63,6 +65,7 @@
             </StackPanel>
         </Button>
         <Button Style="{StaticResource InspectorAction}"
+                AutomationProperties.Name="{Binding Node.EffectiveUnignoreCaption, TargetNullValue=''}"
                 Command="{Binding Node.UnignoreCommand}"
                 Visibility="{Binding Node.CanUnignoreSelection, Converter={StaticResource BoolToVisibility}}">
             <StackPanel Orientation="Horizontal">
@@ -78,6 +81,7 @@
         </Button>
 
         <Button Style="{StaticResource InspectorAction}"
+                AutomationProperties.Name="{x:Static l:Strings.Scan_Common_MarkDelete}"
                 Command="{Binding Node.MarkDeletedCommand}"
                 ToolTip="{x:Static l:Strings.Scan_Common_MarkDeleteTip}"
                 Visibility="{Binding Node.CanMarkDeletedSelection, Converter={StaticResource BoolToVisibility}}">
@@ -94,6 +98,7 @@
         </Button>
 
         <Button Style="{StaticResource InspectorAction}"
+                AutomationProperties.Name="{x:Static l:Strings.Scan_Common_UnmarkDelete}"
                 Command="{Binding Node.UnmarkDeletedCommand}"
                 ToolTip="{x:Static l:Strings.Scan_Common_UnmarkDeleteTip}"
                 Visibility="{Binding Node.CanUnmarkDeletedSelection, Converter={StaticResource BoolToVisibility}}">
@@ -110,6 +115,7 @@
         </Button>
 
         <Button Style="{StaticResource InspectorAction}"
+                AutomationProperties.Name="{x:Static l:Strings.Scan_Common_MarkContents}"
                 Command="{Binding Node.MarkContentsDeletedCommand}"
                 ToolTip="{x:Static l:Strings.Scan_Common_MarkContentsTip}"
                 Visibility="{Binding Node.CanShowMarkContentsDeleted, Converter={StaticResource BoolToVisibility}}">
@@ -126,6 +132,7 @@
         </Button>
 
         <Button Style="{StaticResource InspectorAction}"
+                AutomationProperties.Name="{x:Static l:Strings.Scan_Common_UnmarkContents}"
                 Command="{Binding Node.UnmarkContentsCommand}"
                 ToolTip="{x:Static l:Strings.Scan_Common_UnmarkContentsTip}"
                 Visibility="{Binding Node.CanShowUnmarkContents, Converter={StaticResource BoolToVisibility}}">
@@ -147,6 +154,7 @@
 
         <UniformGrid Columns="2">
             <Button Style="{StaticResource InspectorAction}"
+                    AutomationProperties.Name="{x:Static l:Strings.Scan_Common_CopyPath}"
                     Command="{Binding CopyPathCommand}"
                     Margin="0,2,4,2"
                     ToolTip="{x:Static l:Strings.Scan_Common_CopyPathTip}">
@@ -175,6 +183,7 @@
             </Button>
 
             <Button Style="{StaticResource InspectorAction}"
+                    AutomationProperties.Name="{x:Static l:Strings.Scan_Common_CopyDetails}"
                     Command="{Binding CopyDetailsCommand}"
                     Margin="4,2,0,2"
                     ToolTip="{x:Static l:Strings.Scan_Common_CopyDetailsTip}">

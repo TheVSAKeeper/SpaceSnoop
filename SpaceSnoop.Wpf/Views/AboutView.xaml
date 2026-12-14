@@ -53,6 +53,7 @@
                                 Style="{StaticResource About.ChangelogAction}"
                                 Command="{Binding DataContext.OpenReleaseUrlCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                 CommandParameter="{Binding CompareUrl}"
+                                AutomationProperties.Name="{x:Static l:Strings.About_Changelog_Compare}"
                                 ToolTip="{x:Static l:Strings.About_Changelog_CompareTip}"
                                 MinHeight="28"
                                 Padding="8,2">

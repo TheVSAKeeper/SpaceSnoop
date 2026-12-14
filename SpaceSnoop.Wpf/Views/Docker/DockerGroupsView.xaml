@@ -178,6 +178,7 @@
                             <Button Style="{StaticResource Button.Ghost}"
                                     HorizontalAlignment="Left"
                                     Margin="0,6,0,0"
+                                    AutomationProperties.Name="{Binding ToggleLabel}"
                                     Command="{Binding ToggleCommand}"
                                     Visibility="{Binding HasRest, Converter={StaticResource BoolToVisibility}}">
                                 <StackPanel Orientation="Horizontal">

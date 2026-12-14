@@ -44,6 +44,7 @@
                        Margin="0,14,0,6" />
             <WrapPanel>
                 <Button Style="{StaticResource Button.Base}"
+                        AutomationProperties.Name="{Binding BuildCacheCaption}"
                         Command="{Binding PruneBuildCacheCommand}"
                         IsEnabled="{Binding CanRun}"
                         Margin="0,0,8,8"
@@ -56,6 +57,7 @@
                     </StackPanel>
                 </Button>
                 <Button Style="{StaticResource Button.Base}"
+                        AutomationProperties.Name="{x:Static l:Strings.Docker_Prune_DanglingTitle}"
                         Command="{Binding PruneDanglingImagesCommand}"
                         IsEnabled="{Binding CanRun}"
                         Margin="0,0,8,8"
@@ -68,6 +70,7 @@
                     </StackPanel>
                 </Button>
                 <Button Style="{StaticResource Button.Base}"
+                        AutomationProperties.Name="{Binding ContainersCaption}"
                         Command="{Binding PruneStoppedContainersCommand}"
                         IsEnabled="{Binding CanRun}"
                         Margin="0,0,8,8"
@@ -100,6 +103,7 @@
             </Grid>
             <WrapPanel>
                 <Button Style="{StaticResource Button.Base}"
+                        AutomationProperties.Name="{x:Static l:Strings.Docker_Prune_UnusedImagesTitle}"
                         Command="{Binding PruneUnusedImagesCommand}"
                         VerticalAlignment="Top"
                         IsEnabled="{Binding CanRun}"
@@ -114,6 +118,7 @@
                 </Button>
                 <StackPanel VerticalAlignment="Top">
                     <Button Style="{StaticResource Button.Base}"
+                            AutomationProperties.Name="{x:Static l:Strings.Docker_Prune_VolumesTitle}"
                             Command="{Binding PruneVolumesCommand}"
                             HorizontalAlignment="Left"
                             IsEnabled="{Binding CanRun}"
@@ -168,6 +173,7 @@
                                    Text="{x:Static l:Strings.Docker_Cleanup_BeforeRunText}" />
                     </Expander>
                     <Button Style="{StaticResource Button.Secondary}"
+                            AutomationProperties.Name="{x:Static l:Strings.Docker_Compact_DialogTitle}"
                             Command="{Binding Compact.RunCommand}"
                             ToolTip="{Binding CompactHint}"
                             ToolTipService.ShowOnDisabled="True"

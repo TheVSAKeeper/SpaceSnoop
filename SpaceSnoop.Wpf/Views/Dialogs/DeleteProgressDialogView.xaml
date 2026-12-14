@@ -329,6 +329,7 @@
                         Margin="0,0,8,0"
                         IsCancel="True" />
                 <Button Style="{StaticResource Button.Destructive}"
+                        AutomationProperties.Name="{Binding StartButtonText}"
                         Command="{Binding StartCommand}"
                         MinHeight="{DynamicResource Control.Height.Default}"
                         Padding="16,6"
