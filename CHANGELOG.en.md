@@ -1,5 +1,38 @@
 ﻿# What's new
 
+## 2.9.0
+
+### Scanning and cleanup
+
+- Sorting, range selection, and marking multiple files are faster in large trees.
+- When you switch sections, a badge next to Scan shows how many items are marked for deletion.
+- The scan completion notification shortens long paths to the root and the last folder.
+- Scrolling to the last file in a large group of duplicates is faster.
+- Project cleanup now reports access errors and missing files in your chosen language.
+
+### Sync and scheduling
+
+- Large folder comparisons respond faster to filtering, sorting, and changes to planned actions.
+- Narrow windows show the ends of both paths and the sync direction.
+- You can cancel preparation for a batch sync while SpaceSnoop is still checking the Recycle Bin.
+- Comparison exports run in the background and preserve the previous file if writing fails.
+- The schedule opens faster, and run history and profile statuses refresh independently.
+
+### Chat and connections
+
+- Long conversations open faster, and chat history saves in the background.
+- If the model list is unavailable, agent settings explain why and keep the last list retrieved.
+- MCP settings hide the token until you reveal it or copy the connection command.
+
+### Interface and diagnostics
+
+- Switching settings sections and adjusting the font scale are easier in narrow windows.
+- Screen readers can now announce button and field names, as well as item names and sizes in the tree.
+- Diagnostics shows memory usage for processes that agents launch to handle requests.
+- You can include UI binding error counts and categories in a diagnostics bundle without sharing field values.
+- Support bundles replace sync profile names with aliases by default.
+- When a crash report is available, the bundle includes information about the cause.
+
 ## 2.8.97
 
 ### Standard edition
