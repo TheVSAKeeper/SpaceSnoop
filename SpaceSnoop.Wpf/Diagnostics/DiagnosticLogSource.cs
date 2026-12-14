@@ -1,14 +1,12 @@
 ﻿using KeepShell.Bootstrap;
 using KeepShell.Diagnostics;
-using SpaceSnoop.Wpf.Bootstrap.Schedule;
+using System.Globalization;
 using System.IO;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace SpaceSnoop.Wpf.Diagnostics;
 
 internal sealed partial class DiagnosticLogSource(
-    ISettingsStore settings,
     UnhandledExceptionJournal exceptions,
     KeepShellLoggingOptions logging,
     DiagnosticsOptions options) : IDiagnosticsBundleSource
@@ -18,21 +16,7 @@ internal sealed partial class DiagnosticLogSource(
     public DiagnosticsPrivacyFacts CollectPrivacy()
     {
         var aliases = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var profiles = settings.GetStringValue(SettingsKeys.ScheduleProfiles);
-        if (!string.IsNullOrWhiteSpace(profiles))
-        {
-            foreach (var profile in JsonSerializer.Deserialize<List<SyncProfile>>(profiles) ?? [])
-            {
-                if (string.IsNullOrWhiteSpace(profile.Name))
-                {
-                    continue;
-                }
-
-                aliases.Add(profile.Name);
-            }
-        }
-
-        foreach (var line in LogLines())
+        foreach (var (_, line) in LogLines())
         {
             var match = ProfileEvent().Match(line);
             if (match.Success)
@@ -41,6 +25,12 @@ internal sealed partial class DiagnosticLogSource(
             }
         }
 
+        return ProfileAliases(aliases);
+    }
+
+    internal static DiagnosticsPrivacyFacts ProfileAliases(IEnumerable<string> names)
+    {
+        var aliases = names.Where(static name => !string.IsNullOrWhiteSpace(name)).ToArray();
         var fragments = aliases.SelectMany(static alias => alias.Split('"', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
         return new([.. aliases, .. fragments], [], []);
     }
@@ -61,7 +51,7 @@ internal sealed partial class DiagnosticLogSource(
         string? previous = null;
         string? failure = null;
         DiagnosticsIncident? result = null;
-        foreach (var line in LogLines())
+        foreach (var (date, line) in LogLines())
         {
             var entry = LogHeader().Match(line);
             if (entry.Success)
@@ -69,7 +59,8 @@ internal sealed partial class DiagnosticLogSource(
                 switch (entry.Groups["event"].Value)
                 {
                     case "2303":
-                        launch = line;
+                        launch = $"{date:yyyy-MM-dd} {line}";
+                        previous = null;
                         failure = null;
                         break;
                     case "1481" or "1482" when launch is not null:
@@ -80,7 +71,7 @@ internal sealed partial class DiagnosticLogSource(
                         break;
                 }
 
-                if (failure is null)
+                if (failure is null && entry.Groups["event"].Value != "2303")
                 {
                     previous = line;
                 }
@@ -98,14 +89,14 @@ internal sealed partial class DiagnosticLogSource(
                     continue;
                 }
 
-                result = new(launch!, cause, previous == launch ? [failure] : [previous!, failure]);
+                result = new(launch!, cause, previous is null ? [failure] : [previous, failure]);
             }
         }
 
         return result;
     }
 
-    private IEnumerable<string> LogLines()
+    private IEnumerable<(DateOnly Date, string Line)> LogLines()
     {
         var directory = new DirectoryInfo(logging.LogsDirectory);
         if (!directory.Exists)
@@ -120,11 +111,16 @@ internal sealed partial class DiagnosticLogSource(
             .Reverse();
         foreach (var file in files)
         {
+            var suffix = file.Name[logging.FileNamePrefix.Length..];
+            var date = suffix.Length >= 8 && DateOnly.TryParseExact(suffix[..8], "yyyyMMdd",
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
+                ? day
+                : DateOnly.FromDateTime(file.LastWriteTime);
             using var stream = file.Open(FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using var reader = new StreamReader(stream);
             while (reader.ReadLine() is { } line)
             {
-                yield return line;
+                yield return (date, line);
             }
         }
     }

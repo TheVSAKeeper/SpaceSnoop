@@ -61,7 +61,7 @@ public class DiagnosticsBundleTests
             "[10:00:03 INF] [app] [2303] Diagnostics session second",
         ]);
         var journal = new UnhandledExceptionJournal();
-        var logs = new DiagnosticLogSource(settings, journal, logging, options);
+        var logs = new DiagnosticLogSource(journal, logging, options);
         var collector = new DiagnosticsCollector(monitor, new(options), options, logging,
             [new SpaceSnoopBundleSource(settings, new(monitor), path), logs], [new SpaceSnoopSecretSource(settings)], []);
         var entries = collector.Build(original).Entries;
@@ -77,7 +77,7 @@ public class DiagnosticsBundleTests
             }
 
             Assert.That(text, Does.Not.Contain(Token));
-            Assert.That(incident, Does.Contain("first").And.Not.Contain("second").And.Contain("System.IO.IOException"));
+            Assert.That(incident, Does.Contain("2026-12-14").And.Contain("first").And.Not.Contain("second").And.Contain("System.IO.IOException"));
             Assert.That(Text(entries, "contents.txt"), Does.Contain("settings.toml | collected"));
             Assert.That(File.ReadAllText(path), Is.EqualTo(before));
         }
@@ -85,6 +85,47 @@ public class DiagnosticsBundleTests
         journal.Record("UI", new InvalidOperationException($"current {Token}"), true);
         var current = Text(collector.Build(original).Entries, "incident.txt");
         Assert.That(current, Does.Contain("current").And.Not.Contain(Token).And.Not.Contain("OldFlower"));
+    }
+
+    [Test]
+    public void Профиль_на_диске_обезличивается_даже_если_в_памяти_он_переименован()
+    {
+        var path = Path.Combine(_root, "settings.toml");
+        using (var saved = new SettingsStore(path))
+        {
+            SyncProfileStore.Save(saved, [new() { Name = "DiskOrchid" }]);
+            saved.Flush();
+        }
+
+        var live = new MemorySettings();
+        SyncProfileStore.Save(live, [new() { Name = "LiveOrchid" }]);
+        using var monitor = TestDiagnostics.Monitor();
+        var source = new SpaceSnoopBundleSource(live, new(monitor), path);
+        var options = new DiagnosticsOptions { DataDirectory = _root };
+        var collector = new DiagnosticsCollector(monitor, new(options), options, new() { LogsDirectory = _root },
+            [source], [], []);
+        Assert.That(Text(collector.Build(false).Entries, "settings.toml"), Does.Not.Contain("DiskOrchid"));
+        Assert.That(Text(collector.Build(true).Entries, "settings.toml"), Does.Contain("DiskOrchid"));
+        Assert.That(source.CollectPrivacy().Channels, Does.Contain("LiveOrchid"));
+    }
+
+    [Test]
+    public void При_недоступном_журнале_имена_профилей_в_настройках_остаются_скрыты()
+    {
+        var path = Path.Combine(_root, "settings.toml");
+        using var settings = new SettingsStore(path);
+        SyncProfileStore.Save(settings, [new() { Name = "PrivateFlower" }]);
+        using var monitor = TestDiagnostics.Monitor();
+        var options = new DiagnosticsOptions { DataDirectory = _root };
+        var logging = new KeepShellLoggingOptions { LogsDirectory = _root };
+        var logs = new DiagnosticLogSource(new(), logging, options);
+        Assert.That(logs.CollectIncident(), Is.Null);
+        using var locked = File.Create(Path.Combine(_root, "log-20261214.log"));
+        var collector = new DiagnosticsCollector(monitor, new(options), options, logging,
+            [new SpaceSnoopBundleSource(settings, new(monitor), path), logs], [new SpaceSnoopSecretSource(settings)], []);
+        var entries = collector.Build(false).Entries;
+        Assert.That(Text(entries, "settings.toml"), Does.Not.Contain("PrivateFlower"));
+        Assert.That(Text(entries, "contents.txt"), Does.Contain("incident.txt | read error"));
     }
 
     [Test]

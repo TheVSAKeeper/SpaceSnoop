@@ -4,6 +4,8 @@ using System.IO;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Tomlyn;
+using Tomlyn.Model;
 
 namespace SpaceSnoop.Wpf.Diagnostics;
 
@@ -31,8 +33,24 @@ public sealed class SpaceSnoopBundleSource(ISettingsStore settings, PerformanceO
 
     public static string SessionId { get; } = Guid.NewGuid().ToString("N");
 
+    public DiagnosticsPrivacyFacts CollectPrivacy()
+    {
+        var live = settings.GetStringValue(SettingsKeys.ScheduleProfiles);
+        var entry = ReadSettings();
+        var disk = entry.Name == SettingsEntry && TomlSerializer.Deserialize<TomlTable>(entry.Text) is { } table
+            ? TomlSettingsFile.GetString(table, SettingsKeys.ScheduleProfiles)
+            : null;
+
+        var profiles = new[] { live, disk }
+            .Where(static value => !string.IsNullOrWhiteSpace(value))
+            .Distinct(StringComparer.Ordinal)
+            .SelectMany(static value => JsonSerializer.Deserialize<List<SyncProfile>>(value!) ?? []);
+        return DiagnosticLogSource.ProfileAliases(profiles.OfType<SyncProfile>().Select(static profile => profile.Name));
+    }
+
     public IEnumerable<DiagnosticsEntry> Collect()
     {
+        settings.Flush();
         yield return ReadSettings();
 
         using var process = Process.GetCurrentProcess();
@@ -72,8 +90,6 @@ public sealed class SpaceSnoopBundleSource(ISettingsStore settings, PerformanceO
 
     private DiagnosticsEntry ReadSettings()
     {
-        settings.Flush();
-
         try
         {
             using var stream = new FileStream(settingsPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
