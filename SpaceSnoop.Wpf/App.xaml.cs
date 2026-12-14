@@ -135,6 +135,9 @@ public partial class App : Application
 
         services.AddSingleton<PerformanceOperations>();
         services.AddSingleton<PerformanceHudViewModel>();
+        services.AddSingleton<BindingDiagnosticsCard>();
+        services.AddSingleton<IDiagnosticsCard>(static provider => provider.GetRequiredService<BindingDiagnosticsCard>());
+        services.AddSingleton<IDiagnosticsBundleSource>(static provider => provider.GetRequiredService<BindingDiagnosticsCard>());
         services.AddSingleton<ScanOperationsCard>();
         services.AddSingleton<IDiagnosticsCard>(static provider => provider.GetRequiredService<ScanOperationsCard>());
         services.AddSingleton<IDiagnosticsBundleSource>(static provider => new SpaceSnoopBundleSource(
