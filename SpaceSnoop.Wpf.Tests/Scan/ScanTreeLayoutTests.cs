@@ -233,9 +233,16 @@ public class ScanTreeLayoutTests
         for (var page = 1; page <= 5; page++)
         {
             var previous = scroll.VerticalOffset;
-            scroll.ScrollToVerticalOffset(page * scroll.ViewportHeight);
+            scroll.ScrollToVerticalOffset((page * scroll.ViewportHeight) + (height / 2));
             _host.Settle();
             Assert.That(scroll.VerticalOffset, Is.GreaterThan(previous));
+            var visible = Descendants<TreeViewItem>(_tree)
+                .Where(static item => !item.IsExpanded)
+                .Select(item => ViewportAudit.VisibleBounds(item, scroll))
+                .Where(static bounds => bounds.Height > 0)
+                .ToArray();
+            Assert.That(visible, Is.Not.Empty);
+            Assert.That(visible.All(bounds => bounds.Top >= 0 && bounds.Bottom <= scroll.ActualHeight), Is.True);
             containers.UnionWith(Descendants<TreeViewItem>(_tree));
         }
 

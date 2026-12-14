@@ -126,9 +126,12 @@ public partial class BindingSmokeTests
         scroll.PageUp();
         host.Settle();
         Assert.That(scroll.VerticalOffset, Is.LessThan(scroll.ScrollableHeight - 1));
-        var anchor = Descendants<RichTextBox>(view).First(box => box.IsVisible && TopOf(box) >= 0 && TopOf(box) < scroll.ViewportHeight);
-        var reading = anchor.DataContext;
-        var top = TopOf(anchor);
+        var conversation = Descendants<ItemsControl>(view).Single(item => item.Name == "Conversation");
+        var firstVisible = Rows().First(item => item.IsVisible);
+        scroll.ScrollToVerticalOffset(scroll.VerticalOffset + firstVisible.Bounds.Top + (firstVisible.Bounds.Height / 2));
+        host.Settle();
+        var anchor = Rows().First(item => item.IsVisible);
+        Assert.That(anchor.VisibleBounds.Height, Is.LessThan(anchor.Bounds.Height));
         var streaming = new ChatMessageViewModel(ChatRole.Assistant)
         {
             IsStreaming = true,
@@ -138,8 +141,12 @@ public partial class BindingSmokeTests
         page.Messages.Add(streaming);
         streaming.Append("Начало ответа.");
         host.Settle();
-        var after = Descendants<RichTextBox>(view).Single(box => ReferenceEquals(box.DataContext, reading));
-        Assert.That(TopOf(after), Is.EqualTo(top).Within(1));
+        var after = Rows().First(item => item.IsVisible);
+        Assert.That(after.Key, Is.SameAs(anchor.Key));
+        Assert.That(after.Bounds.Top, Is.EqualTo(anchor.Bounds.Top).Within(1));
+        view.Width = width * 0.75;
+        host.Settle();
+        Assert.That(Rows().Any(item => item.IsVisible && ReferenceEquals(item.Key, anchor.Key)), Is.True);
 
         scroll.ScrollToEnd();
         host.Settle();
@@ -163,10 +170,8 @@ public partial class BindingSmokeTests
             Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
         }
 
-        double TopOf(FrameworkElement element)
-        {
-            return element.TransformToAncestor(scroll).Transform(new()).Y;
-        }
+        IReadOnlyList<RowPosition<object>> Rows() =>
+            ViewportAudit.Rows(conversation, scroll, static row => row.DataContext);
     }
 
     [TestCase(false)]
