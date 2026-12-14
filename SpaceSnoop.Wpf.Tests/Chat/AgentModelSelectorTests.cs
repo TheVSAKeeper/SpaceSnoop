@@ -92,6 +92,68 @@ public class AgentModelSelectorTests
         }
     }
 
+    [TestCase(AgentModelCatalogStatus.CliNotFound)]
+    [TestCase(AgentModelCatalogStatus.SignInRequired)]
+    [TestCase(AgentModelCatalogStatus.TimedOut)]
+    [TestCase(AgentModelCatalogStatus.Unavailable)]
+    [TestCase(AgentModelCatalogStatus.Empty)]
+    public async Task Повторный_запрос_сохраняет_ручной_выбор_и_объясняет_ответ(AgentModelCatalogStatus status)
+    {
+        var preferences = new AgentPreferences(new MemorySettings()) { Backend = AgentBackendKind.OpenCode, Model = "manual" };
+        using var backends = new AgentBackends(preferences, NullLoggerFactory.Instance);
+        var available = new AgentModelCatalog(AgentModelCatalogStatus.Available, [new("remote", "Remote", "")]);
+        var next = available;
+        var selector = new AgentModelSelector(preferences, backends, NullLogger<AgentModelSelector>.Instance, (_, _) => Task.FromResult(next));
+        await selector.EnsureModelsAsync();
+        Assert.That(selector.CatalogHint, Is.Null);
+        next = new(status, []);
+        await selector.ReloadModelsCommand.ExecuteAsync(null);
+        Assert.That(selector.CatalogHint, Is.Not.Null.And.Not.Empty);
+        var stale = status != AgentModelCatalogStatus.Empty;
+        Assert.That(selector.CatalogHint!.Contains(Localization.Strings.Settings_Agent_ModelsStale, StringComparison.Ordinal), Is.EqualTo(stale));
+        Assert.That(selector.ModelOptions.Any(option => option.Id == "remote"), Is.EqualTo(stale));
+        Assert.That(selector.SelectedModel.Id, Is.EqualTo("manual"));
+        Assert.That(preferences.Model, Is.EqualTo("manual"));
+        next = available;
+        await selector.EnsureModelsAsync();
+        Assert.That(selector.CatalogHint, Is.Null);
+        Assert.That(selector.ModelOptions.Any(option => option.Id == "remote"), Is.True);
+    }
+
+    [Test]
+    public async Task Ответ_отменённого_запроса_после_возврата_к_CLI_игнорируется()
+    {
+        var preferences = new AgentPreferences(new MemorySettings());
+        using var backends = new AgentBackends(preferences, NullLoggerFactory.Instance);
+        var old = new TaskCompletionSource<AgentModelCatalog>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var current = new TaskCompletionSource<AgentModelCatalog>(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken first = default;
+        var selector = new AgentModelSelector(preferences, backends, NullLogger<AgentModelSelector>.Instance, (_, token) =>
+        {
+            if (first.CanBeCanceled)
+            {
+                return current.Task;
+            }
+
+            first = token;
+            return old.Task;
+        });
+        var pending = selector.EnsureModelsAsync();
+        Assert.That(selector.EnsureModelsAsync(), Is.SameAs(pending));
+        preferences.Backend = AgentBackendKind.OpenCode;
+        preferences.Backend = AgentBackendKind.Claude;
+        Assert.That(first.IsCancellationRequested, Is.True);
+        var second = selector.EnsureModelsAsync();
+        old.SetResult(new(AgentModelCatalogStatus.Available, [new("old", "Old", "")]));
+        await pending;
+        Assert.That(selector.IsLoadingModels, Is.True);
+        current.SetResult(new(AgentModelCatalogStatus.TimedOut, []));
+        await second;
+        Assert.That(selector.ModelOptions.Any(option => option.Id == "old"), Is.False);
+        Assert.That(selector.CatalogHint, Is.EqualTo(Localization.Strings.Settings_Agent_ModelsTimeout));
+        Assert.That(selector.IsLoadingModels, Is.False);
+    }
+
     private static AgentModelSelector Selector(AgentPreferences preferences)
     {
         var backends = new AgentBackends(preferences, NullLoggerFactory.Instance);

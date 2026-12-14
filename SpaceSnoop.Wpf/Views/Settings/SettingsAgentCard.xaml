@@ -144,10 +144,16 @@
             <TextBlock Style="{StaticResource Form.Hint}"
                        Text="{Binding AgentModel.SelectedModel.Hint}" />
 
+            <TextBlock Style="{StaticResource Form.Hint}"
+                       Text="{Binding AgentModel.CatalogHint}"
+                       Visibility="{Binding AgentModel.CatalogHint, Converter={StaticResource NullToVisibility}}"
+                       AutomationProperties.LiveSetting="Polite" />
+
             <TextBlock Text="{x:Static l:Strings.Settings_Agent_CustomSlug}"
                        Style="{StaticResource Form.Label}"
                        Margin="0,16,0,0" />
             <TextBox Style="{StaticResource TextBox.Form}"
+                     AutomationProperties.Name="{x:Static l:Strings.Settings_Agent_CustomSlug}"
                      Text="{Binding Agent.Model, UpdateSourceTrigger=LostFocus}"
                      Width="{StaticResource Setting.ControlWidth}"
                      HorizontalAlignment="Left"
@@ -172,6 +178,7 @@
                        Style="{StaticResource Form.Label}"
                        Margin="0,16,0,0" />
             <TextBox Style="{StaticResource TextBox.Form}"
+                     AutomationProperties.Name="{Binding AgentCliPathLabel}"
                      Text="{Binding Agent.CliPath, UpdateSourceTrigger=LostFocus}"
                      FontFamily="{DynamicResource Font.Mono}"
                      Margin="0,8,0,0" />

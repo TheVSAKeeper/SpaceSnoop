@@ -10,7 +10,14 @@ public sealed partial class AgentModelSelector : ObservableObject
 
     private readonly Dictionary<AgentBackendKind, IReadOnlyList<AgentModelOption>> _catalogs = [];
 
+    private readonly Dictionary<AgentBackendKind, AgentModelCatalogStatus> _statuses = [];
+    private readonly Func<IAgentBackend, CancellationToken, Task<AgentModelCatalog>> _load;
+    private CancellationTokenSource? _request;
+    private Task _pending = Task.CompletedTask;
     private bool _suppressSync;
+
+    [ObservableProperty]
+    private string? _catalogHint;
 
     [ObservableProperty]
     private IReadOnlyList<AgentModelOption> _modelOptions = [];
@@ -28,7 +35,17 @@ public sealed partial class AgentModelSelector : ObservableObject
     private bool _isLoadingModels;
 
     public AgentModelSelector(AgentPreferences preferences, AgentBackends backends, ILogger<AgentModelSelector> logger)
+        : this(preferences, backends, logger, static (backend, token) => Task.Run(() => backend.LoadModelCatalog(token), token))
     {
+    }
+
+    internal AgentModelSelector(
+        AgentPreferences preferences,
+        AgentBackends backends,
+        ILogger<AgentModelSelector> logger,
+        Func<IAgentBackend, CancellationToken, Task<AgentModelCatalog>> load)
+    {
+        _load = load;
         _preferences = preferences;
         _backends = backends;
         _logger = logger;
@@ -38,40 +55,88 @@ public sealed partial class AgentModelSelector : ObservableObject
 
     public Task EnsureModelsAsync()
     {
-        return _catalogs.ContainsKey(_preferences.Backend) ? Task.CompletedTask : LoadModelsAsync();
+        return _statuses.GetValueOrDefault(_preferences.Backend) == AgentModelCatalogStatus.Available
+            ? Task.CompletedTask
+            : ReloadModelsAsync();
     }
 
     [RelayCommand]
-    private async Task ReloadModelsAsync()
+    private Task ReloadModelsAsync()
     {
-        await LoadModelsAsync();
+        if (_request is null)
+        {
+            _pending = LoadModelsAsync();
+        }
+
+        return _pending;
     }
 
     private async Task LoadModelsAsync()
     {
         var backend = _backends.Current;
+        using var request = new CancellationTokenSource();
+        _request = request;
         IsLoadingModels = true;
-
         try
         {
-            var models = await Task.Run(backend.LoadModels);
+            var catalog = await _load(backend, request.Token);
+            if (request.IsCancellationRequested)
+            {
+                return;
+            }
 
-            _catalogs[backend.Kind] = models;
-            _logger.AgentModelsLoaded(backend.DisplayName, models.Count);
+            _statuses[backend.Kind] = catalog.Status;
+            if (catalog.Status == AgentModelCatalogStatus.Available)
+            {
+                _catalogs[backend.Kind] = catalog.Models;
+                _logger.AgentModelsLoaded(backend.DisplayName, catalog.Models.Count);
+            }
+            else if (catalog.Status == AgentModelCatalogStatus.Empty)
+            {
+                _catalogs.Remove(backend.Kind);
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+            return;
         }
         catch (Exception exception)
         {
-            _logger.AgentModelsFailed(exception, backend.DisplayName);
+            if (!request.IsCancellationRequested)
+            {
+                _statuses[backend.Kind] = AgentModelCatalogStatus.Unavailable;
+                _logger.AgentModelsFailed(exception, backend.DisplayName);
+            }
         }
         finally
         {
-            IsLoadingModels = false;
+            if (_request == request)
+            {
+                _request = null;
+                IsLoadingModels = false;
+                Sync();
+            }
+        }
+    }
+
+    private string? DescribeCatalog(AgentBackendKind backend)
+    {
+        if (!_statuses.TryGetValue(backend, out var status))
+        {
+            return null;
         }
 
-        if (_preferences.Backend == backend.Kind)
+        var hint = status switch
         {
-            Sync();
-        }
+            AgentModelCatalogStatus.Available => null,
+            AgentModelCatalogStatus.Empty => Strings.Settings_Agent_ModelsEmpty,
+            AgentModelCatalogStatus.CliNotFound => Strings.Settings_Agent_ModelsNoCli,
+            AgentModelCatalogStatus.SignInRequired => Strings.Settings_Agent_ModelsSignIn,
+            AgentModelCatalogStatus.TimedOut => Strings.Settings_Agent_ModelsTimeout,
+            _ => Strings.Settings_Agent_ModelsUnavailable,
+        };
+
+        return hint is not null && _catalogs.ContainsKey(backend) ? $"{hint} {Strings.Settings_Agent_ModelsStale}" : hint;
     }
 
     partial void OnSelectedModelChanged(AgentModelOption value)
@@ -97,7 +162,21 @@ public sealed partial class AgentModelSelector : ObservableObject
             return;
         }
 
-        if (e.PropertyName is nameof(AgentPreferences.Backend) or nameof(AgentPreferences.Model) or nameof(AgentPreferences.Effort))
+        if (e.PropertyName is nameof(AgentPreferences.Backend) or nameof(AgentPreferences.CliPath))
+        {
+            var previous = _request;
+            _request = null;
+            IsLoadingModels = false;
+            previous?.Cancel();
+            if (e.PropertyName == nameof(AgentPreferences.CliPath))
+            {
+                _statuses.Remove(_preferences.Backend);
+                _catalogs.Remove(_preferences.Backend);
+            }
+
+            Sync();
+        }
+        else if (e.PropertyName is nameof(AgentPreferences.Model) or nameof(AgentPreferences.Effort))
         {
             Sync();
         }
@@ -108,6 +187,7 @@ public sealed partial class AgentModelSelector : ObservableObject
         _suppressSync = true;
 
         var backend = _preferences.Backend;
+        CatalogHint = DescribeCatalog(backend);
         var model = _preferences.Model.Trim();
 
         List<AgentModelOption> models = [AgentModels.CliDefault, .. Catalog(backend)];
