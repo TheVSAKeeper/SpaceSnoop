@@ -120,6 +120,7 @@ public sealed partial class ShellViewModel : ShellViewModelBase, IAppNavigator
         _scanItem = scanItem;
         _syncItem = syncItem;
         _scan.PropertyChanged += OnScanPropertyChanged;
+        _scan.Marks.PropertyChanged += OnMarksPropertyChanged;
 
         Sections.Add(scanItem);
         Sections.Add(syncItem);
@@ -206,6 +207,7 @@ public sealed partial class ShellViewModel : ShellViewModelBase, IAppNavigator
             return;
         }
 
+        RefreshScanBadge();
         if (value?.Content is DeferredPage deferred)
         {
             var page = deferred.Content;
@@ -240,6 +242,21 @@ public sealed partial class ShellViewModel : ShellViewModelBase, IAppNavigator
     protected override IEnumerable<NavigationItem> GetExtraNavigationItems()
     {
         return [_settingsItem];
+    }
+
+    private void OnMarksPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ScanMarksViewModel.MarkedCount))
+        {
+            RefreshScanBadge();
+        }
+    }
+
+    private void RefreshScanBadge()
+    {
+        var count = ReferenceEquals(Selected, _scanItem) ? 0 : _scan.Marks.MarkedCount;
+        _scanItem.BadgeCount = count;
+        _scanItem.BadgeHint = count > 0 ? Strings.Format_Scan_Marks_Badge(count) : string.Empty;
     }
 
     private void OnScanPropertyChanged(object? sender, PropertyChangedEventArgs e)

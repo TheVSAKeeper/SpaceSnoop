@@ -883,6 +883,53 @@ public class ScanReleaseTests
         directory.AddFile(new(path));
     }
 
+    [TestCase(@"C:\", @"C:\")]
+    [TestCase(@"C:\work\", @"C:\work\")]
+    [TestCase(@"C:\a\b", @"C:\a\b")]
+    [TestCase(@"C:\work\desktop\projects\", @"C:\…\projects")]
+    [TestCase(@"\\host\share\dir", @"\\host\share\dir")]
+    [TestCase(@"\\host\share\dir\projects", @"\\host\share\…\projects")]
+    public void Уведомление_сокращает_только_промежуточные_папки(string path, string expected)
+    {
+        Assert.That(ScanViewModel.NotificationPath(path), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void Метка_сканирования_обновляется_вне_страницы_при_частичном_удалении_снятии_и_новом_сканировании()
+    {
+        var shell = _services.GetRequiredService<SpaceSnoop.Wpf.ViewModels.ShellViewModel>();
+        shell.TryNavigate(SectionKey.Scan);
+        var item = shell.Sections.Single(section => section.Key == SectionKey.Scan);
+        var root = ArrangeDisplayTree();
+        var branch = root.Children.Single(node => node.Name == "branch");
+        var other = root.Children.Single(node => node.Name == "other.bin");
+        branch.MarkDeletedCommand.Execute(null);
+        other.MarkDeletedCommand.Execute(null);
+        Assert.That(item.HasBadge, Is.False);
+
+        shell.TryNavigate(SectionKey.Settings);
+        Assert.That(item.BadgeCount, Is.EqualTo(2));
+        Assert.That(item.BadgeHint, Does.Contain("2"));
+        _scan.Marks.ApplyDeletionResult([branch.Space!]);
+        Assert.That(item.BadgeCount, Is.EqualTo(1));
+        other.UnmarkDeletedCommand.Execute(null);
+        Assert.That(item.HasBadge, Is.False);
+        Assert.That(item.BadgeHint, Is.Empty);
+
+        other.MarkDeletedCommand.Execute(null);
+        shell.TryNavigate(SectionKey.Scan);
+        Assert.That(item.HasBadge, Is.False);
+        shell.TryNavigate(SectionKey.Settings);
+        Assert.That(item.BadgeCount, Is.EqualTo(1));
+        ArrangeDisplayTree();
+        Assert.That(item.BadgeCount, Is.EqualTo(1));
+        var target = Path.Combine(_root, "target");
+        File.Delete(Path.Combine(target, "other.bin"));
+        var fresh = new DiskSpaceCalculator().Calculate(new(target));
+        _scan.ApplyScanResult(fresh, TimeSpan.Zero, null, ScanNotes.ForTraversal(1));
+        Assert.That(item.HasBadge, Is.False);
+    }
+
     private ScanNodeViewModel ArrangeDisplayTree()
     {
         var path = Path.Combine(_root, "target");

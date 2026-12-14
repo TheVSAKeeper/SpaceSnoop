@@ -1051,6 +1051,7 @@
   "Scan.Inspector.DetailSubdirectories": "Подкаталогов: {0}",
   "Scan.Inspector.DetailCreated": "Создан: {0}",
   "Scan.Inspector.DetailLastAccess": "Последний доступ: {0}",
+  "Scan.Marks.Badge": "Помечено на удаление: {0}",
   "Scan.Marks.DeleteHint": "Переместить в корзину: {0} {1}, ≈{2}",
   "Scan.Marks.DeleteEmptyHint": "Пометьте файлы и папки через меню правой кнопки мыши или панель «Детали», чтобы удалить их в корзину",
   "Scan.Marks.DeleteDialogTitle": "Удаление",

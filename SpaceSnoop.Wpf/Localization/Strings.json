@@ -1031,6 +1031,7 @@
   "Scan.Inspector.DetailSubdirectories": "Subfolders: {0}",
   "Scan.Inspector.DetailCreated": "Created: {0}",
   "Scan.Inspector.DetailLastAccess": "Last accessed: {0}",
+  "Scan.Marks.Badge": "Marked for deletion: {0}",
   "Scan.Marks.DeleteHint": "Move to Recycle Bin: {0} {1}, ≈{2}",
   "Scan.Marks.DeleteEmptyHint": "Mark files and folders via the right-click menu or the Details panel to move them to the Recycle Bin",
   "Scan.Marks.DeleteDialogTitle": "Delete",

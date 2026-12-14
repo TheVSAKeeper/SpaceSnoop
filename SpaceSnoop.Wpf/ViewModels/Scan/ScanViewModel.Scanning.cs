@@ -10,6 +10,19 @@ public sealed partial class ScanViewModel
         return willUseMft && !rawDisk && !hasUsnCache;
     }
 
+    internal static string NotificationPath(string path)
+    {
+        var trimmed = Path.TrimEndingDirectorySeparator(path);
+        var root = Path.GetPathRoot(trimmed);
+        var leaf = Path.GetFileName(trimmed);
+        if (string.IsNullOrEmpty(root) || leaf.Length == 0 || trimmed.Length <= Path.Combine(root, "…", leaf).Length)
+        {
+            return path;
+        }
+
+        return Path.Combine(root, "…", leaf);
+    }
+
     private async Task<bool> ScanAsync(string path, CancellationToken external = default)
     {
         path = path?.Trim() ?? string.Empty;
@@ -213,7 +226,7 @@ public sealed partial class ScanViewModel
 
                 if (appliedResult)
                 {
-                    _notifier.Notify(Strings.Format_Scan_Presentation_CompletedToast(outcome.Root.AbsolutePath, outcome.Root.TotalSizeText), StatusSeverity.Success);
+                    _notifier.Notify(Strings.Format_Scan_Presentation_CompletedToast(NotificationPath(outcome.Root.AbsolutePath), outcome.Root.TotalSizeText), StatusSeverity.Success);
                 }
             });
 
