@@ -121,6 +121,23 @@ public class AgentModelSelectorTests
     }
 
     [Test]
+    public async Task Последний_каталог_сохраняется_при_возврате_к_тому_же_пути_CLI()
+    {
+        var preferences = new AgentPreferences(new MemorySettings()) { CliPath = @"C:\fixture\first.exe" };
+        using var backends = new AgentBackends(preferences, NullLoggerFactory.Instance);
+        var available = new AgentModelCatalog(AgentModelCatalogStatus.Available, [new("remote", "Remote", "")]);
+        var selector = new AgentModelSelector(preferences, backends, NullLogger<AgentModelSelector>.Instance,
+            (_, _) => Task.FromResult(available));
+        await selector.EnsureModelsAsync();
+        preferences.Backend = AgentBackendKind.OpenCode;
+        Assert.That(selector.ModelOptions.Any(option => option.Id == "remote"), Is.False);
+        preferences.Backend = AgentBackendKind.Claude;
+        Assert.That(selector.ModelOptions.Any(option => option.Id == "remote"), Is.True);
+        preferences.CliPath = @"C:\fixture\second.exe";
+        Assert.That(selector.ModelOptions.Any(option => option.Id == "remote"), Is.False);
+    }
+
+    [Test]
     public async Task Ответ_отменённого_запроса_после_возврата_к_CLI_игнорируется()
     {
         var preferences = new AgentPreferences(new MemorySettings());

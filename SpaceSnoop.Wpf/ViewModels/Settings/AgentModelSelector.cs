@@ -11,6 +11,7 @@ public sealed partial class AgentModelSelector : ObservableObject
     private readonly Dictionary<AgentBackendKind, IReadOnlyList<AgentModelOption>> _catalogs = [];
 
     private readonly Dictionary<AgentBackendKind, AgentModelCatalogStatus> _statuses = [];
+    private readonly Dictionary<AgentBackendKind, string> _catalogPaths = [];
     private readonly Func<IAgentBackend, CancellationToken, Task<AgentModelCatalog>> _load;
     private CancellationTokenSource? _request;
     private Task _pending = Task.CompletedTask;
@@ -74,6 +75,7 @@ public sealed partial class AgentModelSelector : ObservableObject
     private async Task LoadModelsAsync()
     {
         var backend = _backends.Current;
+        _catalogPaths[backend.Kind] = _preferences.CliPath;
         using var request = new CancellationTokenSource();
         _request = request;
         IsLoadingModels = true;
@@ -168,8 +170,10 @@ public sealed partial class AgentModelSelector : ObservableObject
             _request = null;
             IsLoadingModels = false;
             previous?.Cancel();
-            if (e.PropertyName == nameof(AgentPreferences.CliPath))
+            if (_catalogPaths.TryGetValue(_preferences.Backend, out var path)
+                && !string.Equals(path, _preferences.CliPath, StringComparison.Ordinal))
             {
+                _catalogPaths.Remove(_preferences.Backend);
                 _statuses.Remove(_preferences.Backend);
                 _catalogs.Remove(_preferences.Backend);
             }
