@@ -87,8 +87,8 @@
       },
       "KeepShell.Localization": {
         "type": "Transitive",
-        "resolved": "0.1.603",
-        "contentHash": "Ewn7JxJO72SoWrrwRDNT++knd1U4xnRKFByGjo4JYav3BQd8LXkvtLAoGs3F/gV5DmTwjIxWMQCTJIaR0gDsCA=="
+        "resolved": "0.1.637",
+        "contentHash": "wkh/PFxnFEMVopEZ+Kjr7bSojyQj+mWmKzLzgo5giH4lpMomfqWRNLlt0eXIicA83P89Br74ivb59BdspyXpsQ=="
       },
       "Microsoft.ApplicationInsights": {
         "type": "Transitive",
@@ -200,7 +200,7 @@
       "spacesnoop.core": {
         "type": "Project",
         "dependencies": {
-          "KeepShell.Localization": "[0.1.603, )",
+          "KeepShell.Localization": "[0.1.637, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, )",
           "System.IO.Hashing": "[11.0.0, )"
         }

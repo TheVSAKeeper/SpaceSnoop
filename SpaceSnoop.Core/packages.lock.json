@@ -4,9 +4,9 @@
     "net10.0-windows7.0": {
       "KeepShell.Localization": {
         "type": "Direct",
-        "requested": "[0.1.603, )",
-        "resolved": "0.1.603",
-        "contentHash": "Ewn7JxJO72SoWrrwRDNT++knd1U4xnRKFByGjo4JYav3BQd8LXkvtLAoGs3F/gV5DmTwjIxWMQCTJIaR0gDsCA=="
+        "requested": "[0.1.637, )",
+        "resolved": "0.1.637",
+        "contentHash": "wkh/PFxnFEMVopEZ+Kjr7bSojyQj+mWmKzLzgo5giH4lpMomfqWRNLlt0eXIicA83P89Br74ivb59BdspyXpsQ=="
       },
       "Microsoft.Extensions.Logging.Abstractions": {
         "type": "Direct",

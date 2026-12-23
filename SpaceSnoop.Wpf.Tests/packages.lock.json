@@ -107,15 +107,15 @@
       },
       "KeepShell.Localization": {
         "type": "Transitive",
-        "resolved": "0.1.603",
-        "contentHash": "Ewn7JxJO72SoWrrwRDNT++knd1U4xnRKFByGjo4JYav3BQd8LXkvtLAoGs3F/gV5DmTwjIxWMQCTJIaR0gDsCA=="
+        "resolved": "0.1.637",
+        "contentHash": "wkh/PFxnFEMVopEZ+Kjr7bSojyQj+mWmKzLzgo5giH4lpMomfqWRNLlt0eXIicA83P89Br74ivb59BdspyXpsQ=="
       },
       "KeepShell.Updates": {
         "type": "Transitive",
-        "resolved": "0.1.603",
-        "contentHash": "G+9h2jW5JtWjT+Tv9DcgNR0mJlaggf1yftFVVe3l0YF9iNTLeJVZW0cMB6n8LBeNwBYrUIkgRmBkQNoXH1A9GA==",
+        "resolved": "0.1.637",
+        "contentHash": "DmgbYwOfAWK0k0pfwWn5XHnw0jTgnY/C+Efk2snrYefVZ8cur2uUoOGpcrbHOOVvBNWmoDaPd1m0iqrrdi1yKg==",
         "dependencies": {
-          "KeepShell.Localization": "0.1.603",
+          "KeepShell.Localization": "0.1.637",
           "Microsoft.Extensions.Http": "10.0.15",
           "Microsoft.Extensions.Logging.Abstractions": "10.0.15"
         }
@@ -440,7 +440,7 @@
       "spacesnoop.core": {
         "type": "Project",
         "dependencies": {
-          "KeepShell.Localization": "[0.1.603, )",
+          "KeepShell.Localization": "[0.1.637, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, )",
           "System.IO.Hashing": "[11.0.0, )"
         }
@@ -452,7 +452,7 @@
           "KeepShell": "[0.1.603, )",
           "KeepShell.Agents": "[0.1.603, )",
           "KeepShell.Automation": "[0.1.603, )",
-          "KeepShell.Updates": "[0.1.603, )",
+          "KeepShell.Updates": "[0.1.637, )",
           "KeepShell.Updates.Wpf": "[0.1.603, )",
           "Microsoft.Extensions.DependencyInjection": "[10.0.15, )",
           "ModelContextProtocol": "[2.4.0, )",

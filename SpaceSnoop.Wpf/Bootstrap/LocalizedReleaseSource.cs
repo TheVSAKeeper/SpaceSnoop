@@ -19,6 +19,12 @@ internal sealed class LocalizedReleaseSource(GitHubReleaseSource source) : IRele
         return releases.Select(AddEnglishNotes).ToArray();
     }
 
+    public async Task<IReadOnlyList<ReleaseInfo>> GetReleaseHistoryAsync(Version? installed, CancellationToken cancellationToken)
+    {
+        var releases = await source.GetReleaseHistoryAsync(installed, cancellationToken).ConfigureAwait(false);
+        return releases.Select(AddEnglishNotes).ToArray();
+    }
+
     public Task<string?> DownloadTextAsync(string url, CancellationToken cancellationToken)
     {
         return source.DownloadTextAsync(url, cancellationToken);

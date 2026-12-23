@@ -4,6 +4,7 @@ param(
     [string]$Repository = 'TheVSAKeeper/SpaceSnoop',
     [string]$Dist,
     [string]$Preview,
+    [switch]$Online,
     [switch]$CheckOnly
 )
 
@@ -57,20 +58,7 @@ $options = @{
     Assets = $assets
 }
 if (!$CheckOnly) {
-    $versions = git -C $root log --first-parent --format='%H %s' --extended-regexp --grep='^Версия [0-9]+\.[0-9]+\.[0-9]+$' -2
-    if ($LASTEXITCODE) { throw 'Cannot read release history.' }
-    $previous = $versions | Where-Object { !$_.EndsWith(" Версия $Version") } | Select-Object -First 1
-    $range = 'HEAD'
-    if ($previous) {
-        $sha, $label, $number = $previous -split ' '
-        $range = "$sha..HEAD"
-        $tags = git -C $root tag --points-at $sha
-        if ($LASTEXITCODE) { throw 'Cannot read release tags.' }
-        $options.PreviousTag = if ("v$number" -cin $tags) { "v$number" } else { $sha }
-    }
-    $subjects = git -C $root log --no-merges --format='%s' $range
-    if ($LASTEXITCODE) { throw 'Cannot read release commits.' }
-    $options.Commits = @($subjects | Where-Object { $_ -notmatch '^Версия ' })
+    $options += Get-ReleaseRange -Root $root -Version $Version -Repository $Repository -Online:$Online
 }
 $body = New-ReleaseBody @options
 if ($Preview) { Export-ReleasePreview -Body $body -Title "SpaceSnoop $Version" -Path $Preview }

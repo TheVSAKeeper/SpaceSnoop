@@ -164,8 +164,10 @@ jobs:
 
       - name: Render release body
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          ./.github/release-notes.ps1 -Version ${{ needs.prepare.outputs.version }} -Repository $env:GITHUB_REPOSITORY -Dist dist |
+          ./.github/release-notes.ps1 -Version ${{ needs.prepare.outputs.version }} -Repository $env:GITHUB_REPOSITORY -Dist dist -Online |
             Set-Content -LiteralPath release-body.rendered.md -Encoding utf8NoBOM
 
       - name: Create GitHub Release
