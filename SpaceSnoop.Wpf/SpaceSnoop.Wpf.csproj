@@ -53,6 +53,7 @@
   <ItemGroup>
     <ProjectReference Include="..\SpaceSnoop.Core\SpaceSnoop.Core.csproj" />
     <PackageReference Include="KeepShell" Version="0.1.603" />
+    <PackageReference Include="KeepShell.ReleaseNotes" Version="0.1.633" PrivateAssets="all" />
     <PackageReference Include="KeepShell.Agents" Version="0.1.603" />
     <PackageReference Include="KeepShell.Automation" Version="0.1.603" />
     <PackageReference Include="KeepShell.Updates" Version="0.1.603" />

@@ -44,6 +44,12 @@
           "KeepShell": "0.1.603"
         }
       },
+      "KeepShell.ReleaseNotes": {
+        "type": "Direct",
+        "requested": "[0.1.633, )",
+        "resolved": "0.1.633",
+        "contentHash": "wdE7w5AIgWoyXI7q0P7J5ipWYanYHr04k36oFED9NPZTUwq1ZGluyG443+jVjCz9XJqh6Ucc64aKZ4pOty4V4A=="
+      },
       "KeepShell.Updates": {
         "type": "Direct",
         "requested": "[0.1.603, )",

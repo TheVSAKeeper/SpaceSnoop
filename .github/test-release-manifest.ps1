@@ -1,7 +1,8 @@
 ﻿$ErrorActionPreference = 'Stop'
 $directory = [IO.Directory]::CreateTempSubdirectory('spacesnoop-manifest-')
 try {
-    $stems = @{ 10 = 'SpaceSnoop-v1.2.3'; 11 = 'SpaceSnoop-Net11-v1.2.3' }
+    $current = ([xml](Get-Content "$PSScriptRoot/../Directory.Build.props" -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+    $stems = @{ 10 = "SpaceSnoop-v$current"; 11 = "SpaceSnoop-Net11-v$current" }
     $checksums = foreach ($stem in $stems.Values) {
         foreach ($name in "$stem.exe", "$stem.zip", "$stem-portable.zip") {
             $path = Join-Path $directory.FullName $name
@@ -11,7 +12,7 @@ try {
         }
     }
 
-    & "$PSScriptRoot/release-assets.ps1" -Manifest -Version '1.2.3' -Dist $directory.FullName
+    & "$PSScriptRoot/release-assets.ps1" -Manifest -Version $current -Dist $directory.FullName
     $sums = Get-Content -LiteralPath (Join-Path $directory.FullName 'SHA256SUMS.txt')
     if (Compare-Object $checksums $sums -CaseSensitive) { throw 'Expected checksums for all six downloads.' }
     $manifest = Get-Content -LiteralPath (Join-Path $directory.FullName 'update-manifest.json') -Raw | ConvertFrom-Json
@@ -28,6 +29,15 @@ try {
                 throw "Expected one update with the name, size and SHA-256 of $name."
             }
         }
+    }
+    & "$PSScriptRoot/release-notes.ps1" -Version $current -CheckOnly -Dist $directory.FullName
+    $missing = "SpaceSnoop-Net11-v$current-portable.zip"
+    [IO.File]::Delete((Join-Path $directory.FullName $missing))
+    try {
+        & "$PSScriptRoot/release-notes.ps1" -Version $current -CheckOnly -Dist $directory.FullName
+        throw 'Accepted an unavailable download.'
+    } catch {
+        if (!$_.Exception.Message.Contains($missing)) { throw }
     }
 }
 finally {

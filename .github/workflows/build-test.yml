@@ -17,6 +17,12 @@ jobs:
       - name: Verify release manifest
         run: ./.github/test-release-manifest.ps1
 
+      - name: Verify release notes
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+          ./.github/release-notes.ps1 -Version $version -Repository $env:GITHUB_REPOSITORY -CheckOnly
+
       - name: Setup .NET
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:

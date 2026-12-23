@@ -11,8 +11,4 @@
 
 Классическая WinForms-версия вынесена в архив – финальный выпуск: [SpaceSnoop Classic v2.8.81](__REPO__/releases/tag/classic-v2.8.81).
 
-Контрольные суммы – `SHA256SUMS.txt` в ассетах релиза (`sha256sum -c SHA256SUMS.txt`).
-
-## Статистика
-
-Скачиваний этого релиза: [![v__VERSION__](https://img.shields.io/github/downloads/__SLUG__/v__VERSION__/total?label=&color=2ea44f)](__REPO__/releases/tag/v__VERSION__) · всего по проекту: [![всего](https://img.shields.io/github/downloads/__SLUG__/total?label=&color=1f6feb)](__REPO__/releases)
+[Контрольные суммы](__REPO__/releases/download/v__VERSION__/SHA256SUMS.txt) · [Манифест обновления](__REPO__/releases/download/v__VERSION__/update-manifest.json)

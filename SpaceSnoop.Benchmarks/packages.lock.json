@@ -442,7 +442,7 @@
           "ModelContextProtocol": "[2.4.0, )",
           "Serilog": "[4.4.0, )",
           "Serilog.Sinks.File": "[7.0.0, )",
-          "SpaceSnoop.Core": "[2.8.97, )",
+          "SpaceSnoop.Core": "[2.9.0, )",
           "Tomlyn": "[2.11.1, )"
         }
       }
