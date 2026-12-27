@@ -1,5 +1,28 @@
 ﻿# What's new
 
+## 2.9.1
+
+### Deleting files and folders
+
+- Standard mode deletes groups of folders faster, especially empty ones.
+- Fast mode for permanent deletion adjusts to the drive type and workload.
+- When you delete a large folder, you can see how many files have already been deleted.
+- You can save the deletion list for the next time you open SpaceSnoop.
+- Before deleting items from a saved list, SpaceSnoop checks paths and contents and leaves changed or inaccessible items on disk.
+
+### Stopping and finishing
+
+- You can stop permanent deletion without waiting for the entire folder to be deleted.
+- If you stop cleanup, the summary lists skipped items and categories where deletion had yet to start.
+- After a successful deletion, you can view the summary, close the dialog, or exit SpaceSnoop.
+- In the confirmation dialog, you can set the computer to sleep or shut down once all items are deleted.
+- If you stop the operation or an error occurs, SpaceSnoop cancels the selected action and shows the summary.
+
+### Cleanup and updates
+
+- SpaceSnoop finds and checks files faster during Windows cleanup.
+- Update history includes release notes in Russian and English.
+
 ## 2.9.0
 
 ### Scanning and cleanup
