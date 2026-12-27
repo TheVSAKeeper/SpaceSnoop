@@ -2,10 +2,12 @@
 using KeepShell.Services.Platform;
 using KeepShell.Testing;
 using KeepShell.ViewModels;
+using KeepShell.Views;
 using Microsoft.Extensions.DependencyInjection;
 using SpaceSnoop.Core.Domain;
 using SpaceSnoop.Wpf.Bootstrap;
 using SpaceSnoop.Wpf.Bootstrap.Storage;
+using SpaceSnoop.Wpf.ViewModels;
 using SpaceSnoop.Wpf.ViewModels.Dialogs;
 using SpaceSnoop.Wpf.Views;
 using SpaceSnoop.Wpf.Views.Dialogs;
@@ -87,6 +89,63 @@ public class DeleteDialogLayoutTests
         }
     }
 
+    [TestCase(AppThemes.DarkKey, 1, true)]
+    [TestCase(AppThemes.LightKey, 1, true)]
+    [TestCase(AppThemes.DarkKey, 1.6, true)]
+    [TestCase(AppThemes.LightKey, 1.6, false)]
+    public void Последний_объект_показывает_путь_под_именем_и_способ_удаления(string theme, double scale, bool permanent)
+    {
+        using var transition = ThemeTransitionOverlay.Suppress();
+        using var sink = BindingErrorSink.Attach();
+        var preferences = _services.GetRequiredService<ShellPreferences>();
+        var originalScale = preferences.FontScale;
+        var root = new DirectorySpace(@"C:\Library\Games\Portable", null, default, default);
+        var dialog = _services.GetRequiredService<DeleteProgressDialogFactory>().Create(
+            [new SampleFolder(root), new DirectorySpace("Backup", root, default, default)], permanent);
+        try
+        {
+            preferences.FontScale = scale;
+            ThemeManager.Apply(theme);
+            (_window.Width, _window.Height) = scale > 1 ? (880, 584) : (1280, 790);
+            _ = _modals.ShowAsync(dialog);
+            _host.Settle();
+            Assert.That(dialog.ShowIntro, Is.True);
+            dialog.ExcludeCommand.Execute(dialog.Items[1]);
+            _host.Settle();
+
+            var view = Descendant<DeleteProgressDialogView>(_window)!;
+            var row = dialog.Items.Single();
+            var texts = Descendants<TextBlock>(view).Where(block => block.IsVisible).ToArray();
+            var name = texts.Single(block => block.Text == row.Name);
+            var parent = texts.Single(block => block.Text == row.ParentPath);
+            var start = Descendants<Button>(view).Single(button => Equals(button.Command, dialog.StartCommand));
+            var action = Descendants<ListBox>(view).Single(control => control.IsVisible);
+            Assert.That(action.SelectedIndex, Is.Zero);
+            Assert.That(Descendants<ComboBox>(view), Is.Empty);
+            Capture($"single-{theme}-{scale * 100:0}");
+            Assert.That(texts.Select(block => block.Text), Does.Contain(permanent ? "Удалить безвозвратно?" : "Переместить в корзину?"));
+            Assert.That(texts.Select(block => block.Text), Does.Not.Contain(dialog.IntroText));
+            Assert.That(parent.TranslatePoint(default, view).Y, Is.GreaterThan(name.TranslatePoint(default, view).Y));
+            Assert.That(parent.TranslatePoint(default, view).X, Is.EqualTo(name.TranslatePoint(default, view).X).Within(1));
+            Assert.That(start.TranslatePoint(new(0, start.ActualHeight), _window).Y, Is.LessThanOrEqualTo(_window.ActualHeight));
+            Assert.That(action.TranslatePoint(new(action.ActualWidth, 0), view).X, Is.EqualTo(start.TranslatePoint(new(start.ActualWidth, 0), view).X).Within(1));
+            Assert.That(sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, sink.Errors));
+        }
+        finally
+        {
+            _modals.RequestCancel();
+            preferences.FontScale = originalScale;
+            ThemeManager.Apply(AppThemes.LightKey);
+            (_window.Width, _window.Height) = (WindowWidth, WindowHeight);
+            _host.Settle();
+        }
+    }
+
+    private sealed class SampleFolder(DirectorySpace parent) : DirectorySpace("The Alters", parent, default, default)
+    {
+        public override long TotalSize => 51_110_000_000;
+    }
+
     [Test]
     public void Быстрый_режим_действие_и_подтверждение_остановки_доступны_в_диалоге()
     {
@@ -98,11 +157,29 @@ public class DeleteDialogLayoutTests
             var view = Descendant<DeleteProgressDialogView>(_window)!;
             var fast = Descendants<CheckBox>(view).Single(control => control.IsVisible);
             fast.IsChecked = true;
-            var action = Descendants<ComboBox>(view).Single(control => control.IsVisible);
-            action.SelectedValue = CompletionAction.Sleep;
+            var action = Descendants<ListBox>(view).Single(control => control.IsVisible);
+            foreach (var choice in dialog.Completion.Choices)
+            {
+                action.SetCurrentValue(ListBox.SelectedItemProperty, choice);
+                _host.Settle();
+                Assert.That(dialog.Completion.Selected, Is.EqualTo(choice.Value));
+                Assert.That(Descendants<TextBlock>(view).Any(block => block.IsVisible && block.Text == choice.Label), Is.True);
+            }
+
+            dialog.Completion.Selected = CompletionAction.Sleep;
+            _host.Settle();
+            var selected = (ListBoxItem)action.ItemContainerGenerator.ContainerFromItem(dialog.Completion.SelectedChoice);
+            selected.IsSelected = false;
             _host.Settle();
             Assert.That(dialog.Fast, Is.True);
             Assert.That(dialog.Completion.Selected, Is.EqualTo(CompletionAction.Sleep));
+            Assert.That(action.SelectedItem, Is.EqualTo(dialog.Completion.SelectedChoice));
+            Assert.That(action.SelectedIndex, Is.EqualTo(action.Items.IndexOf(dialog.Completion.SelectedChoice)));
+            Assert.That(selected.IsSelected, Is.True);
+            action.SetCurrentValue(ListBox.SelectedIndexProperty, -1);
+            _host.Settle();
+            Assert.That(selected.IsSelected, Is.True);
+            Assert.That(action.SelectedIndex, Is.EqualTo(action.Items.IndexOf(dialog.Completion.SelectedChoice)));
             Capture("fast");
             dialog.ShowRunningForAutomation(1);
             dialog.Stop.AskCommand.Execute(null);
@@ -118,14 +195,14 @@ public class DeleteDialogLayoutTests
             _modals.RequestCancel();
             _host.Settle();
         }
+    }
 
-        void Capture(string name)
+    private void Capture(string name)
+    {
+        if (TestContext.Parameters.Get("CaptureCleanupResult", false))
         {
-            if (TestContext.Parameters.Get("CaptureCleanupResult", false))
-            {
-                var output = Directory.CreateDirectory(Path.Combine(TestContext.CurrentContext.TestDirectory, "TestResults", "delete")).FullName;
-                ViewCapture.Save(_window, Path.Combine(output, name + ".png"));
-            }
+            var output = Directory.CreateDirectory(Path.Combine(TestContext.CurrentContext.TestDirectory, "TestResults", "delete")).FullName;
+            ViewCapture.Save(_window, Path.Combine(output, name + ".png"));
         }
     }
 

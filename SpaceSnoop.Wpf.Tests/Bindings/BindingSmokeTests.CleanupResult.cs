@@ -87,6 +87,10 @@ public partial class BindingSmokeTests
             _ = modals.ShowAsync(vm);
             Settle();
             var view = Descendant<CleanupProgressDialogView>(_window)!;
+            var actions = Descendants<ListBox>(view).Single(control => control.IsVisible && control.ItemsSource == vm.Completion.Choices);
+            Assert.That(actions.SelectedItem, Is.EqualTo(vm.Completion.SelectedChoice));
+            Assert.That(Descendants<ComboBox>(view), Is.Empty);
+            SaveCleanupResultFrame(_window, $"choice-{theme}-{(int)(scale * 100)}-{testWidth}x{testHeight}-{failure}");
             VisualTestHost.Run(() => vm.StartCommand.ExecuteAsync(null));
             Settle();
             var details = Descendants<Expander>(view).Single(x => Equals(x.Header, "Что осталось"));

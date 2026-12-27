@@ -13,8 +13,7 @@
              d:DesignHeight="520"
              d:DesignWidth="640"
              Width="{DynamicResource Dialog.Width.Medium}"
-             MinHeight="260"
-             AutomationProperties.Name="{Binding Title}">
+             AutomationProperties.Name="{Binding Heading}">
 
     <UserControl.Resources>
         <ResourceDictionary>
@@ -25,7 +24,7 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <Grid Margin="22">
+    <Grid Margin="24,22,24,20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -35,26 +34,18 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0"
-                    Orientation="Horizontal">
-            <icons:VectorIcon Glyph="{x:Static icons:IconKind.Trash2}"
-                              Width="20"
-                              Height="20"
-                              VerticalAlignment="Center"
-                              Margin="0,0,10,0"
-                              Foreground="{DynamicResource State.ErrorText}" />
-            <TextBlock Text="{Binding Title}"
-                       Style="{StaticResource DialogTitle}"
-                       VerticalAlignment="Center" />
-        </StackPanel>
+        <TextBlock Text="{Binding Heading}"
+                   TextWrapping="Wrap"
+                   Style="{StaticResource DialogTitle}" />
 
-        <Grid Grid.Row="1"
-              Margin="0,10,0,0">
+        <Grid Grid.Row="1">
             <TextBlock Text="{Binding IntroText}"
+                       Margin="0,8,0,0"
                        Style="{StaticResource TextBlock.Subtle}"
                        TextWrapping="Wrap"
-                       Visibility="{Binding IsIdle, Converter={StaticResource BoolToVisibility}}" />
+                       Visibility="{Binding ShowIntro, Converter={StaticResource BoolToVisibility}}" />
             <TextBlock Text="{Binding StatusText}"
+                       Margin="0,8,0,0"
                        Style="{StaticResource TextBlock.Subtle}"
                        TextWrapping="Wrap"
                        AutomationProperties.LiveSetting="Polite"
@@ -89,9 +80,8 @@
 
         <Border Grid.Row="3"
                 Style="{StaticResource Card.Inset}"
-                Padding="6"
-                Margin="0,14,0,0"
-                MinHeight="88">
+                Padding="8"
+                Margin="0,16,0,0">
             <ItemsControl x:Name="MarkedItems"
                           ItemsSource="{Binding Items}"
                           AutomationProperties.Name="{x:Static l:Strings.Dialog_Delete_MarkedName}"
@@ -125,7 +115,7 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Grid Margin="6,3"
+                        <Grid x:Name="Row" Margin="6,3"
                               ToolTip="{Binding ToolTipText}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
@@ -135,7 +125,7 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
 
-                            <icons:VectorIcon Grid.Column="0"
+                            <icons:VectorIcon x:Name="ItemIcon" Grid.Column="0"
                                               Style="{StaticResource RowGlyph}"
                                               RenderTransformOrigin="0.5,0.5">
                                 <icons:VectorIcon.RenderTransform>
@@ -151,16 +141,17 @@
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
-                                <TextBlock Grid.Row="0"
+                                <TextBlock x:Name="ItemName" Grid.Row="0"
                                            Grid.Column="0"
                                            Text="{Binding Name}"
                                            Style="{StaticResource RowPath}" />
-                                <TextBlock Grid.Row="0"
+                                <TextBlock x:Name="Parent" Grid.Row="0"
                                            Grid.Column="1"
                                            Text="{Binding ParentPath}"
                                            Style="{StaticResource RowParent}" />
-                                <TextBlock Grid.Row="1"
+                                <TextBlock Grid.Row="2"
                                            Grid.Column="0"
                                            Grid.ColumnSpan="2"
                                            Text="{Binding ErrorSummary}"
@@ -182,13 +173,13 @@
                                     Text="{Binding DataContext.WidestSizeText, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                     Visibility="Hidden"
                                     FontSize="{DynamicResource Font.Size.Caption}" />
-                                <TextBlock Text="{Binding SizeText}"
+                                <TextBlock x:Name="Size" Text="{Binding SizeText}"
                                            HorizontalAlignment="Right"
                                            FontSize="{DynamicResource Font.Size.Caption}"
                                            Foreground="{DynamicResource Fg.Muted}" />
                             </Grid>
 
-                            <Button Grid.Column="4"
+                            <Button x:Name="Exclude" Grid.Column="4"
                                     Style="{StaticResource Button.Icon}"
                                     Command="{Binding DataContext.ExcludeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                     CommandParameter="{Binding}"
@@ -212,6 +203,26 @@
                                                   Height="12" />
                             </Button>
                         </Grid>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Items.Count, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="1">
+                                <Setter TargetName="Row" Property="Margin" Value="6,5,0,5" />
+                                <Setter TargetName="ItemIcon" Property="Width" Value="22" />
+                                <Setter TargetName="ItemIcon" Property="Height" Value="22" />
+                                <Setter TargetName="ItemIcon" Property="Margin" Value="0,0,12,0" />
+                                <Setter TargetName="ItemName" Property="Grid.ColumnSpan" Value="2" />
+                                <Setter TargetName="ItemName" Property="FontFamily" Value="{DynamicResource Font.Sans}" />
+                                <Setter TargetName="ItemName" Property="FontSize" Value="{DynamicResource Font.Size.Body}" />
+                                <Setter TargetName="ItemName" Property="FontWeight" Value="SemiBold" />
+                                <Setter TargetName="Parent" Property="Grid.Row" Value="1" />
+                                <Setter TargetName="Parent" Property="Grid.Column" Value="0" />
+                                <Setter TargetName="Parent" Property="Grid.ColumnSpan" Value="2" />
+                                <Setter TargetName="Parent" Property="Margin" Value="0,3,0,0" />
+                                <Setter TargetName="Size" Property="FontSize" Value="{DynamicResource Font.Size.Body}" />
+                                <Setter TargetName="Size" Property="Foreground" Value="{DynamicResource Fg.Primary}" />
+                                <Setter TargetName="Exclude" Property="Width" Value="30" />
+                                <Setter TargetName="Exclude" Property="Height" Value="30" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
@@ -328,47 +339,65 @@
                 <TextBlock Text="{x:Static l:Strings.Dialog_Delete_DeferredHint}" TextWrapping="Wrap" Margin="0,0,0,8"
                            Style="{StaticResource TextBlock.Subtle}"
                            Visibility="{Binding IsDeferred, Converter={StaticResource BoolToVisibility}}" />
-                <CheckBox Content="{x:Static l:Strings.Dialog_Delete_Fast}" IsChecked="{Binding Fast}"
-                          ToolTip="{x:Static l:Strings.Dialog_Delete_FastHint}" Margin="0,0,0,8"
-                          Visibility="{Binding CanAccelerate, Converter={StaticResource BoolToVisibility}}" />
-                <WrapPanel Margin="0,6,0,10">
-                    <TextBlock Text="{x:Static l:Strings.Dialog_After_Label}" VerticalAlignment="Center"
-                               Margin="0,0,10,0" Style="{StaticResource TextBlock.Subtle}" />
-                    <ComboBox ItemsSource="{Binding Completion.Choices}" DisplayMemberPath="Value"
-                              SelectedValuePath="Key" SelectedValue="{Binding Completion.Selected, Mode=TwoWay}"
-                              AutomationProperties.Name="{x:Static l:Strings.Dialog_After_Label}" />
-                </WrapPanel>
+                <Grid Margin="0,0,0,16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <CheckBox Content="{x:Static l:Strings.Dialog_Delete_Fast}" IsChecked="{Binding Fast}"
+                              ToolTip="{x:Static l:Strings.Dialog_Delete_FastHint}" VerticalAlignment="Center" Margin="0,0,16,0"
+                              Visibility="{Binding CanAccelerate, Converter={StaticResource BoolToVisibility}}" />
+                    <local:DeletionCompletionView Grid.Column="1" DataContext="{Binding Completion}">
+                        <local:DeletionCompletionView.Style>
+                            <Style TargetType="local:DeletionCompletionView">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding DataContext.CanAccelerate, RelativeSource={RelativeSource AncestorType=local:DeleteProgressDialogView}}" Value="True">
+                                        <Setter Property="HorizontalAlignment" Value="Right" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </local:DeletionCompletionView.Style>
+                    </local:DeletionCompletionView>
+                </Grid>
+                <Border Height="1" Background="{DynamicResource Border.Subtle}" Margin="0,0,0,16" />
             </StackPanel>
-            <WrapPanel Grid.Row="1" Orientation="Horizontal"
-                        HorizontalAlignment="Right"
-                        Visibility="{Binding IsIdle, Converter={StaticResource BoolToVisibility}}">
-                <Button Style="{StaticResource Button.Secondary}" Command="{Binding DeferCommand}"
-                        Content="{x:Static l:Strings.Dialog_Delete_Defer}" ToolTip="{x:Static l:Strings.Dialog_Delete_DeferHint}"
-                        Visibility="{Binding IsDeferred, Converter={StaticResource InverseBoolToVisibility}}" Margin="0,0,8,0" />
-                <Button Style="{StaticResource Button.Secondary}"
-                        Command="{Binding CloseCommand}"
-                        Content="{x:Static l:Strings.Settings_Storage_Cancel}"
-                        MinWidth="96"
-                        MinHeight="{DynamicResource Control.Height.Default}"
-                        Padding="14,6"
-                        Margin="0,0,8,0"
-                        IsCancel="True" />
-                <Button Style="{StaticResource Button.Destructive}"
-                        AutomationProperties.Name="{Binding StartButtonText}"
-                        Command="{Binding StartCommand}"
-                        MinHeight="{DynamicResource Control.Height.Default}"
-                        Padding="16,6"
-                        IsDefault="True">
+            <DockPanel Grid.Row="1" Visibility="{Binding IsIdle, Converter={StaticResource BoolToVisibility}}">
+                <Button Style="{StaticResource Button.Ghost}" Command="{Binding DeferCommand}"
+                        AutomationProperties.Name="{x:Static l:Strings.Dialog_Delete_Defer}"
+                        ToolTip="{x:Static l:Strings.Dialog_Delete_DeferHint}" Padding="8,6" Margin="0,0,8,0"
+                        Visibility="{Binding IsDeferred, Converter={StaticResource InverseBoolToVisibility}}">
                     <StackPanel Orientation="Horizontal">
-                        <icons:VectorIcon Glyph="{x:Static icons:IconKind.Trash2}"
-                                          Width="14"
-                                          Height="14"
-                                          VerticalAlignment="Center"
-                                          Margin="0,0,6,0" />
-                        <TextBlock Text="{Binding StartButtonText}" />
+                        <icons:VectorIcon Glyph="{x:Static icons:IconKind.Clock}" Width="15" Height="15"
+                                          VerticalAlignment="Center" Margin="0,0,7,0" />
+                        <TextBlock Text="{x:Static l:Strings.Dialog_Delete_Defer}" />
                     </StackPanel>
                 </Button>
-            </WrapPanel>
+                <WrapPanel HorizontalAlignment="Right">
+                    <Button Style="{StaticResource Button.Secondary}"
+                            Command="{Binding CloseCommand}"
+                            Content="{x:Static l:Strings.Settings_Storage_Cancel}"
+                            MinWidth="96"
+                            MinHeight="{DynamicResource Control.Height.Default}"
+                            Padding="14,6"
+                            Margin="0,0,8,0"
+                            IsCancel="True" />
+                    <Button Style="{StaticResource Button.Destructive}"
+                            AutomationProperties.Name="{Binding StartButtonText}"
+                            Command="{Binding StartCommand}"
+                            MinHeight="{DynamicResource Control.Height.Default}"
+                            Padding="16,6"
+                            IsDefault="True">
+                        <StackPanel Orientation="Horizontal">
+                            <icons:VectorIcon Glyph="{x:Static icons:IconKind.Trash2}"
+                                              Width="14"
+                                              Height="14"
+                                              VerticalAlignment="Center"
+                                              Margin="0,0,6,0" />
+                            <TextBlock Text="{Binding StartButtonText}" />
+                        </StackPanel>
+                    </Button>
+                </WrapPanel>
+            </DockPanel>
 
             <Grid Grid.Row="1"
                   Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">

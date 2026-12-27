@@ -97,6 +97,12 @@ public sealed partial class DeleteProgressDialogViewModel : OperationDialogViewM
 
     public override string Title => Strings.Settings_Section_Delete;
 
+    public string Heading => IsIdle && Items.Count == 1
+        ? Items[0].IsPermanent ? Strings.Dialog_Delete_ConfirmPermanent : Strings.Dialog_Delete_ConfirmRecycle
+        : Title;
+
+    public bool ShowIntro => IsIdle && Items.Count > 1;
+
     public string ActionVerb => IsMixed
         ? Strings.Dialog_Delete_VerbMixed
         : _allPermanent
@@ -278,6 +284,12 @@ public sealed partial class DeleteProgressDialogViewModel : OperationDialogViewM
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
+
+        if (e.PropertyName == nameof(IsIdle))
+        {
+            OnPropertyChanged(nameof(Heading));
+            OnPropertyChanged(nameof(ShowIntro));
+        }
 
         if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(CancelRequested))
         {
