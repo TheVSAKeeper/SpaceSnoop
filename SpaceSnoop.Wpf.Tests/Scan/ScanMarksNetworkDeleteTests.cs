@@ -227,7 +227,7 @@ public class ScanMarksNetworkDeleteTests
             Assert.That(mixedExcludeLocalDialog.StartButtonText, Is.EqualTo("Удалить безвозвратно"));
             Assert.That(mixedExcludeLocalDialog.ActionVerb, Is.EqualTo("удалены безвозвратно"));
             Assert.That(mixedExcludeLocalDialog.NetworkWarningText, Is.EqualTo("На сетевом хранилище нет корзины Windows – удаление необратимо"));
-            Assert.That(mixedExcludeLocalDialog.CancelHint, Does.Contain("после текущего объекта"));
+            Assert.That(mixedExcludeLocalDialog.CancelHint, Does.Contain("внутри папки"));
         }
 
         var permanentDialog = new DeleteProgressDialogViewModel(

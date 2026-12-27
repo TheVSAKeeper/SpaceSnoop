@@ -27,6 +27,10 @@ public sealed partial class CleanupProgressDialogViewModel : OperationDialogView
 
     public DeletionStop Stop { get; }
 
+    public string CancelCaption => Stop.CanAsk ? Strings.Overview_Stop : Strings.Dialog_Delete_CancelRequested;
+
+    public string CancelHint => Strings.Dialog_Delete_CancelHintPerm;
+
     public bool RetryRequested { get; private set; }
 
     public bool CanRetry => IsFinished && (HasErrors || Cancelled);
@@ -112,6 +116,7 @@ public sealed partial class CleanupProgressDialogViewModel : OperationDialogView
     {
         _request = request;
         Stop = new(this);
+        Stop.PropertyChanged += (_, _) => OnPropertyChanged(nameof(CancelCaption));
         _operations = operations;
         _service = service;
         _logger = logger;

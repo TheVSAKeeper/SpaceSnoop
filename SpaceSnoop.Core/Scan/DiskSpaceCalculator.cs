@@ -240,7 +240,7 @@ public class DiskSpaceCalculator(ILogger<DiskSpaceCalculator>? logger = null)
             : path;
     }
 
-    private static string ToEnumerationPath(string path)
+    internal static string ToEnumerationPath(string path)
     {
         if (!Path.IsPathFullyQualified(path)
             || path.Contains('/')

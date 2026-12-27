@@ -113,6 +113,7 @@ public sealed partial class DeleteProgressDialogViewModel
         }
 
         OnPropertyChanged(nameof(IntroText));
+        OnPropertyChanged(nameof(CanAccelerate));
         OnPropertyChanged(nameof(CancelHint));
     }
 }

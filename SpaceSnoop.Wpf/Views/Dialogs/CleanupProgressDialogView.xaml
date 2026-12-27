@@ -293,7 +293,7 @@
 
             <Grid Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}"
                   IsEnabled="{Binding CanCancelStep}">
-                <local:DeletionStopView DataContext="{Binding Stop}" />
+                <local:DeletionStopView />
             </Grid>
 
             <StackPanel Orientation="Horizontal"

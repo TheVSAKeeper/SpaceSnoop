@@ -659,6 +659,58 @@ public class DeleteDialogTests
         }
     }
 
+    [TestCase(2)]
+    [TestCase(8)]
+    public void Остановка_внутри_папки_сохраняет_необработанные_файлы(int workers)
+    {
+        using var source = new CancellationTokenSource();
+        var calls = 0;
+        var folder = Items(1, _ => true)[0].AbsolutePath;
+        for (var index = 0; index < 100; index++)
+        {
+            File.WriteAllText(Path.Join(folder, $"{index}.tmp"), "test");
+        }
+
+        var deletion = new PermanentDeletion(workers, _ =>
+        {
+            if (Interlocked.Increment(ref calls) == 30)
+            {
+                source.Cancel();
+            }
+        }, source.Token);
+        Assert.Catch<OperationCanceledException>(() => deletion.Delete(folder));
+        Assert.That(deletion.Files, Is.InRange(1, 99));
+        Assert.That(Directory.GetFiles(folder), Has.Length.EqualTo(100 - deletion.Files));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Удаление_обходит_скрытые_файлы_и_не_заходит_в_ссылки(bool fast)
+    {
+        var marked = Items(1, _ => true);
+        var path = marked[0].AbsolutePath;
+        var nested = Directory.CreateDirectory(Path.Join(path, "inner")).FullName;
+        var file = Path.Join(nested, "hidden.txt");
+        File.WriteAllText(file, "hidden");
+        File.SetAttributes(file, FileAttributes.Hidden | FileAttributes.System);
+        var outside = Directory.CreateDirectory(Path.Join(_root, "outside")).FullName;
+        var kept = Path.Join(outside, "keep.txt");
+        File.WriteAllText(kept, "safe");
+        using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+            "cmd.exe", $"/c mklink /J \"{Path.Join(nested, "link")}\" \"{outside}\"") { CreateNoWindow = true, UseShellExecute = false })!;
+        await process.WaitForExitAsync();
+        Assert.That(process.ExitCode, Is.Zero);
+
+        var dialog = Dialog(new(), marked);
+        dialog.Fast = fast;
+        await dialog.StartCommand.ExecuteAsync(null);
+
+        Assert.That(dialog.DeletedItems, Has.Count.EqualTo(1));
+        Assert.That(dialog.FileProgress, Does.Contain("1"));
+        Assert.That(Directory.Exists(path), Is.False);
+        Assert.That(File.ReadAllText(kept), Is.EqualTo("safe"));
+    }
+
     [Test]
     public async Task Ошибка_безвозвратного_удаления_сохраняет_каталог_и_предупреждает_о_частичном_результате()
     {
@@ -760,7 +812,7 @@ public class DeleteDialogTests
     [TestCase(3, false, "это 3 объекта")]
     [TestCase(25, false, "это 25 объектов")]
     [TestCase(60, false, "это 25 объектов")]
-    [TestCase(3, true, "после текущего объекта")]
+    [TestCase(3, true, "внутри папки")]
     public void Подсказка_отмены_называет_пачку_которая_бывает(int count, bool permanent, string expected)
     {
         var dialog = Dialog(new(), Items(count, static _ => false), permanent);

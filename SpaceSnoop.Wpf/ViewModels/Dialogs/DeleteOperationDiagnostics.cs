@@ -7,7 +7,6 @@ namespace SpaceSnoop.Wpf.ViewModels.Dialogs;
 
 internal sealed class DeleteOperationDiagnostics
 {
-    private readonly bool _permanent;
     private readonly int _totalItems;
     private readonly long _totalBytes;
     private readonly PerformanceMonitor _monitor;
@@ -28,14 +27,12 @@ internal sealed class DeleteOperationDiagnostics
     internal static Action<string> RecycleSingle { get; set; } = RecycleBin.DeleteSilent;
 
     public DeleteOperationDiagnostics(
-        bool permanent,
         int totalItems,
         long totalBytes,
         PerformanceMonitor monitor,
         PerformanceOperations operations,
         ShellPreferences preferences)
     {
-        _permanent = permanent;
         _totalItems = totalItems;
         _totalBytes = totalBytes;
         _monitor = monitor;
@@ -83,16 +80,31 @@ internal sealed class DeleteOperationDiagnostics
         return _preferences.ShowPerformanceHud ? Describe(operation) : null;
     }
 
-    public DeleteBatchCallbacks BuildCallbacks()
+    public DeleteBatchCallbacks BuildCallbacks(PermanentDeletion? permanent, Action beforeDelete)
     {
-        return BuildCallbacks(_permanent);
-    }
+        return new(TimedPathExists, DeleteChunk, DeleteSingle);
 
-    public DeleteBatchCallbacks BuildCallbacks(bool permanent)
-    {
-        return permanent
-            ? new(TimedPathExists, TimedDeletePermanentChunk, TimedDeletePermanent)
-            : new(TimedPathExists, TimedRecycleChunk, TimedRecycleSingle);
+        void DeleteChunk(IReadOnlyList<string> paths)
+        {
+            beforeDelete();
+            if (permanent is null)
+            {
+                MeasureDelete(RecycleChunk, paths);
+                return;
+            }
+
+            foreach (var path in paths)
+            {
+                MeasureDelete(permanent.Delete, path);
+            }
+        }
+
+        void DeleteSingle(string path)
+        {
+            beforeDelete();
+            Interlocked.Increment(ref _fallbackCalls);
+            MeasureDelete(permanent is null ? RecycleSingle : permanent.Delete, path);
+        }
     }
 
     private PerformanceOperation DescribeOperation(int processed, long freed, TimeSpan elapsed, bool includeTotals)
@@ -174,30 +186,6 @@ internal sealed class DeleteOperationDiagnostics
         }
     }
 
-    private static void DeletePermanent(string path)
-    {
-        if (Directory.Exists(path))
-        {
-            Directory.Delete(path, true);
-            return;
-        }
-
-        if (!File.Exists(path))
-        {
-            throw new FileNotFoundException(Strings.Dialog_Delete_PathNotFound, path);
-        }
-
-        File.Delete(path);
-    }
-
-    private static void DeletePermanentChunk(IReadOnlyList<string> chunk)
-    {
-        foreach (var path in chunk)
-        {
-            DeletePermanent(path);
-        }
-    }
-
     private bool TimedPathExists(string path)
     {
         var started = Stopwatch.GetTimestamp();
@@ -211,28 +199,6 @@ internal sealed class DeleteOperationDiagnostics
             Interlocked.Increment(ref _existsCalls);
             Interlocked.Add(ref _totalExistsTicks, Stopwatch.GetTimestamp() - started);
         }
-    }
-
-    private void TimedRecycleChunk(IReadOnlyList<string> paths)
-    {
-        MeasureDelete(RecycleChunk, paths);
-    }
-
-    private void TimedRecycleSingle(string path)
-    {
-        Interlocked.Increment(ref _fallbackCalls);
-        MeasureDelete(RecycleSingle, path);
-    }
-
-    private void TimedDeletePermanentChunk(IReadOnlyList<string> paths)
-    {
-        MeasureDelete(DeletePermanentChunk, paths);
-    }
-
-    private void TimedDeletePermanent(string path)
-    {
-        Interlocked.Increment(ref _fallbackCalls);
-        MeasureDelete(DeletePermanent, path);
     }
 
     private void MeasureDelete<T>(Action<T> action, T argument)

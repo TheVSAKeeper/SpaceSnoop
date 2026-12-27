@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="clr-namespace:SpaceSnoop.Wpf.Localization"
              xmlns:vm="clr-namespace:SpaceSnoop.Wpf.ViewModels.Dialogs"
+             xmlns:local="clr-namespace:SpaceSnoop.Wpf.Views.Dialogs"
              xmlns:icons="https://schemas.keepshell.dev/wpf"
              xmlns:behaviors="clr-namespace:SpaceSnoop.Wpf.Views.Behaviors"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -306,6 +307,8 @@
                 </StackPanel>
             </Grid>
 
+            <TextBlock Text="{Binding FileProgress}" Style="{StaticResource TextBlock.Subtle}"
+                       Visibility="{Binding FileProgress, Converter={StaticResource NullToVisibility}}" />
             <TextBlock Text="{Binding DiagnosticsText}"
                        AutomationProperties.Name="{x:Static l:Strings.Dialog_Delete_Diagnostics}"
                        TextWrapping="Wrap"
@@ -317,7 +320,16 @@
 
         <Grid Grid.Row="5"
               Margin="0,18,0,0">
-            <StackPanel Orientation="Horizontal"
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <StackPanel Visibility="{Binding IsIdle, Converter={StaticResource BoolToVisibility}}">
+                <CheckBox Content="{x:Static l:Strings.Dialog_Delete_Fast}" IsChecked="{Binding Fast}"
+                          ToolTip="{x:Static l:Strings.Dialog_Delete_FastHint}" Margin="0,0,0,8"
+                          Visibility="{Binding CanAccelerate, Converter={StaticResource BoolToVisibility}}" />
+            </StackPanel>
+            <StackPanel Grid.Row="1" Orientation="Horizontal"
                         HorizontalAlignment="Right"
                         Visibility="{Binding IsIdle, Converter={StaticResource BoolToVisibility}}">
                 <Button Style="{StaticResource Button.Secondary}"
@@ -345,17 +357,10 @@
                 </Button>
             </StackPanel>
 
-            <StackPanel Orientation="Horizontal"
-                        HorizontalAlignment="Right"
-                        Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
-                <Button Style="{StaticResource Button.Secondary}"
-                        Command="{Binding CancelRunCommand}"
-                        Content="{Binding CancelCaption}"
-                        ToolTip="{Binding CancelHint}"
-                        MinWidth="96"
-                        MinHeight="{DynamicResource Control.Height.Default}"
-                        Padding="14,6" />
-            </StackPanel>
+            <Grid Grid.Row="1"
+                  Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                <local:DeletionStopView />
+            </Grid>
 
             <StackPanel Orientation="Horizontal"
                         HorizontalAlignment="Right"

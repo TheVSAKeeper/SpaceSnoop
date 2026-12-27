@@ -5,11 +5,12 @@
     <Grid>
         <Button HorizontalAlignment="Right"
                 Style="{StaticResource Button.Secondary}"
-                Command="{Binding AskCommand}"
-                IsEnabled="{Binding CanAsk}"
-                Content="{x:Static l:Strings.Overview_Stop}"
-                Visibility="{Binding IsConfirming, Converter={StaticResource InverseBoolToVisibility}}" />
-        <StackPanel Visibility="{Binding IsConfirming, Converter={StaticResource BoolToVisibility}}">
+                Command="{Binding Stop.AskCommand}"
+                IsEnabled="{Binding Stop.CanAsk}"
+                ToolTip="{Binding CancelHint}"
+                Content="{Binding CancelCaption}"
+                Visibility="{Binding Stop.IsConfirming, Converter={StaticResource InverseBoolToVisibility}}" />
+        <StackPanel DataContext="{Binding Stop}" Visibility="{Binding IsConfirming, Converter={StaticResource BoolToVisibility}}">
             <TextBlock Text="{x:Static l:Strings.Dialog_Stop_Warning}"
                        TextWrapping="Wrap" Style="{StaticResource TextBlock.Subtle}"
                        AutomationProperties.LiveSetting="Assertive" />

@@ -11,6 +11,7 @@ public sealed partial class DeleteProgressDialogViewModel
         _progress = progress;
         var deletedItems = new List<SpaceBase>(Items.Count);
         DeletedItems = deletedItems;
+        _permanentDeletion = new(Fast ? 8 : 2, Stop.Wait, token);
 
         try
         {
@@ -19,6 +20,16 @@ public sealed partial class DeleteProgressDialogViewModel
         finally
         {
             await _progressPoller.StopAsync();
+            _permanentDeletion = null;
+            Stop.Continue();
+            foreach (var row in Items.Where(static item => item.State == DeleteRowState.Deleting))
+            {
+                row.State = row.IsPermanent && row.IsDirectory ? DeleteRowState.Failed : DeleteRowState.Pending;
+                if (row.State == DeleteRowState.Failed)
+                {
+                    row.Error = Strings.Dialog_Delete_Interrupted;
+                }
+            }
             _progress = null;
             ClearPulse();
         }
@@ -29,7 +40,7 @@ public sealed partial class DeleteProgressDialogViewModel
         ExcludeCommand.NotifyCanExecuteChanged();
         SelectPreviousCommand.NotifyCanExecuteChanged();
         SelectNextCommand.NotifyCanExecuteChanged();
-        _diagnostics = new(_allPermanent, Items.Count, _totalBytes, _monitor, _operations, _preferences);
+        _diagnostics = new(Items.Count, _totalBytes, _monitor, _operations, _preferences);
         _diagnostics.Start();
         _progressPoller.Start();
         _logger.DeletionStarted(_runId, Items.Count, SizeFormatter.Format(_totalBytes), _permanentCount > 0);
@@ -143,8 +154,14 @@ public sealed partial class DeleteProgressDialogViewModel
             paths[i] = Items[i].Path;
         }
 
-        var recycleCallbacks = _diagnostics.BuildCallbacks(false);
-        var permanentCallbacks = _diagnostics.BuildCallbacks(true);
+        void BeforeDelete()
+        {
+            Stop.Wait(token);
+            token.ThrowIfCancellationRequested();
+        }
+
+        var recycleCallbacks = _diagnostics.BuildCallbacks(null, BeforeDelete);
+        var permanentCallbacks = _diagnostics.BuildCallbacks(_permanentDeletion!, BeforeDelete);
         var segments = BuildSegments(recycleCallbacks, permanentCallbacks);
         var writer = new StreamWriter(logPath, true);
 

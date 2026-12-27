@@ -33,6 +33,17 @@ public sealed partial class DeleteProgressDialogViewModel : OperationDialogViewM
     private int _deleted;
     private int _failed;
     private int _processed;
+    private PermanentDeletion? _permanentDeletion;
+
+    public DeletionStop Stop { get; }
+
+    public bool CanAccelerate => Items.Any(static item => item.IsDirectory && item.IsPermanent);
+
+    [ObservableProperty]
+    private bool _fast;
+
+    [ObservableProperty]
+    private string? _fileProgress;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ExcludeCommand))]
@@ -157,6 +168,7 @@ public sealed partial class DeleteProgressDialogViewModel : OperationDialogViewM
         Action<SpaceBase>? unmark)
     {
         _basePermanent = permanent;
+        Stop = new(this);
         _monitor = monitor;
         _operations = operations;
         _preferences = preferences;
@@ -198,7 +210,7 @@ public sealed partial class DeleteProgressDialogViewModel : OperationDialogViewM
 
         Items = new(rows);
         SelectedItem = count > 0 ? Items[0] : null;
-        _diagnostics = new(_allPermanent, count, _totalBytes, monitor, operations, preferences);
+        _diagnostics = new(count, _totalBytes, monitor, operations, preferences);
 
         CountText = $"0 / {count}";
 
@@ -269,7 +281,12 @@ public sealed partial class DeleteProgressDialogViewModel : OperationDialogViewM
 
         if ((uint)snapshot.CurrentIndex < (uint)Items.Count)
         {
-            CurrentPath = Items[snapshot.CurrentIndex].Path;
+            CurrentPath = _permanentDeletion?.Current ?? Items[snapshot.CurrentIndex].Path;
+        }
+
+        if (_permanentDeletion is { Files: > 0 } deletion)
+        {
+            FileProgress = Strings.Format_Dialog_Delete_InnerProgress(deletion.Files.ToString("N0"));
         }
 
         ApplyAggregate(snapshot.Freed, snapshot.Recycled, snapshot.Completed, snapshot.Failed);
