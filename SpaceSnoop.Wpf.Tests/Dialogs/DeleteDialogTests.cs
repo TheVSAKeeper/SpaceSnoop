@@ -680,6 +680,35 @@ public class DeleteDialogTests
         Assert.That(File.Exists(file), Is.True);
     }
 
+    [Test]
+    public async Task Остановка_на_последнем_файле_снимает_выключение_даже_при_успехе()
+    {
+        var item = Items(1, _ => true).Single();
+        DeleteProgressDialogViewModel? started = null;
+        var trigger = new TriggerOnSizeRead(item.Name, item.Parent!, () => started!.Stop.AskCommand.Execute(null));
+        started = Dialog(new(), [trigger]);
+        started.Completion.Selected = CompletionAction.ShutDown;
+        trigger.Armed = true;
+        await started.StartCommand.ExecuteAsync(null);
+        Assert.That(started.DeletedItems, Has.Count.EqualTo(1));
+        Assert.That(started.Stop.IsConfirming, Is.False);
+        Assert.That(started.Completion.Take(), Is.EqualTo(CompletionAction.None));
+    }
+
+    [Test]
+    public void Потеря_доступа_при_проверке_не_считается_удалением()
+    {
+        var accessible = true;
+        var results = new List<DeleteItemResult>();
+        var callbacks = new DeleteBatchCallbacks(_ => accessible, _ => Assert.Fail(), _ => Assert.Fail(), _ =>
+        {
+            accessible = false;
+            throw new IOException();
+        });
+        DeleteBatch.Run([Paths[0]], 1, callbacks, Progress(results), default);
+        Assert.That(results.Single().Status, Is.EqualTo(DeleteItemStatus.Failed));
+    }
+
     [TestCase(CompletionAction.None)]
     [TestCase(CompletionAction.CloseDialog)]
     [TestCase(CompletionAction.CloseApplication)]

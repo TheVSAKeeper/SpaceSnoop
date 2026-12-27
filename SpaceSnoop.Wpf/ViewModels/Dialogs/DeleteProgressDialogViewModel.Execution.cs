@@ -26,7 +26,6 @@ public sealed partial class DeleteProgressDialogViewModel
         {
             await _progressPoller.StopAsync();
             _permanentDeletion = null;
-            Stop.Continue();
             foreach (var row in Items.Where(static item => item.State == DeleteRowState.Deleting))
             {
                 row.State = row.IsPermanent && row.IsDirectory ? DeleteRowState.Failed : DeleteRowState.Pending;
@@ -53,6 +52,7 @@ public sealed partial class DeleteProgressDialogViewModel
 
     protected override void OnFinished()
     {
+        Stop.Finish(Completion);
         _progressPoller.Stop();
 
         _diagnostics.Finish(_processed, _freedBytes + _recycledBytes, !Cancelled && Failure is null);
@@ -161,20 +161,21 @@ public sealed partial class DeleteProgressDialogViewModel
             paths[i] = Items[i].Path;
         }
 
-        void BeforeDelete(string path)
+        void BeforeDelete(string _)
         {
             Stop.Wait(token);
             token.ThrowIfCancellationRequested();
-            if (Deferred is { } saved)
-            {
-                DeferredDeletion.Verify(saved[path], token, Stop.Wait);
-                Stop.Wait(token);
-                token.ThrowIfCancellationRequested();
-            }
         }
 
         var recycleCallbacks = _diagnostics.BuildCallbacks(null, BeforeDelete);
         var permanentCallbacks = _diagnostics.BuildCallbacks(_permanentDeletion!, BeforeDelete);
+        if (Deferred is { } saved)
+        {
+            void Validate(string path) => DeferredDeletion.Verify(saved[path], token, Stop.Wait);
+            recycleCallbacks = recycleCallbacks with { Validate = Validate };
+            permanentCallbacks = permanentCallbacks with { Validate = Validate };
+        }
+
         var segments = BuildSegments(recycleCallbacks, permanentCallbacks);
         var writer = new StreamWriter(logPath, true);
 

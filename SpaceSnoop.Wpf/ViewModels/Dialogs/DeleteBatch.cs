@@ -6,7 +6,8 @@ namespace SpaceSnoop.Wpf.ViewModels.Dialogs;
 internal readonly record struct DeleteBatchCallbacks(
     Func<string, bool> Exists,
     Action<IReadOnlyList<string>> DeleteChunk,
-    Action<string> DeleteSingle);
+    Action<string> DeleteSingle,
+    Action<string>? Validate = null);
 
 internal readonly record struct DeleteChunkInfo(int Ordinal, int Total, int FirstIndex, int LastIndex);
 
@@ -90,13 +91,20 @@ internal static class DeleteBatch
                     {
                         progress.Starting(index);
 
-                        if (segment.Callbacks.Exists(paths[index]))
-                        {
-                            pending.Add(index);
-                        }
-                        else
+                        if (!segment.Callbacks.Exists(paths[index]))
                         {
                             progress.Result(new(index, DeleteItemStatus.Missing, null));
+                            continue;
+                        }
+
+                        try
+                        {
+                            segment.Callbacks.Validate?.Invoke(paths[index]);
+                            pending.Add(index);
+                        }
+                        catch (Exception exception) when (exception is not OperationCanceledException)
+                        {
+                            progress.Result(new(index, DeleteItemStatus.Failed, exception));
                         }
                     }
 
@@ -174,6 +182,11 @@ internal static class DeleteBatch
                 }
 
                 onResult(new(index, DeleteItemStatus.Removed, null));
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                ReportUnprocessed(paths, pending, position, callbacks, onResult);
+                throw;
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {

@@ -252,7 +252,7 @@ public sealed partial class CleanupProgressDialogViewModel : OperationDialogView
 
     protected override void OnFinished()
     {
-        Stop.Continue();
+        Stop.Finish(Completion);
         IsDetailsExpanded = HasErrorDetails;
         IncompleteText = _incompleteWalk;
         if (Cancelled && _startedTargets < _request.Targets.Count)

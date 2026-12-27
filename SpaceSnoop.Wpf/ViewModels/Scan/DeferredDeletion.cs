@@ -53,6 +53,12 @@ internal sealed class DeferredDeletion(string file)
 
     internal void Save(IReadOnlyList<DeleteRowViewModel> rows, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
+        if (Exists || rows.Count == 0 || rows.Select(row => row.Path).Distinct(StringComparer.Ordinal).Count() != rows.Count)
+        {
+            throw new IOException(Strings.Dialog_Delete_SaveFailed);
+        }
+
         var items = new List<DeferredItem>(rows.Count);
         foreach (var row in rows)
         {
@@ -147,9 +153,17 @@ internal sealed class DeferredDeletion(string file)
             writer.Write(File.GetLastWriteTimeUtc(current).Ticks);
             if (directory)
             {
-                foreach (var child in Directory.EnumerateFileSystemEntries(current).Order(StringComparer.Ordinal))
+                var children = new List<string>();
+                foreach (var child in Directory.EnumerateFileSystemEntries(current))
                 {
+                    wait?.Invoke(token);
                     token.ThrowIfCancellationRequested();
+                    children.Add(child);
+                }
+
+                children.Sort(StringComparer.Ordinal);
+                foreach (var child in children)
+                {
                     pending.Push(child);
                 }
 

@@ -50,8 +50,18 @@ public sealed partial class DeletionStop(OperationDialogViewModelBase operation)
         Continue();
     }
 
+    internal void Finish(DeletionCompletion completion)
+    {
+        if (IsConfirming)
+        {
+            completion.Selected = CompletionAction.None;
+        }
+
+        Continue();
+    }
+
     [RelayCommand]
-    internal void Continue()
+    private void Continue()
     {
         var pending = _decision;
         _decision = null;

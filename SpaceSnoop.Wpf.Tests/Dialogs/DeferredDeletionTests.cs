@@ -89,6 +89,17 @@ public class DeferredDeletionTests
     }
 
     [Test]
+    public void Дубликат_отклонён_до_сохранения_и_старый_список_не_заменяется()
+    {
+        var store = new DeferredDeletion(_store);
+        Assert.Throws<IOException>(() => store.Save([Row(true), Row(true)], default));
+        Assert.That(store.Exists, Is.False);
+        store.Save([Row(false)], default);
+        Assert.Throws<IOException>(() => store.Save([Row(true)], default));
+        Assert.That(store.Read().Single().Path, Is.EqualTo(_path));
+    }
+
+    [Test]
     public void Изменённый_список_не_загружается()
     {
         var store = new DeferredDeletion(_store);
