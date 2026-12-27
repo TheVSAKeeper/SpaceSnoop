@@ -55,8 +55,9 @@ internal sealed partial class PermanentDeletion(
         {
             if (UseSharedQueue(scan))
             {
-                var adaptive = UseAdaptiveQueue(path, scan?.TotalDirectoryCount ?? 0);
-                new DeletionQueue(this, adaptive).Run(full);
+                var directories = scan?.TotalDirectoryCount ?? 0;
+                var adaptive = UseAdaptiveQueue(path, directories);
+                new DeletionQueue(this, adaptive, scan?.TotalFileCount == 0 ? directories : 0).Run(full);
             }
             else
             {

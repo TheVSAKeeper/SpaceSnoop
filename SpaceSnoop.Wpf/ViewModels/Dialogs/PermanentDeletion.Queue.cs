@@ -1,14 +1,16 @@
 ﻿namespace SpaceSnoop.Wpf.ViewModels.Dialogs;
 
 using System.Diagnostics;
+using System.IO;
 
 internal sealed partial class PermanentDeletion
 {
-    private sealed class DeletionQueue(PermanentDeletion owner, bool adaptive)
+    private sealed class DeletionQueue(PermanentDeletion owner, bool adaptive, int filelessDirectories)
     {
         private readonly Queue<Work> _ready = new();
         private readonly QueueParallelism? _parallelism = adaptive ? new() : null;
         private int _busy;
+        private volatile int _discoveredDirectories;
         private volatile bool _finished;
 
         private int Limit => _parallelism?.Limit ?? owner.Workers;
@@ -30,7 +32,7 @@ internal sealed partial class PermanentDeletion
                     hasPrevious = true;
                     if (item.IsDirectory)
                     {
-                        Visit(new(item.Path, item.Parent));
+                        Visit(item);
                     }
                     else
                     {
@@ -97,8 +99,37 @@ internal sealed partial class PermanentDeletion
             }
         }
 
-        private void Visit(Branch branch)
+        private bool TryRemoveLeaf(Work item)
         {
+            // Когда все ожидаемые каталоги найдены, оставшиеся соседи, вероятно, пусты.
+            // Проверку выполняет сама файловая система при нерекурсивном удалении.
+            if (filelessDirectories == 0 || _discoveredDirectories != filelessDirectories
+                || item.Parent is not { } parent || Volatile.Read(ref parent.Pending) <= 1)
+            {
+                return false;
+            }
+
+            const int DirectoryNotEmpty = unchecked((int)0x80070091);
+            try
+            {
+                owner.DeleteDirectory(item.Path);
+                return true;
+            }
+            catch (IOException exception) when (exception.HResult == DirectoryNotEmpty)
+            {
+                return false;
+            }
+        }
+
+        private void Visit(Work item)
+        {
+            if (TryRemoveLeaf(item))
+            {
+                Complete(item.Parent);
+                return;
+            }
+
+            var branch = new Branch(item.Path, item.Parent);
             owner.CheckStop();
             foreach (var entry in Entries(branch.Path))
             {
@@ -129,6 +160,11 @@ internal sealed partial class PermanentDeletion
                 if (!isDirectory && _ready.Count >= Limit)
                 {
                     return false;
+                }
+
+                if (isDirectory && filelessDirectories > 0)
+                {
+                    _discoveredDirectories++;
                 }
 
                 Interlocked.Increment(ref branch.Pending);

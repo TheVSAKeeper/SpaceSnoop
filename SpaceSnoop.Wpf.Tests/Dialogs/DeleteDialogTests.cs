@@ -770,10 +770,7 @@ public class DeleteDialogTests
         var outside = Directory.CreateDirectory(Path.Join(_root, "outside")).FullName;
         var kept = Path.Join(outside, "keep.txt");
         File.WriteAllText(kept, "safe");
-        using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
-            "cmd.exe", $"/c mklink /J \"{Path.Join(nested, "link")}\" \"{outside}\"") { CreateNoWindow = true, UseShellExecute = false })!;
-        await process.WaitForExitAsync();
-        Assert.That(process.ExitCode, Is.Zero);
+        await CreateJunction(Path.Join(nested, "link"), outside);
 
         var dialog = Dialog(new(), [scan]);
         dialog.Fast = fast;
@@ -965,6 +962,61 @@ public class DeleteDialogTests
         }
 
         Assert.That(first, Is.SameAs(paused.Task));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Очередь_проверяет_новые_файлы_и_ссылки_вместо_пустых_папок(bool fast)
+    {
+        var root = Items(1, _ => true).Single().AbsolutePath;
+        var folders = Enumerable.Range(0, 32)
+            .Select(i => Directory.CreateDirectory(Path.Join(root, $"branch-{i}")).FullName)
+            .ToArray();
+        var scan = new DiskSpaceCalculator().Calculate(new DirectoryInfo(root));
+        var outside = Directory.CreateDirectory(Path.Join(_root, "outside")).FullName;
+        var kept = Path.Join(outside, "keep.txt");
+        File.WriteAllText(kept, "safe");
+        Directory.Delete(folders[^1], false);
+        await CreateJunction(folders[^1], outside);
+        foreach (var folder in folders[..^1])
+        {
+            File.WriteAllText(Path.Join(folder, "file.txt"), "test");
+        }
+
+        var deletion = new PermanentDeletion(fast, static _ => { }, default);
+        deletion.Delete(root, scan);
+
+        Assert.That(scan.TotalFileCount, Is.Zero);
+        Assert.That(deletion.Files, Is.EqualTo(folders.Length - 1));
+        Assert.That(File.ReadAllText(kept), Is.EqualTo("safe"));
+        Assert.That(Directory.Exists(root), Is.False);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Остановка_при_удалении_пустых_папок_оставляет_остальные_на_диске(bool fast)
+    {
+        using var source = new CancellationTokenSource();
+        var root = Items(1, _ => true).Single().AbsolutePath;
+        const int count = 64;
+        for (var index = 0; index < count; index++)
+        {
+            Directory.CreateDirectory(Path.Join(root, $"branch-{index}"));
+        }
+
+        var scan = new DiskSpaceCalculator().Calculate(new DirectoryInfo(root));
+        PermanentDeletion? deletion = null;
+        deletion = new(fast, _ =>
+        {
+            if (deletion!.Current is not null)
+            {
+                source.Cancel();
+            }
+        }, source.Token);
+
+        Assert.Catch<OperationCanceledException>(() => deletion.Delete(root, scan));
+        Assert.That(Directory.GetDirectories(root).Length, Is.InRange(1, count - 1));
+        Assert.That(deletion.Files, Is.Zero);
     }
 
     [TestCase(true)]
@@ -1472,6 +1524,14 @@ public class DeleteDialogTests
             dispatcher,
             logger ?? NullLogger.Instance,
             unmark);
+    }
+
+    private static async Task CreateJunction(string link, string target)
+    {
+        using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+            "cmd.exe", $"/c mklink /J \"{link}\" \"{target}\"") { CreateNoWindow = true, UseShellExecute = false })!;
+        await process.WaitForExitAsync();
+        Assert.That(process.ExitCode, Is.Zero);
     }
 
     private IReadOnlyList<SpaceBase> Items(int count, Func<int, bool> create)
