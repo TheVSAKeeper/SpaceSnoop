@@ -1,4 +1,5 @@
 ﻿using BenchmarkDotNet.Attributes;
+using BenchmarkDotNet.Jobs;
 using Perfolizer.Mathematics.OutlierDetection;
 using SpaceSnoop.Core;
 using SpaceSnoop.Core.Domain;
@@ -6,6 +7,7 @@ using SpaceSnoop.Wpf.ViewModels.Dialogs;
 
 namespace SpaceSnoop.Benchmarks;
 
+[CurrentPowerPlan]
 [MemoryDiagnoser]
 [MedianColumn, MaxColumn]
 [Outliers(OutlierMode.DontRemove)]
@@ -135,3 +137,6 @@ public class PermanentDeletionBenchmarks
         _ => throw new InvalidOperationException(),
     };
 }
+
+[AttributeUsage(AttributeTargets.Class)]
+file sealed class CurrentPowerPlanAttribute() : JobMutatorConfigBaseAttribute(Job.Default.DontEnforcePowerPlan());
