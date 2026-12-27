@@ -80,13 +80,17 @@ internal sealed class DeleteOperationDiagnostics
         return _preferences.ShowPerformanceHud ? Describe(operation) : null;
     }
 
-    public DeleteBatchCallbacks BuildCallbacks(PermanentDeletion? permanent, Action beforeDelete)
+    public DeleteBatchCallbacks BuildCallbacks(PermanentDeletion? permanent, Action<string> beforeDelete)
     {
         return new(TimedPathExists, DeleteChunk, DeleteSingle);
 
         void DeleteChunk(IReadOnlyList<string> paths)
         {
-            beforeDelete();
+            foreach (var path in paths)
+            {
+                beforeDelete(path);
+            }
+
             if (permanent is null)
             {
                 MeasureDelete(RecycleChunk, paths);
@@ -101,7 +105,7 @@ internal sealed class DeleteOperationDiagnostics
 
         void DeleteSingle(string path)
         {
-            beforeDelete();
+            beforeDelete(path);
             Interlocked.Increment(ref _fallbackCalls);
             MeasureDelete(permanent is null ? RecycleSingle : permanent.Delete, path);
         }

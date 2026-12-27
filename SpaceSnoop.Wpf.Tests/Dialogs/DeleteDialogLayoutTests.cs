@@ -88,6 +88,48 @@ public class DeleteDialogLayoutTests
     }
 
     [Test]
+    public void Быстрый_режим_действие_и_подтверждение_остановки_доступны_в_диалоге()
+    {
+        var dialog = _services.GetRequiredService<DeleteProgressDialogFactory>().Create(BuildItems(4), true);
+        _ = _modals.ShowAsync(dialog);
+        _host.Settle();
+        try
+        {
+            var view = Descendant<DeleteProgressDialogView>(_window)!;
+            var fast = Descendants<CheckBox>(view).Single(control => control.IsVisible);
+            fast.IsChecked = true;
+            var action = Descendants<ComboBox>(view).Single(control => control.IsVisible);
+            action.SelectedValue = CompletionAction.Sleep;
+            _host.Settle();
+            Assert.That(dialog.Fast, Is.True);
+            Assert.That(dialog.Completion.Selected, Is.EqualTo(CompletionAction.Sleep));
+            Capture("fast");
+            dialog.ShowRunningForAutomation(1);
+            dialog.Stop.AskCommand.Execute(null);
+            _host.Settle();
+            Assert.That(Descendants<Button>(view).Any(button => button.IsVisible && Equals(button.Command, dialog.Stop.ConfirmCommand)), Is.True);
+            Capture("stop");
+            dialog.Stop.ContinueCommand.Execute(null);
+            Assert.That(dialog.IsRunning && !dialog.CancelRequested, Is.True);
+        }
+        finally
+        {
+            dialog.IsRunning = false;
+            _modals.RequestCancel();
+            _host.Settle();
+        }
+
+        void Capture(string name)
+        {
+            if (TestContext.Parameters.Get("CaptureCleanupResult", false))
+            {
+                var output = Directory.CreateDirectory(Path.Combine(TestContext.CurrentContext.TestDirectory, "TestResults", "delete")).FullName;
+                ViewCapture.Save(_window, Path.Combine(output, name + ".png"));
+            }
+        }
+    }
+
+    [Test]
     public void Значок_идущей_строки_крутится_только_при_разрешённых_анимациях()
     {
         var dialog = _services.GetRequiredService<DeleteProgressDialogFactory>().Create(BuildItems(), false);

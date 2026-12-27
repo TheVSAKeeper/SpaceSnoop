@@ -41,8 +41,26 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <controls:ScanToolbar Grid.Row="0"
-                                  Visibility="{Binding ShowScanResult, Converter={StaticResource BoolToVisibility}, FallbackValue=Visible}" />
+            <StackPanel Grid.Row="0">
+                <controls:ScanToolbar Visibility="{Binding ShowScanResult, Converter={StaticResource BoolToVisibility}, FallbackValue=Visible}" />
+                <WrapPanel DataContext="{Binding Marks}">
+                    <Button Command="{Binding ReviewMarkedCommand}" Content="{x:Static l:Strings.Dialog_Delete_Review}"
+                            Style="{StaticResource Button.Secondary}" Margin="0,0,8,8"
+                            Visibility="{Binding ShowReview, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Command="{Binding OpenDeferredCommand}" Content="{x:Static l:Strings.Dialog_Delete_Deferred}"
+                            Style="{StaticResource Button.Secondary}" Margin="0,0,8,8"
+                            Visibility="{Binding HasDeferred, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Command="{Binding ForgetDeferredCommand}" Content="{x:Static l:Strings.Dialog_Delete_Clear}"
+                            Style="{StaticResource Button.Secondary}" Margin="0,0,8,8"
+                            Visibility="{Binding HasDeferred, Converter={StaticResource BoolToVisibility}}" />
+                    <StackPanel Orientation="Horizontal" Visibility="{Binding IsSaving, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="{x:Static l:Strings.Dialog_Delete_Saving}" Style="{StaticResource TextBlock.Subtle}"
+                                   VerticalAlignment="Center" Margin="0,0,8,8" AutomationProperties.LiveSetting="Polite" />
+                        <Button Command="{Binding SaveDeferredCancelCommand}" Content="{x:Static l:Strings.Settings_Storage_Cancel}"
+                                Style="{StaticResource Button.Secondary}" Margin="0,0,0,8" />
+                    </StackPanel>
+                </WrapPanel>
+            </StackPanel>
 
             <controls:ScanProgressPanel Grid.Row="1"
                                         DataContext="{Binding Progress}" />

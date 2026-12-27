@@ -22,6 +22,7 @@ public sealed partial class ScanMarksViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMarked))]
+    [NotifyPropertyChangedFor(nameof(ShowReview))]
     [NotifyPropertyChangedFor(nameof(DeleteHint))]
     [NotifyCanExecuteChangedFor(nameof(DeleteMarkedCommand))]
     private int _markedCount;
@@ -53,7 +54,8 @@ public sealed partial class ScanMarksViewModel : ObservableObject
         Action<ScanNodeViewModel?> setSelectedNode,
         Action clearHasResult,
         Func<bool> isScanning,
-        Action reloadDrives)
+        Action reloadDrives,
+        string? deferredFile = null)
     {
         _dialogs = dialogs;
         _deleteDialogFactory = deleteDialogFactory;
@@ -68,6 +70,14 @@ public sealed partial class ScanMarksViewModel : ObservableObject
         _clearHasResult = clearHasResult;
         _isScanning = isScanning;
         _reloadDrives = reloadDrives;
+        _deferred = new(deferredFile ?? System.IO.Path.Combine(AppStorage.DataDirectory, "deferred-deletion.dat"));
+        _operations.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(OperationPreferences.ConfirmBeforeDelete))
+            {
+                OnPropertyChanged(nameof(ShowReview));
+            }
+        };
 
         nodeFactory.MarkSnapshot = CaptureMarks;
         nodeFactory.MarksChanged += RecountMarked;
@@ -256,11 +266,16 @@ public sealed partial class ScanMarksViewModel : ObservableObject
 
     private bool CanDeleteMarked()
     {
-        return !_isScanning() && MarkedCount > 0;
+        return !_isScanning() && !IsSaving && MarkedCount > 0;
     }
 
     [RelayCommand(CanExecute = nameof(CanDeleteMarked))]
-    private async Task DeleteMarkedAsync()
+    private Task DeleteMarkedAsync()
+    {
+        return ReviewAsync(false);
+    }
+
+    private async Task ReviewAsync(bool forceReview)
     {
         var marked = ScanTreeEditor.CollectMarked(_roots);
 
@@ -289,7 +304,7 @@ public sealed partial class ScanMarksViewModel : ObservableObject
         var dialog = _deleteDialogFactory.CreatePrepared(modePermanent, rows, UnmarkFromDialog);
         _logger.DeletionRequested(marked.Count, modePermanent || dialog.ForcedByNetwork);
 
-        if (!confirm && !_operations.ConfirmBeforeDelete && !dialog.ForcedByNetwork)
+        if (!forceReview && !confirm && !_operations.ConfirmBeforeDelete && !dialog.ForcedByNetwork)
         {
             dialog.StartCommand.Execute(null);
         }
@@ -301,6 +316,12 @@ public sealed partial class ScanMarksViewModel : ObservableObject
         finally
         {
             await dialog.StopAsync();
+        }
+
+        if (dialog.DeferRequested)
+        {
+            await SaveDeferredCommand.ExecuteAsync(dialog.Items.ToArray());
+            return;
         }
 
         ApplyDeletionResult(dialog.DeletedItems);

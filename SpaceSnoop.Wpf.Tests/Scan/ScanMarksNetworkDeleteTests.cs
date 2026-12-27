@@ -74,6 +74,61 @@ public class ScanMarksNetworkDeleteTests
         }
     }
 
+    [Test]
+    public async Task Отложенный_список_после_исключения_открывается_заново_без_автозапуска()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_root, "defer")).FullName;
+        var first = Path.Combine(folder, "first");
+        var second = Path.Combine(folder, "second");
+        File.WriteAllText(first, "one");
+        File.WriteAllText(second, "two");
+        var storage = Path.Combine(_root, "saved.dat");
+        var tree = new DiskSpaceCalculator().Calculate(new DirectoryInfo(folder));
+        foreach (var file in tree.Files)
+        {
+            file.Delete();
+        }
+
+        var settings = new MemorySettings();
+        var factory = new ScanNodeFactory(new(settings), new(settings), new FakeShellLauncher());
+        var preferences = new OperationPreferences(settings) { ConfirmBeforeDelete = false, DeleteMode = DeleteMode.Permanent };
+        ObservableCollection<ScanNodeViewModel> roots = [factory.CreateRoot(tree, new(), null)];
+        DeleteProgressDialogViewModel? reopened = null;
+        var dialogs = new NoopDialogs(show: vm =>
+        {
+            var dialog = (DeleteProgressDialogViewModel)vm;
+            if (!dialog.IsDeferred)
+            {
+                dialog.ExcludeCommand.Execute(dialog.Items.Single(item => item.Path == first));
+                dialog.DeferCommand.Execute(null);
+            }
+            else
+            {
+                reopened = dialog;
+            }
+
+            return false;
+        });
+
+        ScanMarksViewModel Create() => new(
+            dialogs, _services.GetRequiredService<DeleteProgressDialogFactory>(), preferences, NullLogger.Instance,
+            factory, roots, new(), new(roots), static () => null, static _ => { }, static () => { },
+            static () => false, static () => { }, storage);
+
+        var marks = Create();
+        marks.RecountMarked();
+        Assert.That(marks.ShowReview, Is.True);
+        await marks.ReviewMarkedCommand.ExecuteAsync(null);
+        Assert.That(marks.HasMarked, Is.False);
+        roots.Clear();
+        var fresh = Create();
+        Assert.That(fresh.HasDeferred, Is.True);
+        await fresh.OpenDeferredCommand.ExecuteAsync(null);
+        Assert.That(reopened?.IsIdle, Is.True);
+        Assert.That(reopened!.Items.Single().Path, Is.EqualTo(second));
+        Assert.That(File.Exists(first) && File.Exists(second), Is.True);
+    }
+
     [TestCase(nameof(DirectorySpace.AbsolutePath))]
     [TestCase(nameof(DirectorySpace.TotalSize))]
     [TestCase(nameof(OperationPreferences.DeleteMode))]

@@ -325,6 +325,9 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <StackPanel Visibility="{Binding IsIdle, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="{x:Static l:Strings.Dialog_Delete_DeferredHint}" TextWrapping="Wrap" Margin="0,0,0,8"
+                           Style="{StaticResource TextBlock.Subtle}"
+                           Visibility="{Binding IsDeferred, Converter={StaticResource BoolToVisibility}}" />
                 <CheckBox Content="{x:Static l:Strings.Dialog_Delete_Fast}" IsChecked="{Binding Fast}"
                           ToolTip="{x:Static l:Strings.Dialog_Delete_FastHint}" Margin="0,0,0,8"
                           Visibility="{Binding CanAccelerate, Converter={StaticResource BoolToVisibility}}" />
@@ -336,9 +339,12 @@
                               AutomationProperties.Name="{x:Static l:Strings.Dialog_After_Label}" />
                 </WrapPanel>
             </StackPanel>
-            <StackPanel Grid.Row="1" Orientation="Horizontal"
+            <WrapPanel Grid.Row="1" Orientation="Horizontal"
                         HorizontalAlignment="Right"
                         Visibility="{Binding IsIdle, Converter={StaticResource BoolToVisibility}}">
+                <Button Style="{StaticResource Button.Secondary}" Command="{Binding DeferCommand}"
+                        Content="{x:Static l:Strings.Dialog_Delete_Defer}" ToolTip="{x:Static l:Strings.Dialog_Delete_DeferHint}"
+                        Visibility="{Binding IsDeferred, Converter={StaticResource InverseBoolToVisibility}}" Margin="0,0,8,0" />
                 <Button Style="{StaticResource Button.Secondary}"
                         Command="{Binding CloseCommand}"
                         Content="{x:Static l:Strings.Settings_Storage_Cancel}"
@@ -362,7 +368,7 @@
                         <TextBlock Text="{Binding StartButtonText}" />
                     </StackPanel>
                 </Button>
-            </StackPanel>
+            </WrapPanel>
 
             <Grid Grid.Row="1"
                   Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">

@@ -132,7 +132,7 @@ public sealed partial class DeleteProgressDialogViewModel
                 new(
                     start,
                     index - start,
-                    permanent ? 1 : AppDefaults.DeleteRecycleChunkSize,
+                    permanent || IsDeferred ? 1 : AppDefaults.DeleteRecycleChunkSize,
                     permanent ? permanentCallbacks : recycleCallbacks));
         }
 
@@ -155,10 +155,16 @@ public sealed partial class DeleteProgressDialogViewModel
             paths[i] = Items[i].Path;
         }
 
-        void BeforeDelete()
+        void BeforeDelete(string path)
         {
             Stop.Wait(token);
             token.ThrowIfCancellationRequested();
+            if (Deferred is { } saved)
+            {
+                DeferredDeletion.Verify(saved[path], token, Stop.Wait);
+                Stop.Wait(token);
+                token.ThrowIfCancellationRequested();
+            }
         }
 
         var recycleCallbacks = _diagnostics.BuildCallbacks(null, BeforeDelete);

@@ -204,6 +204,9 @@ internal static partial class AppLog
     [LoggerMessage(EventId = 1110, Level = LogLevel.Warning, Message = "Post-cleanup check did not confirm full cleanup")]
     public static partial void CleanupCompletionBlocked(this ILogger logger);
 
+    [LoggerMessage(EventId = 1111, Level = LogLevel.Warning, Message = "Could not read or update the deferred deletion list")]
+    public static partial void DeferredListFailed(this ILogger logger, Exception exception);
+
     [LoggerMessage(EventId = 1200, Level = LogLevel.Information, Message = "Comparison started: \"{Left}\" <-> \"{Right}\"")]
     public static partial void CompareStarted(this ILogger logger, string left, string right);
 

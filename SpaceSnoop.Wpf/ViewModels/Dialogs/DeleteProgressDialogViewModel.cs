@@ -39,6 +39,22 @@ public sealed partial class DeleteProgressDialogViewModel : OperationDialogViewM
 
     public DeletionCompletion Completion { get; } = new();
 
+    internal IReadOnlyDictionary<string, DeferredItem>? Deferred { get; set; }
+
+    public bool IsDeferred => Deferred is not null;
+
+    public bool DeferRequested { get; private set; }
+
+    [RelayCommand]
+    private void Defer()
+    {
+        if (IsIdle && !IsDeferred && Items.Count > 0)
+        {
+            DeferRequested = true;
+            CloseCommand.Execute(null);
+        }
+    }
+
     public bool CanAccelerate => Items.Any(static item => item.IsDirectory && item.IsPermanent);
 
     [ObservableProperty]
@@ -127,7 +143,7 @@ public sealed partial class DeleteProgressDialogViewModel : OperationDialogViewM
 
     public bool IsChunkStalled => IsChunkRunning && ChunkElapsedText is not null;
 
-    protected override string RunningStatus => Strings.Dialog_Delete_Running;
+    protected override string RunningStatus => IsDeferred ? Strings.Dialog_Delete_Checking : Strings.Dialog_Delete_Running;
 
     protected override bool CloseResult => _deleted > 0;
 
