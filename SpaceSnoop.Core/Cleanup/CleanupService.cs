@@ -304,19 +304,29 @@ public sealed class CleanupService(ILogger<CleanupService>? logger = null)
         List<string>? directories,
         CancellationToken token)
     {
-        foreach (var file in directory.EnumerateFiles(target.SearchPattern))
+        var combined = target.Recursive && target.SearchPattern == "*";
+        var entries = combined ? directory.EnumerateFileSystemInfos() : directory.EnumerateFiles(target.SearchPattern);
+        foreach (var entry in entries)
         {
             token.ThrowIfCancellationRequested();
 
-            if (IsReparsePoint(file) || IsFresh(file, now, target.MinimumAge))
+            if (IsReparsePoint(entry))
             {
                 continue;
             }
 
-            onFile(file);
+            if (entry is DirectoryInfo child)
+            {
+                stack.Push(child);
+                directories?.Add(child.FullName);
+            }
+            else if (entry is FileInfo file && !IsFresh(file, now, target.MinimumAge))
+            {
+                onFile(file);
+            }
         }
 
-        if (!target.Recursive)
+        if (!target.Recursive || combined)
         {
             return;
         }
@@ -494,21 +504,15 @@ public sealed class CleanupService(ILogger<CleanupService>? logger = null)
 
         try
         {
-            var attributes = File.GetAttributes(file.FullName);
-
-            if ((attributes & FileAttributes.ReparsePoint) != 0)
-            {
-                return FileCheckOutcome.Changed;
-            }
-
             var fresh = new FileInfo(file.FullName);
+            var attributes = fresh.Attributes;
 
-            if (!fresh.Exists)
+            if (attributes == (FileAttributes)(-1))
             {
                 return FileCheckOutcome.Missing;
             }
 
-            if (IsReparsePoint(fresh)
+            if ((attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0
                 || IsFresh(fresh, now, minimumAge)
                 || fresh.Length != file.Length
                 || fresh.LastWriteTimeUtc != file.LastWriteTimeUtc)
@@ -532,13 +536,12 @@ public sealed class CleanupService(ILogger<CleanupService>? logger = null)
 
     private (int Skipped, bool Cancelled) RemoveEmptyDirectories(List<string> directories, List<string> errors, CancellationToken token)
     {
-        directories.Sort(static (left, right) => right.Length.CompareTo(left.Length));
-
         var reported = 0;
         var skipped = 0;
 
-        foreach (var directory in directories)
+        for (var index = directories.Count - 1; index >= 0; index--)
         {
+            var directory = directories[index];
             if (token.IsCancellationRequested)
             {
                 return (skipped, true);

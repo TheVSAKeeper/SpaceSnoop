@@ -103,6 +103,31 @@ public class CleanupServiceTests
         }
     }
 
+    [TestCase("*", true, 3)]
+    [TestCase("*.tmp", true, 2)]
+    [TestCase("*", false, 1)]
+    public void Clean_RespectsRecursionAndMaskForHiddenFiles(string pattern, bool recursive, int expected)
+    {
+        var deep = Directory.CreateDirectory(Path.Combine(_targetDir, "nested", "deep")).FullName;
+        var hidden = Path.Combine(deep, "hidden.log");
+        WriteAged(hidden, "hidden");
+        File.SetAttributes(hidden, FileAttributes.Hidden | FileAttributes.System);
+        var target = Target() with { SearchPattern = pattern, Recursive = recursive };
+        var service = new CleanupService();
+
+        var measurement = service.Measure(target, CancellationToken.None);
+        var report = service.Clean(target, null, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(measurement.Files, Is.EqualTo(expected));
+            Assert.That(report.Deleted, Is.EqualTo(expected));
+            Assert.That(report.Skipped, Is.Zero);
+            Assert.That(File.Exists(hidden), Is.EqualTo(expected < 3));
+            Assert.That(Directory.Exists(Path.Combine(_targetDir, "nested")), Is.EqualTo(expected < 3));
+        }
+    }
+
     [Test]
     public void Clean_DirectoryHeldByFreshFileIsNotReportedAsError()
     {
