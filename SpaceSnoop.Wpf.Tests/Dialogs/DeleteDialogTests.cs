@@ -761,12 +761,12 @@ public class DeleteDialogTests
     [TestCase(false)]
     public async Task Удаление_обходит_скрытые_файлы_и_не_заходит_в_ссылки(bool fast)
     {
-        var marked = Items(1, _ => true);
-        var path = marked[0].AbsolutePath;
+        var path = Items(1, _ => true).Single().AbsolutePath;
         var nested = Directory.CreateDirectory(Path.Join(path, "inner")).FullName;
         var file = Path.Join(nested, "hidden.txt");
         File.WriteAllText(file, "hidden");
         File.SetAttributes(file, FileAttributes.Hidden | FileAttributes.System);
+        var scan = new DiskSpaceCalculator().Calculate(new DirectoryInfo(path));
         var outside = Directory.CreateDirectory(Path.Join(_root, "outside")).FullName;
         var kept = Path.Join(outside, "keep.txt");
         File.WriteAllText(kept, "safe");
@@ -775,7 +775,7 @@ public class DeleteDialogTests
         await process.WaitForExitAsync();
         Assert.That(process.ExitCode, Is.Zero);
 
-        var dialog = Dialog(new(), marked);
+        var dialog = Dialog(new(), [scan]);
         dialog.Fast = fast;
         await dialog.StartCommand.ExecuteAsync(null);
 
@@ -830,10 +830,11 @@ public class DeleteDialogTests
         Assert.That(parallelism.Limit, Is.EqualTo(12));
     }
 
-    [TestCase(0, false)]
-    [TestCase(7, false)]
-    [TestCase(8, true)]
-    public void Тип_диска_проверяется_только_при_достаточном_числе_папок(int folders, bool probeExpected)
+    [TestCase(true, 0, false)]
+    [TestCase(true, 7, false)]
+    [TestCase(true, 8, true)]
+    [TestCase(false, 8, false)]
+    public void Тип_диска_проверяется_только_для_расширения_очереди(bool fast, int folders, bool probeExpected)
     {
         var root = Items(1, _ => true).Single().AbsolutePath;
         for (var index = 0; index < folders; index++)
@@ -843,7 +844,7 @@ public class DeleteDialogTests
 
         var scan = new DiskSpaceCalculator().Calculate(new DirectoryInfo(root));
         var probes = new List<string>();
-        var deletion = new PermanentDeletion(true, static _ => { }, default, path =>
+        var deletion = new PermanentDeletion(fast, static _ => { }, default, path =>
         {
             probes.Add(path);
             return StorageKind.Rotational;
@@ -886,9 +887,13 @@ public class DeleteDialogTests
         Assert.That(deletion.Current, Is.Null);
     }
 
-    [TestCase(2, false)]
-    [TestCase(40, true)]
-    public async Task Плотность_дерева_влияет_только_на_распределение_работы(int fileCount, bool preferFiles)
+    [TestCase(false, 0, true)]
+    [TestCase(false, 2, true)]
+    [TestCase(false, 3, false)]
+    [TestCase(true, 4, true)]
+    [TestCase(true, 15, true)]
+    [TestCase(true, 16, false)]
+    public async Task Плотность_дерева_влияет_только_на_распределение_работы(bool fast, int fileCount, bool sharedQueue)
     {
         var root = Items(1, _ => true).Single().AbsolutePath;
         var directory = Directory.CreateDirectory(Path.Join(root, "inner")).FullName;
@@ -898,35 +903,38 @@ public class DeleteDialogTests
         }
 
         var scan = new DiskSpaceCalculator().Calculate(new DirectoryInfo(root));
-        Assert.That(PermanentDeletion.PreferFileParallelism(scan), Is.EqualTo(preferFiles));
+        var deletion = new PermanentDeletion(fast, static _ => { }, default);
+        Assert.That(deletion.UseSharedQueue(scan), Is.EqualTo(sharedQueue));
         var dialog = Dialog(new(), [scan]);
-        dialog.Fast = true;
+        dialog.Fast = fast;
         await dialog.StartCommand.ExecuteAsync(null);
         Assert.That(dialog.DeletedItems.Single(), Is.SameAs(scan));
         Assert.That(Directory.Exists(root), Is.False);
     }
 
-    [TestCase(true, true)]
-    [TestCase(false, true)]
-    [TestCase(true, false)]
-    [TestCase(false, false)]
-    public async Task Очередь_после_паузы_продолжается_или_возвращает_точный_остаток(bool cancel, bool adaptive)
+    [TestCase(true, true, true)]
+    [TestCase(false, true, true)]
+    [TestCase(true, true, false)]
+    [TestCase(false, true, false)]
+    [TestCase(true, false, false)]
+    [TestCase(false, false, false)]
+    public async Task Очередь_после_паузы_продолжается_или_возвращает_точный_остаток(bool cancel, bool fast, bool adaptive)
     {
         using var source = new CancellationTokenSource();
         using var resume = new ManualResetEventSlim();
         var paused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var root = Items(1, _ => true).Single().AbsolutePath;
         const int count = 120;
+        var branches = fast ? 24 : count;
         for (var i = 0; i < count; i++)
         {
-            var directory = Directory.CreateDirectory(Path.Join(root, $"branch-{i % 24}")).FullName;
+            var directory = Directory.CreateDirectory(Path.Join(root, $"branch-{i % branches}")).FullName;
             await File.WriteAllTextAsync(Path.Join(directory, $"item-{i}"), "test");
         }
 
         var scan = new DiskSpaceCalculator().Calculate(new DirectoryInfo(root));
-        Assert.That(PermanentDeletion.PreferFileParallelism(scan), Is.False);
         PermanentDeletion? deletion = null;
-        deletion = new(true, token =>
+        deletion = new(fast, token =>
         {
             if (deletion!.Files > 0)
             {
@@ -934,6 +942,7 @@ public class DeleteDialogTests
                 resume.Wait(token);
             }
         }, source.Token, _ => adaptive ? StorageKind.Rotational : StorageKind.SolidState);
+        Assert.That(deletion.UseSharedQueue(scan), Is.True);
         var run = Task.Run(() => deletion.Delete(root, scan));
         var first = await Task.WhenAny(paused.Task, run);
         if (cancel)
@@ -958,15 +967,17 @@ public class DeleteDialogTests
         Assert.That(first, Is.SameAs(paused.Task));
     }
 
-    [Test]
-    public void Новый_файл_после_завершения_обхода_остаётся_в_папке()
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Новый_файл_после_завершения_обхода_остаётся_в_папке(bool fast)
     {
         var root = Items(1, _ => true).Single().AbsolutePath;
         var folder = Directory.CreateDirectory(Path.Join(root, "nested")).FullName;
         File.WriteAllText(Path.Join(folder, "old.txt"), "old");
+        var scan = new DiskSpaceCalculator().Calculate(new DirectoryInfo(root));
         var added = Path.Join(folder, "new.txt");
         PermanentDeletion? deletion = null;
-        deletion = new(true, _ =>
+        deletion = new(fast, _ =>
         {
             if (deletion!.Files == 1)
             {
@@ -974,7 +985,7 @@ public class DeleteDialogTests
             }
         }, default);
 
-        Assert.Catch<IOException>(() => deletion.Delete(root));
+        Assert.Catch<IOException>(() => deletion.Delete(root, scan));
         Assert.That(File.ReadAllText(added), Is.EqualTo("new"));
         Assert.That(deletion.Files, Is.EqualTo(1));
     }

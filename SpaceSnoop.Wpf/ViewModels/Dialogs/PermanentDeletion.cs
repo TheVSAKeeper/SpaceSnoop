@@ -18,11 +18,20 @@ internal sealed partial class PermanentDeletion(
 
     internal string? Current => _current is { } path ? DiskSpaceCalculator.FromEnumerationPath(path) : null;
 
-    internal static bool PreferFileParallelism(DirectorySpace? scan)
+    private int Workers => fast ? FastWorkers : 2;
+
+    internal bool UseSharedQueue(DirectorySpace? scan)
     {
-        // Если в среднем на папку хватает файлов для всех потоков, сохраняем единый поток обхода.
+        if (scan is not { TotalDirectoryCount: > 0 })
+        {
+            return fast;
+        }
+
+        // С двумя потоками выигрыш от общего обхода пропадает уже при двух файлах на папку.
+        // В быстром режиме делим обход, пока файлов на папку не хватает для всех потоков.
         // Оценка влияет только на порядок работы. Пути берём заново с диска.
-        return scan is { TotalDirectoryCount: > 0 } && scan.TotalFileCount >= (scan.TotalDirectoryCount + 1L) * FastWorkers;
+        var directories = scan.TotalDirectoryCount + 1L;
+        return fast ? scan.TotalFileCount < directories * FastWorkers : scan.TotalFileCount <= directories;
     }
 
     internal void Delete(string path, DirectorySpace? scan = null)
@@ -44,14 +53,14 @@ internal sealed partial class PermanentDeletion(
 
         try
         {
-            if (fast && !PreferFileParallelism(scan))
+            if (UseSharedQueue(scan))
             {
                 var adaptive = UseAdaptiveQueue(path, scan?.TotalDirectoryCount ?? 0);
                 new DeletionQueue(this, adaptive).Run(full);
             }
             else
             {
-                DeleteInOrder(full, fast ? FastWorkers : 2);
+                DeleteInOrder(full, Workers);
             }
         }
         catch (AggregateException exception)

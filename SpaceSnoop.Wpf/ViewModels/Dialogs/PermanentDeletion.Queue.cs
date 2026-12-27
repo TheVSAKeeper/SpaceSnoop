@@ -11,12 +11,12 @@ internal sealed partial class PermanentDeletion
         private int _busy;
         private volatile bool _finished;
 
-        private int Limit => _parallelism?.Limit ?? FastWorkers;
+        private int Limit => _parallelism?.Limit ?? owner.Workers;
 
         internal void Run(string root)
         {
             _ready.Enqueue(new(root, true, null));
-            var workers = _parallelism is null ? FastWorkers : QueueParallelism.Maximum;
+            var workers = _parallelism is null ? owner.Workers : QueueParallelism.Maximum;
             Parallel.For(0, workers, _ => Consume());
         }
 

@@ -5,7 +5,7 @@ internal sealed partial class PermanentDeletion
     internal bool UseAdaptiveQueue(string path, int directories)
     {
         const int LargeTree = 2048;
-        return directories is >= FastWorkers and < LargeTree
+        return fast && directories is >= FastWorkers and < LargeTree
             && (detectMedia ?? StorageMedia.DetectIfReady)(path) == StorageKind.Rotational;
     }
 
