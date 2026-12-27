@@ -30,6 +30,11 @@ public static class StorageMedia
         return SharedProbe.Detect(path);
     }
 
+    public static StorageKind DetectIfReady(string path)
+    {
+        return SharedProbe.ProbeWithoutWaiting(path);
+    }
+
     public static int LimitParallelism(string path, int requested)
     {
         return ApplyLimit(SharedProbe.Detect(path), requested);
@@ -179,6 +184,12 @@ public static class StorageMedia
         public StorageKind Detect(string path)
         {
             return Start(path).GetAwaiter().GetResult();
+        }
+
+        public StorageKind ProbeWithoutWaiting(string path)
+        {
+            var probe = Start(path);
+            return probe.IsCompletedSuccessfully ? probe.Result : StorageKind.None;
         }
 
         public async Task<int> LimitParallelismAsync(string path, int requested, TimeSpan timeout)

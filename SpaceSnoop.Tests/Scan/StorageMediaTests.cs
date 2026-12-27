@@ -30,6 +30,8 @@ public class StorageMediaTests
 
             using (Assert.EnterMultipleScope())
             {
+                var pending = Task.Run(() => probe.ProbeWithoutWaiting(@"Z:\pending"));
+                Assert.That(await pending.WaitAsync(Ceiling), Is.EqualTo(StorageKind.None));
                 Assert.That(await first.WaitAsync(Ceiling), Is.EqualTo(8));
                 Assert.That(await probe.LimitParallelismAsync(@"z:\second", 8, timeout).WaitAsync(Ceiling), Is.EqualTo(8));
             }
@@ -44,6 +46,7 @@ public class StorageMediaTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(detected, Is.EqualTo(StorageKind.Rotational));
+            Assert.That(probe.ProbeWithoutWaiting(@"Z:\cached"), Is.EqualTo(StorageKind.Rotational));
             Assert.That(await probe.LimitParallelismAsync(@"Z:\fourth", 8, timeout).WaitAsync(Ceiling), Is.EqualTo(1));
             Assert.That(Volatile.Read(ref calls), Is.EqualTo(1));
         }
