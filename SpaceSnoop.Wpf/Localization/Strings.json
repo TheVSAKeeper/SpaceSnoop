@@ -1,5 +1,7 @@
 ﻿{
   "App.SplashStarting": "Starting {0}",
+  "Dialog.Delete.RecheckFailed": "Could not verify the path and contents. Exclude this row and check the item.",
+  "Dialog.Delete.Rechecking": "Checking remaining items…",
   "Dialog.Delete.Defer": "Save for later",
   "Dialog.Delete.DeferHint": "Save this list for the next launch. Files will be read to check for changes.",
   "Dialog.Delete.Deferred": "Saved items",

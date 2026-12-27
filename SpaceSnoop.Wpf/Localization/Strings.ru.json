@@ -1,5 +1,7 @@
 ﻿{
   "App.SplashStarting": "Запуск {0}",
+  "Dialog.Delete.RecheckFailed": "Не удалось подтвердить путь и содержимое. Исключите строку и проверьте объект.",
+  "Dialog.Delete.Rechecking": "Проверяю оставшиеся объекты…",
   "Dialog.Delete.Defer": "Отложить",
   "Dialog.Delete.DeferHint": "Сохранить список до следующего запуска. Для проверки изменений программа прочитает содержимое файлов.",
   "Dialog.Delete.Deferred": "Отложенные объекты",

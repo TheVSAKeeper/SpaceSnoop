@@ -22,6 +22,8 @@ public sealed partial class DeleteRowViewModel : ObservableObject
 
     public long SizeBytes { get; }
 
+    internal long? RecheckedSize { get; }
+
     public string SizeText { get; }
 
     public bool IsDirectory => Space is DirectorySpace;
@@ -53,9 +55,16 @@ public sealed partial class DeleteRowViewModel : ObservableObject
         IsPermanent = isPermanent || isWithoutRecycleBin;
     }
 
-    internal DeleteRowViewModel(SpaceBase space, bool isPermanent, Func<string, bool> supportsRecycleBin)
+    internal DeleteRowViewModel(SpaceBase space, bool isPermanent, Func<string, bool> supportsRecycleBin, long? measuredSize = null)
         : this(space, isPermanent)
     {
+        if (measuredSize.HasValue)
+        {
+            RecheckedSize = measuredSize;
+            SizeBytes = measuredSize.Value;
+            SizeText = SizeFormatter.Format(SizeBytes);
+        }
+
         IsWithoutRecycleBin = !supportsRecycleBin(Path);
         IsPermanent = isPermanent || IsWithoutRecycleBin;
     }

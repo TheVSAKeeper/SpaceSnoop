@@ -93,7 +93,7 @@ internal sealed class DeferredDeletion(string file)
         File.Delete(file);
     }
 
-    internal static void Verify(DeferredItem item, CancellationToken token, Action<CancellationToken> wait)
+    internal static void Verify(DeferredItem item, CancellationToken token, Action<CancellationToken>? wait = null)
     {
         if (Capture(item.Path, token, wait) != item)
         {

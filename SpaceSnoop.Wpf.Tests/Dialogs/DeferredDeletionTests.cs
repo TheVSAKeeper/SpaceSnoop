@@ -66,6 +66,12 @@ public class DeferredDeletionTests
         Assert.That(File.Exists(_path), Is.EqualTo(changed));
         Assert.That(reopened.Exists, Is.EqualTo(changed));
         Assert.That(dialog.Completion.Take(), Is.EqualTo(changed ? CompletionAction.None : CompletionAction.Sleep));
+        if (changed)
+        {
+            await dialog.RetryCommand.ExecuteAsync(null);
+            Assert.That(dialog.RetryRows!.Single().State, Is.EqualTo(DeleteRowState.Failed));
+            Assert.That(File.Exists(_path), Is.True);
+        }
     }
 
     [Test]

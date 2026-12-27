@@ -659,6 +659,27 @@ public class DeleteDialogTests
         }
     }
 
+    [Test]
+    public async Task Повторная_проверка_сохраняет_только_остаток_и_ждёт_подтверждения()
+    {
+        var items = Items(2, _ => true);
+        var file = Path.Combine(items[1].AbsolutePath, "locked.bin");
+        await File.WriteAllBytesAsync(file, new byte[17]);
+        var dialog = Dialog(new(), items);
+        await using (var held = File.OpenRead(file))
+        {
+            await dialog.StartCommand.ExecuteAsync(null);
+        }
+
+        Assert.That(dialog.CanRetry, Is.True);
+        await dialog.RetryCommand.ExecuteAsync(null);
+        var next = dialog.RetryRows!.Single();
+        Assert.That(next.Space, Is.SameAs(items[1]));
+        Assert.That(next.SizeBytes, Is.EqualTo(17));
+        Assert.That(next.State, Is.EqualTo(DeleteRowState.Pending));
+        Assert.That(File.Exists(file), Is.True);
+    }
+
     [TestCase(CompletionAction.None)]
     [TestCase(CompletionAction.CloseDialog)]
     [TestCase(CompletionAction.CloseApplication)]

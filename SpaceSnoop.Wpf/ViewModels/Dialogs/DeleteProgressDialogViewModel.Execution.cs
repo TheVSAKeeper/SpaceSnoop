@@ -7,6 +7,11 @@ public sealed partial class DeleteProgressDialogViewModel
 {
     protected override async Task ExecuteAsync(CancellationToken token)
     {
+        if (HasInvalidRows)
+        {
+            throw new InvalidOperationException(Strings.Dialog_Delete_RecheckFailed);
+        }
+
         var progress = new DeleteProgressState(Items.Count);
         _progress = progress;
         var deletedItems = new List<SpaceBase>(Items.Count);
@@ -59,6 +64,7 @@ public sealed partial class DeleteProgressDialogViewModel
         }
 
         _logger.DeletionFinished(_runId, Cancelled, _deleted, _failed, SizeFormatter.Format(_freedBytes));
+        OnPropertyChanged(nameof(CanRetry));
         Completion.Finish(this, !Cancelled && _deleted > 0 && _deleted == Items.Count);
     }
 
@@ -271,7 +277,7 @@ public sealed partial class DeleteProgressDialogViewModel
                     var row = Items[result.Index];
                     Journal(isMixed ? $"{(row.IsPermanent ? "PERMANENT" : "RECYCLE BIN")} {path}" : path);
                     completed++;
-                    var size = row.Space.TotalSize;
+                    var size = row.RecheckedSize ?? row.Space.TotalSize;
 
                     if (row.IsPermanent)
                     {

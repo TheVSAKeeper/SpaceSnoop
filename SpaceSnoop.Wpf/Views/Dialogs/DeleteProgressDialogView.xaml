@@ -375,9 +375,14 @@
                 <local:DeletionStopView />
             </Grid>
 
-            <StackPanel Orientation="Horizontal"
-                        HorizontalAlignment="Right"
-                        Visibility="{Binding IsFinished, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+            <WrapPanel Orientation="Horizontal"
+                       HorizontalAlignment="Right"
+                       Visibility="{Binding IsFinished, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                <TextBlock Text="{x:Static l:Strings.Dialog_Delete_Rechecking}" VerticalAlignment="Center" Margin="0,0,8,0"
+                           Visibility="{Binding RetryCommand.IsRunning, Converter={StaticResource BoolToVisibility}}" />
+                <Button Style="{StaticResource Button.Secondary}" Margin="0,0,8,0"
+                        Command="{Binding RetryCommand}" Content="{x:Static l:Strings.Dialog_Cleanup_Retry}"
+                        Visibility="{Binding CanRetry, Converter={StaticResource BoolToVisibility}}" />
                 <Button Style="{StaticResource Button.Secondary}"
                         Command="{Binding CloseCommand}"
                         Content="{x:Static l:Strings.TitleBar_CloseTip}"
@@ -385,7 +390,7 @@
                         MinHeight="{DynamicResource Control.Height.Default}"
                         Padding="16,6"
                         IsDefault="True" />
-            </StackPanel>
+            </WrapPanel>
         </Grid>
     </Grid>
 </UserControl>

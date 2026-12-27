@@ -309,22 +309,43 @@ public sealed partial class ScanMarksViewModel : ObservableObject
             dialog.StartCommand.Execute(null);
         }
 
-        try
-        {
-            await _dialogs.ShowAsync(dialog);
-        }
-        finally
-        {
-            await dialog.StopAsync();
-        }
+        var (last, deleted) = await ShowDeletionAsync(dialog, modePermanent, UnmarkFromDialog);
+        ApplyDeletionResult(deleted);
 
-        if (dialog.DeferRequested)
+        if (last.DeferRequested)
         {
-            await SaveDeferredCommand.ExecuteAsync(dialog.Items.ToArray());
+            await SaveDeferredCommand.ExecuteAsync(last.Items.ToArray());
             return;
         }
 
-        ApplyDeletionResult(dialog.DeletedItems);
-        dialog.Completion.Apply(_dialogs, _logger);
+        last.Completion.Apply(_dialogs, _logger);
+    }
+
+    private async Task<(DeleteProgressDialogViewModel Last, List<SpaceBase> Deleted)> ShowDeletionAsync(
+        DeleteProgressDialogViewModel dialog, bool permanent, Action<SpaceBase> unmark)
+    {
+        var deleted = new List<SpaceBase>();
+        while (true)
+        {
+            try
+            {
+                await _dialogs.ShowAsync(dialog);
+            }
+            finally
+            {
+                dialog.RetryCommand.Cancel();
+                await dialog.StopAsync();
+            }
+
+            deleted.AddRange(dialog.DeletedItems);
+            if (dialog.RetryRows is not { Length: > 0 } rows)
+            {
+                return (dialog, deleted);
+            }
+
+            var next = _deleteDialogFactory.CreatePrepared(permanent, rows, unmark);
+            next.Deferred = dialog.Deferred;
+            dialog = next;
+        }
     }
 }

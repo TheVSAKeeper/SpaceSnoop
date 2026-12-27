@@ -79,28 +79,20 @@ public sealed partial class ScanMarksViewModel
             return;
         }
 
-        var dialog = _deleteDialogFactory.CreatePrepared(mode == DeleteMode.Permanent, rows, static _ => { });
+        var dialog = _deleteDialogFactory.CreatePrepared(mode == DeleteMode.Permanent, rows, UnmarkFromDialog);
         dialog.Deferred = saved.ToDictionary(item => item.Path, StringComparer.Ordinal);
-        try
-        {
-            await _dialogs.ShowAsync(dialog);
-        }
-        finally
-        {
-            await dialog.StopAsync();
-        }
-
-        if (dialog.DeletedItems.Count == 0)
+        var (last, removed) = await ShowDeletionAsync(dialog, mode == DeleteMode.Permanent, UnmarkFromDialog);
+        if (removed.Count == 0)
         {
             return;
         }
 
         var roots = _roots.Select(root => root.Space).OfType<SpaceBase>().ToArray();
         var deleted = new List<SpaceBase>();
-        foreach (var item in dialog.DeletedItems)
+        foreach (var path in removed.Select(item => item.AbsolutePath))
         {
-            var match = ScanLookup.Find(roots, item.AbsolutePath);
-            if (match is not null && match.AbsolutePath == item.AbsolutePath)
+            var match = ScanLookup.Find(roots, path);
+            if (match is not null && match.AbsolutePath == path)
             {
                 deleted.Add(match);
             }
@@ -114,7 +106,7 @@ public sealed partial class ScanMarksViewModel
 
         try
         {
-            await Task.Run(() => _deferred.RemoveDeleted(saved, dialog.DeletedItems));
+            await Task.Run(() => _deferred.RemoveDeleted(saved, removed));
             OnPropertyChanged(nameof(HasDeferred));
         }
         catch (Exception exception)
@@ -123,7 +115,7 @@ public sealed partial class ScanMarksViewModel
             return;
         }
 
-        dialog.Completion.Apply(_dialogs, _logger);
+        last.Completion.Apply(_dialogs, _logger);
     }
 
     [RelayCommand]

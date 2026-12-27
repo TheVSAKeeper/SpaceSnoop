@@ -48,7 +48,7 @@ public sealed partial class DeleteProgressDialogViewModel : OperationDialogViewM
     [RelayCommand]
     private void Defer()
     {
-        if (IsIdle && !IsDeferred && Items.Count > 0)
+        if (CanStart() && !IsDeferred)
         {
             DeferRequested = true;
             CloseCommand.Execute(null);
@@ -56,6 +56,8 @@ public sealed partial class DeleteProgressDialogViewModel : OperationDialogViewM
     }
 
     public bool CanAccelerate => Items.Any(static item => item.IsDirectory && item.IsPermanent);
+
+    private bool HasInvalidRows => Items.Any(static row => row.State == DeleteRowState.Failed);
 
     [ObservableProperty]
     private bool _fast;
@@ -270,7 +272,7 @@ public sealed partial class DeleteProgressDialogViewModel : OperationDialogViewM
 
     protected override bool CanStart()
     {
-        return base.CanStart() && Items.Count > 0;
+        return base.CanStart() && Items.Count > 0 && !HasInvalidRows;
     }
 
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
