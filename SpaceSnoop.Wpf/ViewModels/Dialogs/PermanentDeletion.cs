@@ -3,8 +3,9 @@ using System.IO.Enumeration;
 
 namespace SpaceSnoop.Wpf.ViewModels.Dialogs;
 
-internal sealed class PermanentDeletion(int workers, Action<CancellationToken> wait, CancellationToken token)
+internal sealed partial class PermanentDeletion(bool fast, Action<CancellationToken> wait, CancellationToken token)
 {
+    private const int FastWorkers = 8;
     private static readonly EnumerationOptions Options = new() { AttributesToSkip = 0, IgnoreInaccessible = false };
     private int _files;
     private volatile string? _current;
@@ -13,7 +14,14 @@ internal sealed class PermanentDeletion(int workers, Action<CancellationToken> w
 
     internal string? Current => _current is { } path ? DiskSpaceCalculator.FromEnumerationPath(path) : null;
 
-    internal void Delete(string path)
+    internal static bool PreferFileParallelism(DirectorySpace? scan)
+    {
+        // Если в среднем на папку хватает файлов для всех потоков, сохраняем единый поток обхода.
+        // Оценка влияет только на порядок работы. Пути берём заново с диска.
+        return scan is { TotalDirectoryCount: > 0 } && scan.TotalFileCount >= (scan.TotalDirectoryCount + 1L) * FastWorkers;
+    }
+
+    internal void Delete(string path, DirectorySpace? scan = null)
     {
         CheckStop();
         if (!Path.IsPathFullyQualified(path) || Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(path))) is null)
@@ -30,24 +38,34 @@ internal sealed class PermanentDeletion(int workers, Action<CancellationToken> w
             return;
         }
 
-        var directories = new Stack<string>();
-        var files = Enumerate(full, directories);
         try
         {
-            Parallel.ForEach(files, new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = workers }, DeleteFile);
+            if (fast && !PreferFileParallelism(scan))
+            {
+                new DeletionQueue(this).Run(full);
+            }
+            else
+            {
+                DeleteInOrder(full, fast ? FastWorkers : 2);
+            }
         }
         catch (AggregateException exception)
         {
             throw exception.Flatten().InnerExceptions[0];
         }
 
+        _current = null;
+    }
+
+    private void DeleteInOrder(string root, int workers)
+    {
+        var directories = new Stack<string>();
+        var files = Enumerate(root, directories);
+        Parallel.ForEach(files, new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = workers }, DeleteFile);
         while (directories.TryPop(out var directory))
         {
-            CheckStop();
-            Directory.Delete(directory, false);
+            DeleteDirectory(directory);
         }
-
-        _current = null;
     }
 
     private IEnumerable<string> Enumerate(string root, Stack<string> directories)
@@ -58,14 +76,7 @@ internal sealed class PermanentDeletion(int workers, Action<CancellationToken> w
         {
             CheckStop();
             directories.Push(directory);
-            if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
-            {
-                continue;
-            }
-
-            var entries = new FileSystemEnumerable<(string Path, bool IsDirectory)>(
-                directory, static (ref FileSystemEntry entry) => (entry.ToFullPath(), entry.IsDirectory), Options);
-            foreach (var entry in entries)
+            foreach (var entry in Entries(directory))
             {
                 token.ThrowIfCancellationRequested();
                 if (entry.IsDirectory)
@@ -78,6 +89,24 @@ internal sealed class PermanentDeletion(int workers, Action<CancellationToken> w
                 }
             }
         }
+    }
+
+    private static IEnumerable<(string Path, bool IsDirectory)> Entries(string directory)
+    {
+        if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+        {
+            return [];
+        }
+
+        return new FileSystemEnumerable<(string Path, bool IsDirectory)>(
+            directory, static (ref FileSystemEntry entry) => (entry.ToFullPath(), entry.IsDirectory), Options);
+    }
+
+    private void DeleteDirectory(string path)
+    {
+        CheckStop();
+        Directory.Delete(path, false);
+        _current = path;
     }
 
     private void DeleteFile(string path)

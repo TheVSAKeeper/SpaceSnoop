@@ -16,7 +16,7 @@ public sealed partial class DeleteProgressDialogViewModel
         _progress = progress;
         var deletedItems = new List<SpaceBase>(Items.Count);
         DeletedItems = deletedItems;
-        _permanentDeletion = new(Fast ? 8 : 2, Stop.Wait, token);
+        _permanentDeletion = new(Fast, Stop.Wait, token);
 
         try
         {
@@ -167,8 +167,9 @@ public sealed partial class DeleteProgressDialogViewModel
             token.ThrowIfCancellationRequested();
         }
 
+        DirectorySpace? currentDirectory = null;
         var recycleCallbacks = _diagnostics.BuildCallbacks(null, BeforeDelete);
-        var permanentCallbacks = _diagnostics.BuildCallbacks(_permanentDeletion!, BeforeDelete);
+        var permanentCallbacks = _diagnostics.BuildCallbacks(path => _permanentDeletion!.Delete(path, currentDirectory), BeforeDelete);
         if (Deferred is { } saved)
         {
             void Validate(string path) => DeferredDeletion.Verify(saved[path], token, Stop.Wait);
@@ -244,6 +245,7 @@ public sealed partial class DeleteProgressDialogViewModel
 
         void OnStarting(int index)
         {
+            currentDirectory = Items[index].Space as DirectorySpace;
             progress.Report(new(index, DeleteRowState.Deleting, null, freed, recycled, completed, failed));
         }
 

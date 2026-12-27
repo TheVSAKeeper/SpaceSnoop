@@ -733,9 +733,9 @@ public class DeleteDialogTests
         Assert.That(partial.Completion.Take(), Is.EqualTo(CompletionAction.None));
     }
 
-    [TestCase(2)]
-    [TestCase(8)]
-    public void Остановка_внутри_папки_сохраняет_необработанные_файлы(int workers)
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Остановка_внутри_папки_сохраняет_необработанные_файлы(bool fast)
     {
         using var source = new CancellationTokenSource();
         var calls = 0;
@@ -745,7 +745,7 @@ public class DeleteDialogTests
             File.WriteAllText(Path.Join(folder, $"{index}.tmp"), "test");
         }
 
-        var deletion = new PermanentDeletion(workers, _ =>
+        var deletion = new PermanentDeletion(fast, _ =>
         {
             if (Interlocked.Increment(ref calls) == 30)
             {
@@ -785,14 +785,155 @@ public class DeleteDialogTests
         Assert.That(File.ReadAllText(kept), Is.EqualTo("safe"));
     }
 
+    [TestCase(0, 0)]
+    [TestCase(48, 0)]
+    [TestCase(32, 2)]
+    [TestCase(1, 200)]
+    public void Общая_очередь_дожидается_потомков_и_закрытия_обхода(int branches, int perBranch)
+    {
+        var root = Items(1, _ => true).Single().AbsolutePath;
+        var count = 0;
+        for (var index = 0; index < branches; index++)
+        {
+            var folder = Directory.CreateDirectory(Path.Join(root, $"branch-{index}", "nested")).FullName;
+            if (perBranch > 0)
+            {
+                File.WriteAllText(Path.Join(root, $"root-{index}"), "root");
+                count++;
+            }
+
+            for (var file = 0; file < perBranch; file++)
+            {
+                File.WriteAllText(Path.Join(folder, $"file-{file}"), "child");
+                count++;
+            }
+        }
+
+        var deletion = new PermanentDeletion(true, static _ => { }, default);
+        deletion.Delete(root);
+        Assert.That(deletion.Files, Is.EqualTo(count));
+        Assert.That(Directory.Exists(root), Is.False);
+        Assert.That(deletion.Current, Is.Null);
+    }
+
+    [TestCase(2, false)]
+    [TestCase(40, true)]
+    public async Task Плотность_дерева_влияет_только_на_распределение_работы(int fileCount, bool preferFiles)
+    {
+        var root = Items(1, _ => true).Single().AbsolutePath;
+        var directory = Directory.CreateDirectory(Path.Join(root, "inner")).FullName;
+        for (var i = 0; i < fileCount; i++)
+        {
+            await File.WriteAllTextAsync(Path.Join(directory, $"item-{i}"), "test");
+        }
+
+        var scan = new DiskSpaceCalculator().Calculate(new DirectoryInfo(root));
+        Assert.That(PermanentDeletion.PreferFileParallelism(scan), Is.EqualTo(preferFiles));
+        var dialog = Dialog(new(), [scan]);
+        dialog.Fast = true;
+        await dialog.StartCommand.ExecuteAsync(null);
+        Assert.That(dialog.DeletedItems.Single(), Is.SameAs(scan));
+        Assert.That(Directory.Exists(root), Is.False);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Очередь_после_паузы_продолжается_или_возвращает_точный_остаток(bool cancel)
+    {
+        using var source = new CancellationTokenSource();
+        using var resume = new ManualResetEventSlim();
+        var paused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var root = Items(1, _ => true).Single().AbsolutePath;
+        const int count = 120;
+        for (var i = 0; i < count; i++)
+        {
+            var directory = Directory.CreateDirectory(Path.Join(root, $"branch-{i % 12}")).FullName;
+            await File.WriteAllTextAsync(Path.Join(directory, $"item-{i}"), "test");
+        }
+
+        PermanentDeletion? deletion = null;
+        deletion = new(true, token =>
+        {
+            if (deletion!.Files > 0)
+            {
+                paused.TrySetResult();
+                resume.Wait(token);
+            }
+        }, source.Token);
+        var run = Task.Run(() => deletion.Delete(root));
+        var first = await Task.WhenAny(paused.Task, run);
+        if (cancel)
+        {
+            await source.CancelAsync();
+        }
+
+        resume.Set();
+        if (cancel)
+        {
+            await Assert.CatchAsync<OperationCanceledException>(() => run);
+            Assert.That(deletion.Files, Is.InRange(1, count - 1));
+            Assert.That(Directory.GetFiles(root, "*", SearchOption.AllDirectories), Has.Length.EqualTo(count - deletion.Files));
+        }
+        else
+        {
+            await run;
+            Assert.That(deletion.Files, Is.EqualTo(count));
+            Assert.That(Directory.Exists(root), Is.False);
+        }
+
+        Assert.That(first, Is.SameAs(paused.Task));
+    }
+
     [Test]
-    public async Task Ошибка_безвозвратного_удаления_сохраняет_каталог_и_предупреждает_о_частичном_результате()
+    public void Новый_файл_после_завершения_обхода_остаётся_в_папке()
+    {
+        var root = Items(1, _ => true).Single().AbsolutePath;
+        var folder = Directory.CreateDirectory(Path.Join(root, "nested")).FullName;
+        File.WriteAllText(Path.Join(folder, "old.txt"), "old");
+        var added = Path.Join(folder, "new.txt");
+        PermanentDeletion? deletion = null;
+        deletion = new(true, _ =>
+        {
+            if (deletion!.Files == 1)
+            {
+                File.WriteAllText(added, "new");
+            }
+        }, default);
+
+        Assert.Catch<IOException>(() => deletion.Delete(root));
+        Assert.That(File.ReadAllText(added), Is.EqualTo("new"));
+        Assert.That(deletion.Files, Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task Ошибка_ветки_оставляет_корень_и_не_мешает_следующему_объекту()
+    {
+        var items = Items(2, _ => true);
+        var locked = Path.Join(Directory.CreateDirectory(Path.Join(items[0].AbsolutePath, "locked")).FullName, "keep.txt");
+        await using var held = File.Create(locked);
+        Directory.CreateDirectory(Path.Join(items[1].AbsolutePath, "empty"));
+        var dialog = Dialog(new(), items);
+        dialog.Fast = true;
+        dialog.Completion.Selected = CompletionAction.ShutDown;
+        await dialog.StartCommand.ExecuteAsync(null);
+
+        Assert.That(File.Exists(locked), Is.True);
+        Assert.That(dialog.Items[0].State, Is.EqualTo(DeleteRowState.Failed));
+        Assert.That(Directory.Exists(items[1].AbsolutePath), Is.False);
+        Assert.That(dialog.DeletedItems.Single(), Is.SameAs(items[1]));
+        Assert.That(dialog.Completion.Take(), Is.EqualTo(CompletionAction.None));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Ошибка_безвозвратного_удаления_сохраняет_каталог_и_предупреждает_о_частичном_результате(bool fast)
     {
         var items = Items(1, _ => true);
         var file = Path.Combine(items[0].AbsolutePath, "locked.txt");
         await File.WriteAllTextAsync(file, "данные");
         using var holder = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
         var dialog = Dialog(new(), items);
+        dialog.Fast = fast;
 
         await dialog.StartCommand.ExecuteAsync(null);
 
