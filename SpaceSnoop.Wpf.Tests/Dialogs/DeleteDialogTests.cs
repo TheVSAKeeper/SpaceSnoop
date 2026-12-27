@@ -764,12 +764,12 @@ public class DeleteDialogTests
         var path = Items(1, _ => true).Single().AbsolutePath;
         var nested = Directory.CreateDirectory(Path.Join(path, "inner")).FullName;
         var file = Path.Join(nested, "hidden.txt");
-        File.WriteAllText(file, "hidden");
+        await File.WriteAllTextAsync(file, "hidden");
         File.SetAttributes(file, FileAttributes.Hidden | FileAttributes.System);
         var scan = new DiskSpaceCalculator().Calculate(new DirectoryInfo(path));
         var outside = Directory.CreateDirectory(Path.Join(_root, "outside")).FullName;
         var kept = Path.Join(outside, "keep.txt");
-        File.WriteAllText(kept, "safe");
+        await File.WriteAllTextAsync(kept, "safe");
         await CreateJunction(Path.Join(nested, "link"), outside);
 
         var dialog = Dialog(new(), [scan]);
@@ -779,7 +779,7 @@ public class DeleteDialogTests
         Assert.That(dialog.DeletedItems, Has.Count.EqualTo(1));
         Assert.That(dialog.FileProgress, Does.Contain("1"));
         Assert.That(Directory.Exists(path), Is.False);
-        Assert.That(File.ReadAllText(kept), Is.EqualTo("safe"));
+        Assert.That(await File.ReadAllTextAsync(kept), Is.EqualTo("safe"));
     }
 
     [TestCase(StorageKind.Rotational, 7, false)]
@@ -975,12 +975,12 @@ public class DeleteDialogTests
         var scan = new DiskSpaceCalculator().Calculate(new DirectoryInfo(root));
         var outside = Directory.CreateDirectory(Path.Join(_root, "outside")).FullName;
         var kept = Path.Join(outside, "keep.txt");
-        File.WriteAllText(kept, "safe");
+        await File.WriteAllTextAsync(kept, "safe");
         Directory.Delete(folders[^1], false);
         await CreateJunction(folders[^1], outside);
         foreach (var folder in folders[..^1])
         {
-            File.WriteAllText(Path.Join(folder, "file.txt"), "test");
+            await File.WriteAllTextAsync(Path.Join(folder, "file.txt"), "test");
         }
 
         var deletion = new PermanentDeletion(fast, static _ => { }, default);
@@ -988,7 +988,7 @@ public class DeleteDialogTests
 
         Assert.That(scan.TotalFileCount, Is.Zero);
         Assert.That(deletion.Files, Is.EqualTo(folders.Length - 1));
-        Assert.That(File.ReadAllText(kept), Is.EqualTo("safe"));
+        Assert.That(await File.ReadAllTextAsync(kept), Is.EqualTo("safe"));
         Assert.That(Directory.Exists(root), Is.False);
     }
 
