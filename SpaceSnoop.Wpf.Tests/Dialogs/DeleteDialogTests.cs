@@ -1529,7 +1529,8 @@ public class DeleteDialogTests
     private static async Task CreateJunction(string link, string target)
     {
         using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
-            "cmd.exe", $"/c mklink /J \"{link}\" \"{target}\"") { CreateNoWindow = true, UseShellExecute = false })!;
+            "cmd.exe", $"/c mklink /J \"{link}\" \"{target}\"")
+        { CreateNoWindow = true, UseShellExecute = false })!;
         await process.WaitForExitAsync();
         Assert.That(process.ExitCode, Is.Zero);
     }
