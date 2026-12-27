@@ -3,7 +3,11 @@ using System.IO.Enumeration;
 
 namespace SpaceSnoop.Wpf.ViewModels.Dialogs;
 
-internal sealed partial class PermanentDeletion(bool fast, Action<CancellationToken> wait, CancellationToken token)
+internal sealed partial class PermanentDeletion(
+    bool fast,
+    Action<CancellationToken> wait,
+    CancellationToken token,
+    Func<string, StorageKind>? detectMedia = null)
 {
     private const int FastWorkers = 8;
     private static readonly EnumerationOptions Options = new() { AttributesToSkip = 0, IgnoreInaccessible = false };
@@ -42,7 +46,8 @@ internal sealed partial class PermanentDeletion(bool fast, Action<CancellationTo
         {
             if (fast && !PreferFileParallelism(scan))
             {
-                new DeletionQueue(this).Run(full);
+                var adaptive = UseAdaptiveQueue(path, scan?.TotalDirectoryCount ?? 0);
+                new DeletionQueue(this, adaptive).Run(full);
             }
             else
             {
@@ -112,6 +117,11 @@ internal sealed partial class PermanentDeletion(bool fast, Action<CancellationTo
     private void DeleteFile(string path)
     {
         CheckStop();
+        RemoveFile(path);
+    }
+
+    private void RemoveFile(string path)
+    {
         File.Delete(path);
         _current = path;
         Interlocked.Increment(ref _files);

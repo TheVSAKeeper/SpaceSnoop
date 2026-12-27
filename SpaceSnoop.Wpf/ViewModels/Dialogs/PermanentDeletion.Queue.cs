@@ -1,31 +1,40 @@
 ﻿namespace SpaceSnoop.Wpf.ViewModels.Dialogs;
 
+using System.Diagnostics;
+
 internal sealed partial class PermanentDeletion
 {
-    private sealed class DeletionQueue(PermanentDeletion owner)
+    private sealed class DeletionQueue(PermanentDeletion owner, bool adaptive)
     {
         private readonly Queue<Work> _ready = new();
+        private readonly QueueParallelism? _parallelism = adaptive ? new() : null;
+        private int _busy;
         private volatile bool _finished;
+
+        private int Limit => _parallelism?.Limit ?? FastWorkers;
 
         internal void Run(string root)
         {
             _ready.Enqueue(new(root, true, null));
-            Parallel.For(0, FastWorkers, _ => Consume());
+            var workers = _parallelism is null ? FastWorkers : QueueParallelism.Maximum;
+            Parallel.For(0, workers, _ => Consume());
         }
 
         private void Consume()
         {
             try
             {
-                while (TryTake(out var item))
+                var hasPrevious = false;
+                while (TryTake(hasPrevious, out var item))
                 {
+                    hasPrevious = true;
                     if (item.IsDirectory)
                     {
                         Visit(new(item.Path, item.Parent));
                     }
                     else
                     {
-                        owner.DeleteFile(item.Path);
+                        DeleteFile(item.Path);
                         Complete(item.Parent);
                     }
                 }
@@ -37,17 +46,54 @@ internal sealed partial class PermanentDeletion
             }
         }
 
-        private bool TryTake(out Work item)
+        private bool TryTake(bool hasPrevious, out Work item)
         {
             lock (_ready)
             {
-                while (!_finished && _ready.Count == 0)
+                if (hasPrevious)
+                {
+                    _busy--;
+                }
+
+                if (_parallelism?.TryRecover(owner.Files) == true)
+                {
+                    Monitor.PulseAll(_ready);
+                }
+
+                while (!_finished && (_ready.Count == 0 || _busy >= Limit))
                 {
                     Monitor.Wait(_ready);
                 }
 
-                item = _finished ? default : _ready.Dequeue();
-                return !_finished;
+                if (_finished)
+                {
+                    item = default;
+                    return false;
+                }
+
+                _busy++;
+                item = _ready.Dequeue();
+                return true;
+            }
+        }
+
+        private void DeleteFile(string path)
+        {
+            if (_parallelism is null)
+            {
+                owner.DeleteFile(path);
+                return;
+            }
+
+            owner.CheckStop();
+            var start = Stopwatch.GetTimestamp();
+            owner.RemoveFile(path);
+            if (Stopwatch.GetElapsedTime(start) >= QueueParallelism.SlowDelete)
+            {
+                lock (_ready)
+                {
+                    _parallelism.ReportDelay(owner.Files);
+                }
             }
         }
 
@@ -68,7 +114,7 @@ internal sealed partial class PermanentDeletion
 
                 if (!TryShare(branch, entry.Path, entry.IsDirectory))
                 {
-                    owner.DeleteFile(entry.Path);
+                    DeleteFile(entry.Path);
                 }
             }
 
@@ -80,14 +126,22 @@ internal sealed partial class PermanentDeletion
             lock (_ready)
             {
                 // Когда работы хватает всем, удаляем файл на месте. Большая папка не заполняет очередь путями файлов.
-                if (!isDirectory && _ready.Count >= FastWorkers)
+                if (!isDirectory && _ready.Count >= Limit)
                 {
                     return false;
                 }
 
                 Interlocked.Increment(ref branch.Pending);
                 _ready.Enqueue(new(path, isDirectory, branch));
-                Monitor.Pulse(_ready);
+                if (isDirectory && _parallelism?.TryExpand(_ready.Count) == true)
+                {
+                    Monitor.PulseAll(_ready);
+                }
+                else
+                {
+                    Monitor.Pulse(_ready);
+                }
+
                 return true;
             }
         }

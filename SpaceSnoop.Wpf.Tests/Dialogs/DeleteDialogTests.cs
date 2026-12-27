@@ -785,10 +785,80 @@ public class DeleteDialogTests
         Assert.That(File.ReadAllText(kept), Is.EqualTo("safe"));
     }
 
+    [TestCase(StorageKind.Rotational, 7, false)]
+    [TestCase(StorageKind.Rotational, 8, true)]
+    [TestCase(StorageKind.Rotational, 2047, true)]
+    [TestCase(StorageKind.Rotational, 2048, false)]
+    [TestCase(StorageKind.SolidState, 1056, false)]
+    [TestCase(StorageKind.Network, 1056, false)]
+    [TestCase(StorageKind.None, 1056, false)]
+    public void Тип_носителя_и_число_каталогов_определяют_расширение_очереди(
+        StorageKind media, int directories, bool adaptive)
+    {
+        var deletion = new PermanentDeletion(true, static _ => { }, default, _ => media);
+        Assert.That(deletion.UseAdaptiveQueue(_root, directories), Is.EqualTo(adaptive));
+    }
+
+    [TestCase(7, 8)]
+    [TestCase(8, 12)]
+    public void Очередь_восстанавливает_параллелизм_от_последней_задержки(int queued, int capacity)
+    {
+        var parallelism = new PermanentDeletion.QueueParallelism();
+        Assert.That(parallelism.Limit, Is.EqualTo(8));
+        Assert.That(parallelism.TryExpand(queued), Is.EqualTo(capacity > 8));
+        Assert.That(parallelism.TryExpand(queued), Is.False);
+        Assert.That(parallelism.Limit, Is.EqualTo(capacity));
+
+        parallelism.ReportDelay(1000);
+        parallelism.ReportDelay(1100);
+        Assert.That(parallelism.Limit, Is.EqualTo(8));
+        Assert.That(parallelism.TryRecover(1355), Is.False);
+        Assert.That(parallelism.Limit, Is.EqualTo(8));
+        Assert.That(parallelism.TryRecover(1356), Is.True);
+        Assert.That(parallelism.Limit, Is.EqualTo(capacity));
+        Assert.That(parallelism.TryRecover(1357), Is.False);
+    }
+
+    [Test]
+    public void Рост_очереди_во_время_замедления_сохраняет_ограничение()
+    {
+        var parallelism = new PermanentDeletion.QueueParallelism();
+        parallelism.ReportDelay(1);
+        Assert.That(parallelism.TryExpand(20), Is.True);
+        Assert.That(parallelism.Limit, Is.EqualTo(8));
+        Assert.That(parallelism.TryRecover(257), Is.True);
+        Assert.That(parallelism.Limit, Is.EqualTo(12));
+    }
+
+    [TestCase(0, false)]
+    [TestCase(7, false)]
+    [TestCase(8, true)]
+    public void Тип_диска_проверяется_только_при_достаточном_числе_папок(int folders, bool probeExpected)
+    {
+        var root = Items(1, _ => true).Single().AbsolutePath;
+        for (var index = 0; index < folders; index++)
+        {
+            Directory.CreateDirectory(Path.Join(root, $"branch-{index}"));
+        }
+
+        var scan = new DiskSpaceCalculator().Calculate(new DirectoryInfo(root));
+        var probes = new List<string>();
+        var deletion = new PermanentDeletion(true, static _ => { }, default, path =>
+        {
+            probes.Add(path);
+            return StorageKind.Rotational;
+        });
+
+        deletion.Delete(root, scan);
+        Assert.That(probes, Is.EqualTo(probeExpected ? new[] { root } : Array.Empty<string>()));
+        Assert.That(Directory.Exists(root), Is.False);
+    }
+
     [TestCase(0, 0)]
     [TestCase(48, 0)]
     [TestCase(32, 2)]
     [TestCase(1, 200)]
+    [TestCase(48, 8)]
     public void Общая_очередь_дожидается_потомков_и_закрытия_обхода(int branches, int perBranch)
     {
         var root = Items(1, _ => true).Single().AbsolutePath;
@@ -836,9 +906,11 @@ public class DeleteDialogTests
         Assert.That(Directory.Exists(root), Is.False);
     }
 
-    [TestCase(true)]
-    [TestCase(false)]
-    public async Task Очередь_после_паузы_продолжается_или_возвращает_точный_остаток(bool cancel)
+    [TestCase(true, true)]
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(false, false)]
+    public async Task Очередь_после_паузы_продолжается_или_возвращает_точный_остаток(bool cancel, bool adaptive)
     {
         using var source = new CancellationTokenSource();
         using var resume = new ManualResetEventSlim();
@@ -847,10 +919,12 @@ public class DeleteDialogTests
         const int count = 120;
         for (var i = 0; i < count; i++)
         {
-            var directory = Directory.CreateDirectory(Path.Join(root, $"branch-{i % 12}")).FullName;
+            var directory = Directory.CreateDirectory(Path.Join(root, $"branch-{i % 24}")).FullName;
             await File.WriteAllTextAsync(Path.Join(directory, $"item-{i}"), "test");
         }
 
+        var scan = new DiskSpaceCalculator().Calculate(new DirectoryInfo(root));
+        Assert.That(PermanentDeletion.PreferFileParallelism(scan), Is.False);
         PermanentDeletion? deletion = null;
         deletion = new(true, token =>
         {
@@ -859,8 +933,8 @@ public class DeleteDialogTests
                 paused.TrySetResult();
                 resume.Wait(token);
             }
-        }, source.Token);
-        var run = Task.Run(() => deletion.Delete(root));
+        }, source.Token, _ => adaptive ? StorageKind.Rotational : StorageKind.SolidState);
+        var run = Task.Run(() => deletion.Delete(root, scan));
         var first = await Task.WhenAny(paused.Task, run);
         if (cancel)
         {
