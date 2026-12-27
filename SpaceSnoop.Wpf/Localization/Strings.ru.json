@@ -1,5 +1,13 @@
 ﻿{
   "App.SplashStarting": "Запуск {0}",
+  "Dialog.After.Label": "После полного успеха",
+  "Dialog.After.Stay": "Показать итог",
+  "Dialog.After.Close": "Закрыть окно удаления",
+  "Dialog.After.Exit": "Закрыть SpaceSnoop",
+  "Dialog.After.Sleep": "Перевести ПК в сон",
+  "Dialog.After.Shutdown": "Выключить ПК",
+  "Dialog.After.Failed": "Не удалось выполнить действие «{0}». Проверьте права и настройки Windows.",
+  "Dialog.After.Blocked": "Действие отменено. Повторный замер не подтвердил полную очистку.",
   "Dialog.Delete.RootForbidden": "Удаление корня диска запрещено.",
   "Dialog.Delete.Fast": "Быстрое удаление папок",
   "Dialog.Delete.FastHint": "Удалять файлы одновременно. Повышает нагрузку на диск. Только для безвозвратного удаления.",

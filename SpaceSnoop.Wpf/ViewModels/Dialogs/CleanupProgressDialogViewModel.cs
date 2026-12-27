@@ -27,6 +27,8 @@ public sealed partial class CleanupProgressDialogViewModel : OperationDialogView
 
     public DeletionStop Stop { get; }
 
+    public DeletionCompletion Completion { get; } = new();
+
     public string CancelCaption => Stop.CanAsk ? Strings.Overview_Stop : Strings.Dialog_Delete_CancelRequested;
 
     public string CancelHint => Strings.Dialog_Delete_CancelHintPerm;
@@ -291,6 +293,7 @@ public sealed partial class CleanupProgressDialogViewModel : OperationDialogView
         }
 
         _logger.CleanupRunFinished(Deleted, FreedBytes, Skipped);
+        Completion.Finish(this, Deleted > 0 && !_cancelMissedIndivisible && !_request.External.IsCancellationRequested);
     }
 
     protected override string BuildSummary()

@@ -59,6 +59,7 @@ public sealed partial class DeleteProgressDialogViewModel
         }
 
         _logger.DeletionFinished(_runId, Cancelled, _deleted, _failed, SizeFormatter.Format(_freedBytes));
+        Completion.Finish(this, !Cancelled && _deleted > 0 && _deleted == Items.Count);
     }
 
     protected override string BuildSummary()

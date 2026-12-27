@@ -659,6 +659,30 @@ public class DeleteDialogTests
         }
     }
 
+    [TestCase(CompletionAction.None)]
+    [TestCase(CompletionAction.CloseDialog)]
+    [TestCase(CompletionAction.CloseApplication)]
+    [TestCase(CompletionAction.Sleep)]
+    [TestCase(CompletionAction.ShutDown)]
+    public async Task Действие_готово_один_раз_только_после_полного_успеха(CompletionAction action)
+    {
+        var dialog = Dialog(new(), Items(2, _ => true));
+        var closes = 0;
+        dialog.RequestClose += (_, _) => closes++;
+        Assert.That(dialog.Completion.Selected, Is.EqualTo(CompletionAction.None));
+        dialog.Completion.Selected = action;
+        await dialog.StartCommand.ExecuteAsync(null);
+        Assert.That(closes, Is.EqualTo(action == CompletionAction.None ? 0 : 1));
+        Assert.That(dialog.Completion.Take(), Is.EqualTo(action));
+        Assert.That(dialog.Completion.Take(), Is.EqualTo(CompletionAction.None));
+
+        var partial = Dialog(new(), Items(2, index => index == 0));
+        partial.Completion.Selected = action;
+        await partial.StartCommand.ExecuteAsync(null);
+        Assert.That(partial.HasErrors, Is.True);
+        Assert.That(partial.Completion.Take(), Is.EqualTo(CompletionAction.None));
+    }
+
     [TestCase(2)]
     [TestCase(8)]
     public void Остановка_внутри_папки_сохраняет_необработанные_файлы(int workers)

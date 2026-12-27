@@ -328,6 +328,13 @@
                 <CheckBox Content="{x:Static l:Strings.Dialog_Delete_Fast}" IsChecked="{Binding Fast}"
                           ToolTip="{x:Static l:Strings.Dialog_Delete_FastHint}" Margin="0,0,0,8"
                           Visibility="{Binding CanAccelerate, Converter={StaticResource BoolToVisibility}}" />
+                <WrapPanel Margin="0,6,0,10">
+                    <TextBlock Text="{x:Static l:Strings.Dialog_After_Label}" VerticalAlignment="Center"
+                               Margin="0,0,10,0" Style="{StaticResource TextBlock.Subtle}" />
+                    <ComboBox ItemsSource="{Binding Completion.Choices}" DisplayMemberPath="Value"
+                              SelectedValuePath="Key" SelectedValue="{Binding Completion.Selected, Mode=TwoWay}"
+                              AutomationProperties.Name="{x:Static l:Strings.Dialog_After_Label}" />
+                </WrapPanel>
             </StackPanel>
             <StackPanel Grid.Row="1" Orientation="Horizontal"
                         HorizontalAlignment="Right"

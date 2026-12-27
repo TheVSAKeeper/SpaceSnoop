@@ -304,5 +304,6 @@ public sealed partial class ScanMarksViewModel : ObservableObject
         }
 
         ApplyDeletionResult(dialog.DeletedItems);
+        dialog.Completion.Apply(_dialogs, _logger);
     }
 }

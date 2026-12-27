@@ -167,6 +167,7 @@ public class CleanupProgressPollTests
     public async Task Подтверждение_останавливает_очистку_до_первого_удаления(bool confirm)
     {
         var dialog = CreateDialog(new());
+        dialog.Completion.Selected = CompletionAction.Sleep;
         dialog.PropertyChanged += (_, change) =>
         {
             if (change.PropertyName == nameof(dialog.IsRunning) && dialog.IsRunning)
@@ -183,6 +184,7 @@ public class CleanupProgressPollTests
         Assert.That(dialog.WasCancelled, Is.EqualTo(confirm));
         Assert.That(dialog.Deleted, Is.EqualTo(confirm ? 0 : FilesPerTarget * Targets));
         Assert.That(dialog.IncompleteText is not null, Is.EqualTo(confirm));
+        Assert.That(dialog.Completion.Take(), Is.EqualTo(confirm ? CompletionAction.None : CompletionAction.Sleep));
     }
 
     [Test]
@@ -264,9 +266,11 @@ public class CleanupProgressPollTests
             using var monitor = TestDiagnostics.Monitor();
             var operations = new PerformanceOperations(monitor);
             var dialog = CreateDialog(new(), operations);
+            dialog.Completion.Selected = CompletionAction.ShutDown;
             await dialog.StartCommand.ExecuteAsync(null);
             using (Assert.EnterMultipleScope())
             {
+                Assert.That(dialog.Completion.Take(), Is.EqualTo(CompletionAction.None));
                 Assert.That(dialog.IsFinished, Is.True);
                 Assert.That(dialog.HasErrors, Is.True);
                 Assert.That(dialog.Deleted, Is.EqualTo(allTargets ? 0 : FilesPerTarget));

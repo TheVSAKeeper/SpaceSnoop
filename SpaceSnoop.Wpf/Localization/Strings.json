@@ -1,5 +1,13 @@
 ﻿{
   "App.SplashStarting": "Starting {0}",
+  "Dialog.After.Label": "On full success",
+  "Dialog.After.Stay": "Show results",
+  "Dialog.After.Close": "Close deletion dialog",
+  "Dialog.After.Exit": "Close SpaceSnoop",
+  "Dialog.After.Sleep": "Put PC to sleep",
+  "Dialog.After.Shutdown": "Shut down PC",
+  "Dialog.After.Failed": "Could not perform “{0}”. Check Windows permissions and settings.",
+  "Dialog.After.Blocked": "Action cancelled. The new measurement could not confirm full cleanup.",
   "Dialog.Delete.RootForbidden": "Cannot delete a drive root.",
   "Dialog.Delete.Fast": "Fast folder deletion",
   "Dialog.Delete.FastHint": "Delete files concurrently. Increases disk load. Only for permanent deletion.",

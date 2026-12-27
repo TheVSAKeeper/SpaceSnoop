@@ -198,6 +198,12 @@ internal static partial class AppLog
         Message = "Deletion {Run} aborted due to error at {Processed} of {Count} item(s)")]
     public static partial void DeletionFailed(this ILogger logger, Exception exception, string run, int processed, int count);
 
+    [LoggerMessage(EventId = 1109, Level = LogLevel.Warning, Message = "Could not perform completion action {Action}")]
+    public static partial void CompletionActionFailed(this ILogger logger, Exception exception, CompletionAction action);
+
+    [LoggerMessage(EventId = 1110, Level = LogLevel.Warning, Message = "Post-cleanup check did not confirm full cleanup")]
+    public static partial void CleanupCompletionBlocked(this ILogger logger);
+
     [LoggerMessage(EventId = 1200, Level = LogLevel.Information, Message = "Comparison started: \"{Left}\" <-> \"{Right}\"")]
     public static partial void CompareStarted(this ILogger logger, string left, string right);
 

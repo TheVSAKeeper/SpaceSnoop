@@ -37,6 +37,8 @@ public sealed partial class DeleteProgressDialogViewModel : OperationDialogViewM
 
     public DeletionStop Stop { get; }
 
+    public DeletionCompletion Completion { get; } = new();
+
     public bool CanAccelerate => Items.Any(static item => item.IsDirectory && item.IsPermanent);
 
     [ObservableProperty]

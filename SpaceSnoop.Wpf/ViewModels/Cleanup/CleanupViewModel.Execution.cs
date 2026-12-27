@@ -117,12 +117,24 @@ public sealed partial class CleanupViewModel
             dialog.StatusText,
             dialog.HasErrors || dialog.WasCancelled || dialog.FreedBytes == 0 ? StatusSeverity.Warning : StatusSeverity.Success));
 
-        await RemeasureAfterCleanupAsync(rows, dialog.StatusText, cancellationToken);
+        var verified = await RemeasureAfterCleanupAsync(rows, dialog.StatusText, cancellationToken);
+        if (!automated)
+        {
+            if (verified)
+            {
+                dialog.Completion.Apply(_dialogs, _logger);
+            }
+            else if (dialog.Completion.Take() is CompletionAction.Sleep or CompletionAction.ShutDown or CompletionAction.CloseApplication)
+            {
+                _logger.CleanupCompletionBlocked();
+                _notifier.Notify(Strings.Dialog_After_Blocked, StatusSeverity.Warning);
+            }
+        }
 
         return dialog;
     }
 
-    private async Task RemeasureAfterCleanupAsync(
+    private async Task<bool> RemeasureAfterCleanupAsync(
         IReadOnlyList<CleanupTargetViewModel> rows,
         string summary,
         CancellationToken cancellationToken)
@@ -145,10 +157,12 @@ public sealed partial class CleanupViewModel
             }
 
             StatusText = summary;
+            return !cancellation.IsCancellationRequested && rows.All(static row => row.IsAvailable && !row.HasUnreadable && row.Files == 0);
         }
         catch (OperationCanceledException)
         {
             StatusText = Strings.Format_Cleanup_Windows_RemeasureCancelled(summary);
+            return false;
         }
         finally
         {
