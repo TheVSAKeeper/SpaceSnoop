@@ -64,21 +64,25 @@ public sealed partial class CleanupViewModel
 
     private async Task RunCleanupAsync(IReadOnlyList<CleanupTargetViewModel> rows)
     {
-        if (rows.Count == 0)
+        while (rows.Count > 0 && !IsBusy)
         {
-            return;
+            var bytes = rows.Sum(static x => x.SizeBytes);
+            var files = rows.Sum(static x => x.Files);
+            var confirm = CleanupConfirm.Build(rows, bytes, files, null);
+
+            if (!await _dialogs.ShowAsync(confirm) || IsBusy || rows.Any(row => !Targets.Contains(row) || !row.CanClean))
+            {
+                return;
+            }
+
+            var dialog = await RunConfirmedAsync(rows, bytes, files, CancellationToken.None, false);
+            if (!dialog.RetryRequested)
+            {
+                return;
+            }
+
+            rows = rows.Where(row => Targets.Contains(row) && row.CanClean).ToArray();
         }
-
-        var bytes = rows.Sum(static x => x.SizeBytes);
-        var files = rows.Sum(static x => x.Files);
-        var confirm = CleanupConfirm.Build(rows, bytes, files, null);
-
-        if (!await _dialogs.ShowAsync(confirm))
-        {
-            return;
-        }
-
-        await RunConfirmedAsync(rows, bytes, files, CancellationToken.None, false);
     }
 
     private async Task<CleanupProgressDialogViewModel> RunConfirmedAsync(

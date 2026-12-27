@@ -20,6 +20,8 @@ public readonly record struct CleanupReport(
     bool Cancelled = false)
 {
     public CleanupAvailability UnavailableReason { get; init; }
+
+    public bool IncompleteWalk { get; init; }
 }
 
 public sealed class CleanupService(ILogger<CleanupService>? logger = null)
@@ -80,7 +82,8 @@ public sealed class CleanupService(ILogger<CleanupService>? logger = null)
         return new(total, count, unreadable, resolution.Availability, resolution.ResolvedPath);
     }
 
-    public CleanupReport Clean(CleanupTarget target, IProgress<OperationProgress>? progress, CancellationToken token)
+    public CleanupReport Clean(CleanupTarget target, IProgress<OperationProgress>? progress, CancellationToken token,
+        Action<CancellationToken>? waitForDecision = null)
     {
         var resolution = Resolve(target);
 
@@ -98,7 +101,7 @@ public sealed class CleanupService(ILogger<CleanupService>? logger = null)
 
         var report = target.Kind == CleanupTargetKind.RecycleBin
             ? EmptyRecycleBin(resolution.RecycleBin, progress, token)
-            : CleanDirectory(target, resolution, progress, token);
+            : CleanDirectory(target, resolution, progress, token, waitForDecision);
 
         _logger.CleanupFinished(target.Id, report.Deleted, report.FreedBytes);
 
@@ -379,7 +382,8 @@ public sealed class CleanupService(ILogger<CleanupService>? logger = null)
         CleanupTarget target,
         TargetResolution resolution,
         IProgress<OperationProgress>? progress,
-        CancellationToken token)
+        CancellationToken token,
+        Action<CancellationToken>? waitForDecision)
     {
         var files = new List<WalkedFile>();
         var directories = new List<string>();
@@ -392,16 +396,18 @@ public sealed class CleanupService(ILogger<CleanupService>? logger = null)
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            return new(0, 0, ReportUnreadable(unreadable, errors), errors, true);
+            ReportUnreadable(unreadable, errors);
+            ReportRemaining(files, 0, errors);
+            return new(0, 0, errors.Count, errors, true) { IncompleteWalk = true };
         }
 
-        var (freed, deleted, skipped, cancelled) = DeleteFiles(target, files, errors, progress, token);
+        var (freed, deleted, skipped, cancelled) = DeleteFiles(target, files, errors, progress, token, waitForDecision);
 
         cancelled |= token.IsCancellationRequested;
 
         if (!cancelled)
         {
-            var (dirSkipped, dirCancelled) = RemoveEmptyDirectories(directories, errors, token);
+            var (dirSkipped, dirCancelled) = RemoveEmptyDirectories(directories, errors, token, waitForDecision);
 
             skipped += dirSkipped;
             cancelled |= dirCancelled;
@@ -416,7 +422,7 @@ public sealed class CleanupService(ILogger<CleanupService>? logger = null)
     {
         foreach (var path in unreadable)
         {
-            Report(errors, Strings.Format_Cleanup_Service_DirectoryUnreadable(path));
+            errors.Add(Strings.Format_Cleanup_Service_DirectoryUnreadable(path));
         }
 
         return unreadable.Count;
@@ -427,20 +433,24 @@ public sealed class CleanupService(ILogger<CleanupService>? logger = null)
         List<WalkedFile> files,
         List<string> errors,
         IProgress<OperationProgress>? progress,
-        CancellationToken token)
+        CancellationToken token,
+        Action<CancellationToken>? waitForDecision)
     {
         long freed = 0;
         var deleted = 0;
         var skipped = 0;
         var now = DateTime.UtcNow;
 
-        foreach (var (root, file) in files)
+        for (var index = 0; index < files.Count; index++)
         {
+            waitForDecision?.Invoke(token);
             if (token.IsCancellationRequested)
             {
-                return (freed, deleted, skipped, true);
+                ReportRemaining(files, index, errors);
+                return (freed, deleted, skipped + files.Count - index, true);
             }
 
+            var (root, file) = files[index];
             var check = InspectBeforeDelete(file, now, target.MinimumAge, out var checkError);
 
             if (check == FileCheckOutcome.Missing)
@@ -451,7 +461,7 @@ public sealed class CleanupService(ILogger<CleanupService>? logger = null)
             if (check == FileCheckOutcome.Changed)
             {
                 skipped++;
-                Report(errors, Strings.Format_Cleanup_Service_FileChanged(file.FullName));
+                errors.Add(Strings.Format_Cleanup_Service_FileChanged(file.FullName));
                 continue;
             }
 
@@ -459,7 +469,7 @@ public sealed class CleanupService(ILogger<CleanupService>? logger = null)
             {
                 _logger.CleanupFileFailed(checkError, file.FullName);
                 skipped++;
-                Report(errors, $"«{file.FullName}»: {checkError.Message}");
+                errors.Add($"«{file.FullName}»: {checkError.Message}");
                 continue;
             }
 
@@ -477,7 +487,7 @@ public sealed class CleanupService(ILogger<CleanupService>? logger = null)
             {
                 _logger.CleanupFileFailed(exception, file.FullName);
                 skipped++;
-                Report(errors, $"«{file.FullName}»: {exception.Message}");
+                errors.Add($"«{file.FullName}»: {exception.Message}");
                 continue;
             }
 
@@ -489,11 +499,11 @@ public sealed class CleanupService(ILogger<CleanupService>? logger = null)
         return (freed, deleted, skipped, false);
     }
 
-    private static void Report(List<string> errors, string message)
+    private static void ReportRemaining(List<WalkedFile> files, int index, List<string> errors)
     {
-        if (errors.Count < CleanupDefaults.MaxReportedErrors)
+        for (; index < files.Count; index++)
         {
-            errors.Add(message);
+            errors.Add(Strings.Format_Cleanup_Service_Stopped(files[index].File.FullName));
         }
     }
 
@@ -534,7 +544,8 @@ public sealed class CleanupService(ILogger<CleanupService>? logger = null)
         }
     }
 
-    private (int Skipped, bool Cancelled) RemoveEmptyDirectories(List<string> directories, List<string> errors, CancellationToken token)
+    private (int Skipped, bool Cancelled) RemoveEmptyDirectories(List<string> directories, List<string> errors,
+        CancellationToken token, Action<CancellationToken>? waitForDecision)
     {
         var reported = 0;
         var skipped = 0;
@@ -542,6 +553,7 @@ public sealed class CleanupService(ILogger<CleanupService>? logger = null)
         for (var index = directories.Count - 1; index >= 0; index--)
         {
             var directory = directories[index];
+            waitForDecision?.Invoke(token);
             if (token.IsCancellationRequested)
             {
                 return (skipped, true);
@@ -568,7 +580,7 @@ public sealed class CleanupService(ILogger<CleanupService>? logger = null)
                     _logger.CleanupDirectorySkipped(exception, directory);
                 }
 
-                Report(errors, Strings.Format_Cleanup_Service_DirectoryNotRemoved(directory, exception.Message));
+                errors.Add(Strings.Format_Cleanup_Service_DirectoryNotRemoved(directory, exception.Message));
             }
         }
 

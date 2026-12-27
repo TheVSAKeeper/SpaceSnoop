@@ -42,6 +42,7 @@ public sealed partial class CleanupIssue(string name, string reason, string deta
         var name = Path.GetFileName(subject.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
         var reason = details switch
         {
+            _ when details == CoreStrings.Format_Cleanup_Service_Stopped(subject) => Strings.Dialog_CleanupIssue_Stopped,
             _ when details == CoreStrings.Format_Cleanup_Service_FileChanged(subject) => Strings.Dialog_CleanupIssue_Changed,
             _ when details == CoreStrings.Format_Cleanup_Service_DirectoryUnreadable(subject) => Strings.Dialog_CleanupIssue_Unreadable,
             _ when details.StartsWith(CoreStrings.Format_Cleanup_Service_DirectoryNotRemoved(subject, string.Empty), StringComparison.Ordinal) => Strings

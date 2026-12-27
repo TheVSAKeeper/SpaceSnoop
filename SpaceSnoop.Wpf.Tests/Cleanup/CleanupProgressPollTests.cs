@@ -162,6 +162,29 @@ public class CleanupProgressPollTests
         }
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Подтверждение_останавливает_очистку_до_первого_удаления(bool confirm)
+    {
+        var dialog = CreateDialog(new());
+        dialog.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(dialog.IsRunning) && dialog.IsRunning)
+            {
+                dialog.Stop.AskCommand.Execute(null);
+            }
+        };
+
+        var run = dialog.StartCommand.ExecuteAsync(null);
+        Assert.That(dialog.Stop.IsConfirming, Is.True);
+        Assert.That(run.IsCompleted, Is.False);
+        (confirm ? dialog.Stop.ConfirmCommand : dialog.Stop.ContinueCommand).Execute(null);
+        await run;
+        Assert.That(dialog.WasCancelled, Is.EqualTo(confirm));
+        Assert.That(dialog.Deleted, Is.EqualTo(confirm ? 0 : FilesPerTarget * Targets));
+        Assert.That(dialog.IncompleteText is not null, Is.EqualTo(confirm));
+    }
+
     [Test]
     public async Task Очистка_показывает_итоговый_прогресс_всех_целей_без_обновления_на_каждом_файле()
     {
@@ -226,7 +249,7 @@ public class CleanupProgressPollTests
 
     [TestCase(false)]
     [TestCase(true)]
-    public async Task Пропуски_сохраняют_причины_и_показывают_общий_предел_списка(bool allTargets)
+    public async Task Все_пропуски_доступны_порциями_при_ограниченной_диагностике(bool allTargets)
     {
         var files = allTargets
             ? Directory.GetFiles(_root, "*", SearchOption.AllDirectories)
@@ -250,12 +273,17 @@ public class CleanupProgressPollTests
                 Assert.That(dialog.Skipped, Is.EqualTo(files.Length));
                 Assert.That(dialog.StatusText, Does.StartWith(allTargets ? "Не удалось очистить:" : "Завершено с пропусками:"));
                 Assert.That(dialog.HasErrorDetails, Is.True);
-                Assert.That(dialog.ErrorDetailsText.Split(Environment.NewLine), Has.Length.EqualTo(AppDefaults.CleanupReportedErrorsLimit));
+                Assert.That(dialog.ErrorDetailsText.Split(Environment.NewLine), Has.Length.EqualTo(files.Length));
+                Assert.That(dialog.Issues, Has.Count.EqualTo(AppDefaults.CleanupReportedErrorsLimit));
+                Assert.That(dialog.IsDetailsExpanded, Is.True);
+                Assert.That(dialog.CanRetry, Is.True);
+                dialog.ShowMoreCommand.Execute(null);
+                dialog.ShowMoreCommand.Execute(null);
+                Assert.That(dialog.HasMore, Is.False);
+                Assert.That(dialog.Issues, Has.Count.EqualTo(files.Length));
+                Assert.That(files.All(path => dialog.Issues.Any(issue => issue.Details.Contains(path))), Is.True);
                 Assert.That(operations.LastCleanup!.ReportedErrors, Has.Count.EqualTo(AppDefaults.CleanupReportedErrorsLimit));
-                Assert.That(
-                    dialog.ErrorDetailsCaption,
-                    Does.Contain($"В списке {AppDefaults.CleanupReportedErrorsLimit} причин")
-                        .And.Contain($"Без подробностей: {files.Length - AppDefaults.CleanupReportedErrorsLimit} пропусков"));
+                Assert.That(dialog.ErrorDetailsCaption, Does.Contain($"{files.Length} причин"));
             }
         }
         finally

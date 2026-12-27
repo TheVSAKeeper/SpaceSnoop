@@ -22,6 +22,18 @@ public sealed partial class CleanupProgressDialogViewModel : OperationDialogView
     private DateTime _startedAtUtc;
 
     private bool _cancelMissedIndivisible;
+    private int _startedTargets;
+    private string? _incompleteWalk;
+
+    public DeletionStop Stop { get; }
+
+    public bool RetryRequested { get; private set; }
+
+    public bool CanRetry => IsFinished && (HasErrors || Cancelled);
+
+    public string? IncompleteText { get; private set; }
+
+    public bool HasMore => Issues.Count < _reportedErrors.Count;
 
     [ObservableProperty]
     private string _targetName = string.Empty;
@@ -99,6 +111,7 @@ public sealed partial class CleanupProgressDialogViewModel : OperationDialogView
     public CleanupProgressDialogViewModel(CleanupRequest request, CleanupService service, IUiDispatcher uiDispatcher, ILogger logger, PerformanceOperations operations)
     {
         _request = request;
+        Stop = new(this);
         _operations = operations;
         _service = service;
         _logger = logger;
@@ -109,6 +122,24 @@ public sealed partial class CleanupProgressDialogViewModel : OperationDialogView
             : Strings.Format_Dialog_Cleanup_TargetSelected(request.Targets.Count);
 
         PlanText = Strings.Format_Dialog_Cleanup_PlanFormat(SizeFormatter.Format(request.EstimatedBytes), request.EstimatedFiles.ToString("N0"));
+    }
+
+    [RelayCommand]
+    private void Retry()
+    {
+        if (CanRetry)
+        {
+            RetryRequested = true;
+            CloseCommand.Execute(null);
+        }
+    }
+
+    [RelayCommand]
+    private void ShowMore()
+    {
+        Issues = _reportedErrors.Take(Issues.Count + AppDefaults.CleanupReportedErrorsLimit).Select(CleanupIssue.From).ToArray();
+        OnPropertyChanged(nameof(Issues));
+        OnPropertyChanged(nameof(HasMore));
     }
 
     internal static string FormatErrorDetails(int shown, int skipped)
@@ -170,6 +201,7 @@ public sealed partial class CleanupProgressDialogViewModel : OperationDialogView
         {
             foreach (var target in _request.Targets)
             {
+                await Stop.WaitAsync(linked.Token);
                 linked.Token.ThrowIfCancellationRequested();
 
                 IsStepIndivisible = target.IsIndivisible;
@@ -180,7 +212,12 @@ public sealed partial class CleanupProgressDialogViewModel : OperationDialogView
                     FreedBytes);
 
                 var progress = new OffsetProgress(_progress, Deleted, FreedBytes);
-                var report = await Task.Run(() => _service.Clean(target, progress, linked.Token), linked.Token);
+                var report = await Task.Run(() => _service.Clean(target, progress, linked.Token, Stop.Wait), linked.Token);
+                _startedTargets++;
+                if (report.IncompleteWalk)
+                {
+                    _incompleteWalk = Strings.Format_Dialog_Cleanup_Incomplete(CleanupText.Name(target));
+                }
 
                 IsStepIndivisible = false;
                 Tally(target, report, linked.Token.IsCancellationRequested);
@@ -208,7 +245,18 @@ public sealed partial class CleanupProgressDialogViewModel : OperationDialogView
 
     protected override void OnFinished()
     {
-        Issues = _reportedErrors.Select(CleanupIssue.From).ToArray();
+        Stop.Continue();
+        IsDetailsExpanded = HasErrorDetails;
+        IncompleteText = _incompleteWalk;
+        if (Cancelled && _startedTargets < _request.Targets.Count)
+        {
+            var remaining = string.Join(", ", _request.Targets.Skip(_startedTargets).Select(CleanupText.Name));
+            IncompleteText = $"{IncompleteText} {Strings.Format_Dialog_Cleanup_NotStarted(remaining)}".Trim();
+        }
+
+        ShowMore();
+        OnPropertyChanged(nameof(CanRetry));
+        OnPropertyChanged(nameof(IncompleteText));
         OnPropertyChanged(nameof(ResultText));
         OnPropertyChanged(nameof(ResultHeading));
         OnPropertyChanged(nameof(FreedText));
@@ -218,11 +266,11 @@ public sealed partial class CleanupProgressDialogViewModel : OperationDialogView
         OnPropertyChanged(nameof(ShowIndivisibleResult));
         OnPropertyChanged(nameof(HasFailure));
         OnPropertyChanged(nameof(FailureText));
-        OnPropertyChanged(nameof(Issues));
         OnPropertyChanged(nameof(HasErrorDetails));
         OnPropertyChanged(nameof(ErrorDetailsText));
         OnPropertyChanged(nameof(ErrorDetailsCaption));
-        _operations.ReportCleanup(new(_startedAtUtc, DateTime.UtcNow, Deleted, Skipped, FreedBytes, Cancelled, Failure?.Message, _reportedErrors.ToArray()));
+        _operations.ReportCleanup(new(_startedAtUtc, DateTime.UtcNow, Deleted, Skipped, FreedBytes, Cancelled, Failure?.Message,
+            _reportedErrors.Take(AppDefaults.CleanupReportedErrorsLimit).ToArray()));
         _operations.Release(_reported);
         _reported = null;
         if (Cancelled)
@@ -257,12 +305,11 @@ public sealed partial class CleanupProgressDialogViewModel : OperationDialogView
         FreedBytes += report.FreedBytes;
         Deleted += report.Deleted;
         Skipped += report.Skipped;
-        var available = Math.Max(0, AppDefaults.CleanupReportedErrorsLimit - _reportedErrors.Count);
         var errors = report.UnavailableReason == CleanupAvailability.None
             ? report.Errors
             : [$"«{CleanupText.Name(target)}»: {CleanupText.Availability(report.UnavailableReason)}"];
 
-        _reportedErrors.AddRange(errors.Take(available));
+        _reportedErrors.AddRange(errors);
 
         if (FirstError.Length == 0 && errors.Count > 0)
         {

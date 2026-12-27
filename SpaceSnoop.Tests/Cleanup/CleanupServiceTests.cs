@@ -98,6 +98,8 @@ public class CleanupServiceTests
         {
             Assert.That(report.Deleted, Is.EqualTo(1));
             Assert.That(report.Cancelled, Is.True);
+            Assert.That(report.Skipped, Is.EqualTo(1));
+            Assert.That(report.Errors.Single(), Does.Contain(Path.Combine(_targetDir, "nested", "b.tmp")));
             Assert.That(report.FreedBytes, Is.GreaterThan(0));
             Assert.That(Directory.GetFiles(_targetDir, "*", SearchOption.AllDirectories), Has.Length.EqualTo(1));
         }

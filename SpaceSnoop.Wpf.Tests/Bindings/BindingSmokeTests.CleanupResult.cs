@@ -99,7 +99,7 @@ public partial class BindingSmokeTests
                 Assert.That(Descendants<TextBlock>(view).Any(x => x.IsVisible && x.Text == vm.CountText), Is.False);
                 Assert.That(details.IsVisible, Is.EqualTo(!failure));
                 Assert.That(failureDetails.IsVisible, Is.EqualTo(failure));
-                Assert.That(details.IsExpanded, Is.False);
+                Assert.That(details.IsExpanded, Is.EqualTo(!failure));
                 Assert.That(failureDetails.IsExpanded, Is.False);
                 Assert.That(Descendants<TextBlock>(view).Any(x => x.IsVisible && x.Text == vm.ResultText), Is.False);
                 Assert.That(Descendants<TextBlock>(view).Any(x => x.IsVisible && x.Text.Contains(kept, StringComparison.Ordinal)), Is.False);

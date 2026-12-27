@@ -77,6 +77,7 @@
   "Cleanup.Target.LiveKernelReports.Description": "Non-fatal kernel and GPU driver dumps in Windows\\LiveKernelReports",
   "Cleanup.Target.OldWindowsInstallation.Name": "Previous Windows installation",
   "Cleanup.Target.OldWindowsInstallation.Description": "Windows.old directory, removed via built-in Windows Disk Cleanup",
+  "Cleanup.Service.Stopped": "\"{0}\": cleanup stopped before deletion",
   "Cleanup.Service.DirectoryUnreadable": "\"{0}\": directory is unreadable",
   "Cleanup.Service.FileChanged": "\"{0}\": file changed after scan",
   "Cleanup.Service.DirectoryNotRemoved": "\"{0}\": directory was not removed – {1}",

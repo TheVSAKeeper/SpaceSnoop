@@ -1,5 +1,13 @@
 ﻿{
   "App.SplashStarting": "Запуск {0}",
+  "Dialog.Stop.Warning": "Остановить удаление? Текущий системный вызов может завершиться. Уже удалённые файлы не вернутся автоматически.",
+  "Dialog.Stop.Continue": "Продолжить",
+  "Dialog.Stop.Confirm": "Остановить сейчас",
+  "Dialog.CleanupIssue.Stopped": "Очистка остановлена до удаления",
+  "Dialog.Cleanup.Incomplete": "Обход «{0}» прерван. Перечислены только найденные объекты.",
+  "Dialog.Cleanup.NotStarted": "Не начато удаление в категориях: {0}.",
+  "Dialog.Cleanup.More": "Показать ещё",
+  "Dialog.Cleanup.Retry": "Проверить повторно",
   "Gallery.CleanupFailed": "Не удалось удалить временный каталог галереи {0}. {1}",
   "About.Changelog.Host": "GitHub",
   "Cleanup.Dev.Platforms": ".NET · NuGet",

@@ -1,5 +1,13 @@
 ﻿{
   "App.SplashStarting": "Starting {0}",
+  "Dialog.Stop.Warning": "Stop deleting? The current system call may finish. Files already deleted will not be restored automatically.",
+  "Dialog.Stop.Continue": "Continue",
+  "Dialog.Stop.Confirm": "Stop now",
+  "Dialog.CleanupIssue.Stopped": "Cleanup stopped before deletion",
+  "Dialog.Cleanup.Incomplete": "Scan of “{0}” interrupted. Only discovered items are listed.",
+  "Dialog.Cleanup.NotStarted": "Cleanup did not start for: {0}.",
+  "Dialog.Cleanup.More": "Show more",
+  "Dialog.Cleanup.Retry": "Check again",
   "Gallery.CleanupFailed": "Could not delete the temporary gallery folder {0}. {1}",
   "About.Changelog.Host": "GitHub",
   "Cleanup.Dev.Platforms": ".NET · NuGet",

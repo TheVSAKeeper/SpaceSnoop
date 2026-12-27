@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:l="clr-namespace:SpaceSnoop.Wpf.Localization"
              xmlns:vm="clr-namespace:SpaceSnoop.Wpf.ViewModels.Dialogs"
+             xmlns:local="clr-namespace:SpaceSnoop.Wpf.Views.Dialogs"
              xmlns:icons="https://schemas.keepshell.dev/wpf"
              xmlns:behaviors="clr-namespace:SpaceSnoop.Wpf.Views.Behaviors"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -197,6 +198,8 @@
                                Visibility="{Binding IsStepIndivisible, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
                 </StackPanel>
 
+                <TextBlock Text="{Binding IncompleteText}" TextWrapping="Wrap" Style="{StaticResource TextBlock.Subtle}"
+                           Visibility="{Binding IncompleteText, Converter={StaticResource NullToVisibility}}" />
                 <Expander Header="{x:Static l:Strings.Dialog_Cleanup_RemainingHeader}"
                           IsExpanded="{Binding IsDetailsExpanded, Mode=TwoWay}"
                           Style="{DynamicResource Expander.Section}"
@@ -237,6 +240,9 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        <Button Command="{Binding ShowMoreCommand}" Content="{x:Static l:Strings.Dialog_Cleanup_More}"
+                                Style="{StaticResource Button.Secondary}" HorizontalAlignment="Left"
+                                Visibility="{Binding HasMore, Converter={StaticResource BoolToVisibility}}" />
                         <TextBlock Text="{x:Static l:Strings.Dialog_Cleanup_FixRetryNote}"
                                    TextWrapping="Wrap"
                                    Style="{StaticResource TextBlock.Subtle}"
@@ -285,21 +291,17 @@
                 </Button>
             </StackPanel>
 
-            <StackPanel Orientation="Horizontal"
-                        HorizontalAlignment="Right"
-                        Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
-                <Button Style="{StaticResource Button.Secondary}"
-                        Command="{Binding CancelRunCommand}"
-                        IsEnabled="{Binding CanCancelStep}"
-                        Content="{x:Static l:Strings.Overview_Stop}"
-                        MinWidth="96"
-                        MinHeight="{DynamicResource Control.Height.Default}"
-                        Padding="14,6" />
-            </StackPanel>
+            <Grid Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}"
+                  IsEnabled="{Binding CanCancelStep}">
+                <local:DeletionStopView DataContext="{Binding Stop}" />
+            </Grid>
 
             <StackPanel Orientation="Horizontal"
                         HorizontalAlignment="Right"
                         Visibility="{Binding IsFinished, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                <Button Style="{StaticResource Button.Secondary}" Margin="0,0,8,0"
+                        Command="{Binding RetryCommand}" Content="{x:Static l:Strings.Dialog_Cleanup_Retry}"
+                        Visibility="{Binding CanRetry, Converter={StaticResource BoolToVisibility}}" />
                 <Button Style="{StaticResource Button.Secondary}"
                         Command="{Binding CloseCommand}"
                         Content="{x:Static l:Strings.TitleBar_CloseTip}"

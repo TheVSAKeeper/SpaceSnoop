@@ -77,6 +77,7 @@
   "Cleanup.Target.LiveKernelReports.Description": "Дампы нефатальных сбоев ядра и видеодрайвера в Windows\\LiveKernelReports",
   "Cleanup.Target.OldWindowsInstallation.Name": "Предыдущая установка Windows",
   "Cleanup.Target.OldWindowsInstallation.Description": "Каталог Windows.old, удаляется штатным средством системы",
+  "Cleanup.Service.Stopped": "«{0}»: очистка остановлена до удаления",
   "Cleanup.Service.DirectoryUnreadable": "«{0}»: каталог не читается",
   "Cleanup.Service.FileChanged": "«{0}»: файл изменился после обхода",
   "Cleanup.Service.DirectoryNotRemoved": "«{0}»: каталог не удалён – {1}",
