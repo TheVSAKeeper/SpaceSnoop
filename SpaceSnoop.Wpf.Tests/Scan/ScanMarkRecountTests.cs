@@ -27,7 +27,7 @@ public class ScanMarkRecountTests
         _marks = new(
             null!,
             null!,
-            null!,
+            new(settings),
             NullLogger.Instance,
             _factory,
             _roots,
