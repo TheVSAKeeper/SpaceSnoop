@@ -14,4 +14,12 @@
     <WarningsAsErrors>$(WarningsAsErrors);S5542;S5547;S5659;S5856;S6377;S6418;S6674;S6677</WarningsAsErrors>
     <WarningsAsErrors>$(WarningsAsErrors);S6797;S6798;S6800;S6930;S7039;S8949</WarningsAsErrors>
   </PropertyGroup>
+  <!-- Разные графы NuGet не должны менять project.assets.json соседней сборки. -->
+  <PropertyGroup Condition="'$(UseNet11)' == 'true' and '$(BaseIntermediateOutputPath)' == '' and '$(ArtifactsPath)' == '' and '$(UseArtifactsOutput)' != 'true'">
+    <BaseIntermediateOutputPath>obj\net11\</BaseIntermediateOutputPath>
+  </PropertyGroup>
+  <PropertyGroup>
+    <!-- Временный проект WPF уже получает BaseIntermediateOutputPath. Исключаем и прежние файлы obj. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**</DefaultItemExcludes>
+  </PropertyGroup>
 </Project>
