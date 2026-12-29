@@ -340,10 +340,30 @@ dotnet restore classic/SpaceSnoop/SpaceSnoop.csproj --locked-mode
 dotnet run --project classic/SpaceSnoop/SpaceSnoop.csproj --no-restore
 ```
 
-Проверка решения:
+После правки обхода каталогов можно отдельно проверить `DiskSpaceCalculator`. Команда работает и в чистой копии проекта.
 
 ```powershell
-dotnet test SpaceSnoop.sln --no-restore
+dotnet test SpaceSnoop.Tests -c Release -p:RestoreLockedMode=true --filter "FullyQualifiedName~DiskSpaceCalculator"
+```
+
+Для повторной проверки той же сборки .NET 10 без изменений исходников, зависимостей и параметров используй `--no-build`.
+
+```powershell
+dotnet test SpaceSnoop.Tests -c Release --no-build --filter "FullyQualifiedName~DiskSpaceCalculator"
+```
+
+Перед сдачей проверь всё решение.
+
+```powershell
+dotnet restore SpaceSnoop.sln --locked-mode
+dotnet test SpaceSnoop.sln -c Release --no-restore
+dotnet test SpaceSnoop.sln -c Release -p:UseNet11=true
+```
+
+Проверки разметки выполняются и без сохранения снимков. Чтобы приложить к результатам кадры сканирования, выбора файлов и диалогов, включи `CaptureFrames`. Каждый запуск пишет снимки в отдельную папку `TestResults/frames` рядом с тестовой сборкой.
+
+```powershell
+dotnet test SpaceSnoop.Wpf.Tests -c Release -p:RestoreLockedMode=true --filter "FullyQualifiedName~BindingSmokeTests|FullyQualifiedName~ScanMultiSelectionTests" --logger trx -- 'TestRunParameters.Parameter(name="CaptureFrames",value="true")'
 ```
 
 Что менялось между версиями – в [CHANGELOG](CHANGELOG.md). О проблеме можно сообщить через приложение или [GitHub Issues](https://github.com/MaxNagibator/SpaceSnoop/issues).
