@@ -275,7 +275,7 @@ public partial class BindingSmokeTests
                 Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
             });
 
-            SaveFrame(ViewCapture.Find(_window, "PickerBody"), "scan-target-picker");
+            TestFrames.Save(ViewCapture.Find(_window, "PickerBody"), "scan-target-picker");
         }
         finally
         {
@@ -330,7 +330,7 @@ public partial class BindingSmokeTests
             var railButtons = Descendants<Button>(railPanel).Where(static button => button.IsVisible).ToList();
             var railBounds = railButtons.Select(button => button.TransformToAncestor(content).TransformBounds(new(button.RenderSize))).ToList();
             var actionCount = Descendants<Button>(railActions).Count(static button => button.Visibility == Visibility.Visible);
-            SaveFrame(view, bigFont ? "scan-compact" : "scan-regular");
+            TestFrames.Save(view, bigFont ? "scan-compact" : "scan-regular");
 
             using (Assert.EnterMultipleScope())
             {
@@ -769,7 +769,7 @@ public partial class BindingSmokeTests
             var buttons = Descendants<Button>(view).Where(static button => button.IsVisible).ToList();
             var bounds = buttons.Select(button => button.TransformToAncestor(view).TransformBounds(new(button.RenderSize))).ToList();
 
-            SaveFrame(view, bigFont ? "git-column" : "git-row");
+            TestFrames.Save(view, bigFont ? "git-column" : "git-row");
 
             using (Assert.EnterMultipleScope())
             {
@@ -861,7 +861,7 @@ public partial class BindingSmokeTests
             var checkBoxes = Descendants<CheckBox>(view).Where(static box => box.IsVisible).ToList();
             var bounds = buttons.Select(button => button.TransformToAncestor(view).TransformBounds(new(button.RenderSize))).ToList();
             var checkBounds = checkBoxes[0].TransformToAncestor(view).TransformBounds(new(checkBoxes[0].RenderSize));
-            SaveFrame(view, bigFont ? "confirm-admin-column" : "confirm-admin-row");
+            TestFrames.Save(view, $"confirm-admin-{(bigFont ? "column" : "row")}-{(darkTheme ? "dark" : "light")}");
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(
@@ -1143,7 +1143,7 @@ public partial class BindingSmokeTests
                 Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
             });
 
-            SaveFrame(panel, "scan-duplicates");
+            TestFrames.Save(panel, "scan-duplicates");
         }
         finally
         {
@@ -1361,11 +1361,7 @@ public partial class BindingSmokeTests
                 Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
             }
 
-            var directory = Path.Combine(TestContext.CurrentContext.TestDirectory, "TestResults", "scan-hidden-items");
-            Directory.CreateDirectory(directory);
-            var frame = Path.GetFullPath(Path.Combine(directory, map ? "ignored-map.png" : "ignored-tree.png"));
-            ViewCapture.Save(Descendant<ScanView>(_window)!, frame);
-            TestContext.Out.WriteLine(frame);
+            TestFrames.Save(Descendant<ScanView>(_window), map ? "ignored-map" : "ignored-tree");
 
             scan.ViewMode = ScanViewMode.Tree;
             Settle();
@@ -1976,9 +1972,9 @@ public partial class BindingSmokeTests
         return shown!;
     }
 
-    private static DuplicateReport FindDuplicates()
+    private DuplicateReport FindDuplicates()
     {
-        var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "spacesnoop-duplicates", Guid.NewGuid().ToString("N")));
+        var root = Directory.CreateDirectory(Path.Combine(_fixture.Root, "duplicates"));
         var nested = root.CreateSubdirectory("Загрузки");
 
         var photo = new byte[96 * 1024];
@@ -1996,19 +1992,6 @@ public partial class BindingSmokeTests
         tree.FixAbsolutePath(root);
 
         return new DuplicateFinder().Find(tree, DuplicateOptions.Default, null, CancellationToken.None);
-    }
-
-    private static void SaveFrame(FrameworkElement? panel, string name)
-    {
-        if (panel is null)
-        {
-            return;
-        }
-
-        var directory = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "spacesnoop-frames"));
-        var file = Path.Combine(directory.FullName, $"{name}.png");
-        ViewCapture.Save(panel, file);
-        TestContext.Out.WriteLine($"Кадр «{name}»: {file}");
     }
 
     private static T? Ancestor<T>(DependencyObject element)

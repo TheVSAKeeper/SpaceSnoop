@@ -142,21 +142,21 @@ public class ScanMultiSelectionTests
                 : item.Header?.ToString() ?? string.Empty)
             .ToArray();
 
-        SaveFrame(menu, $"scan-multi-context-menu-{themeName}");
+        TestFrames.Save(menu, $"scan-multi-context-menu-{themeName}");
         menu.IsOpen = false;
         _host.Settle();
 
         var view = Descendant<ScanView>(_window) ?? throw new InvalidOperationException("Страница скана не найдена.");
-        SaveFrame(view, $"scan-multi-selection-{themeName}");
+        TestFrames.Save(view, $"scan-multi-selection-{themeName}");
         _scan.Inspector.IsInspectorCollapsed = true;
         _host.Settle();
-        SaveFrame(view, $"scan-multi-rail-{themeName}");
+        TestFrames.Save(view, $"scan-multi-rail-{themeName}");
         _scan.Inspector.IsInspectorCollapsed = false;
         _host.Settle();
 
         outsideFile.MarkDeletedCommand.Execute(null);
         _host.Settle();
-        SaveFrame(_window, $"scan-multi-toast-undo-{themeName}");
+        TestFrames.Save(_window, $"scan-multi-toast-undo-{themeName}");
         var undo = UndoToast();
         undo.ActionCommand!.Execute(undo);
         _host.Settle();
@@ -1122,13 +1122,6 @@ public class ScanMultiSelectionTests
     private static Brush? SelectionBackground(TreeViewItem item)
     {
         return ((Border)item.Template.FindName("SelectionBd", item)).Background;
-    }
-
-    private static void SaveFrame(FrameworkElement element, string name)
-    {
-        var artifacts = Path.Combine(TestContext.CurrentContext.TestDirectory, "TestResults", "scan-tree-multi-selection");
-        Directory.CreateDirectory(artifacts);
-        ViewCapture.Save(element, Path.Combine(artifacts, $"{name}.png"));
     }
 
     private static IEnumerable<T> Descendants<T>(DependencyObject root)
