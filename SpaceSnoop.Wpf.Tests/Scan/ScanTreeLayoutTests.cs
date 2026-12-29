@@ -1,5 +1,4 @@
 ﻿using KeepShell.Bootstrap;
-using KeepShell.Services.Platform;
 using KeepShell.Testing;
 using KeepShell.Views.Controls;
 using Microsoft.Extensions.DependencyInjection;
@@ -103,10 +102,7 @@ public class ScanTreeLayoutTests
             var item = menu.Items.OfType<MenuItem>().Single(entry => entry.Command == _scan.CloseScanCommand);
             Assert.That(item.IsVisible && item.IsEnabled, Is.True);
             Assert.That(item.CommandParameter, Is.SameAs(disk));
-            if (TestContext.Parameters.Get("ScanCapture") is { } output)
-            {
-                ViewCapture.Save(menu, Path.Combine(output, "scan-menu.png"));
-            }
+            TestFrames.Save(menu, "scan-menu");
 
             item.Command.Execute(item.CommandParameter);
             Assert.That(_scan.Roots.Single().AbsolutePath, Is.EqualTo(@"C:\Projects"));
