@@ -1,4 +1,5 @@
 ﻿using KeepShell.Bootstrap;
+using KeepShell.Automation;
 using KeepShell.Testing;
 using SpaceSnoop.Wpf.Bootstrap;
 using SpaceSnoop.Wpf.Bootstrap.Gallery;
@@ -9,6 +10,18 @@ namespace SpaceSnoop.Wpf.Tests;
 public class GalleryOptionsTests
 {
     private const string Default = @"C:\shots";
+
+    [TestCase(GalleryCase.PageKind, SectionKey.About, false)]
+    [TestCase(GalleryCase.PageKind, SectionKey.Settings, false)]
+    [TestCase(GalleryCase.PageKind, SectionKey.Scan, true)]
+    [TestCase(GalleryCase.PageKind, SectionKey.Sync, true)]
+    [TestCase(GalleryHost.DialogKind, GalleryDialogs.Diff, true)]
+    [TestCase(GalleryHost.TipKind, GalleryTips.TreemapCenter, true)]
+    public void Подготовка_галереи_учитывает_все_запрошенные_кадры(string kind, string name, bool expected)
+    {
+        GalleryCase[] cases = [new(GalleryCase.PageKind, SectionKey.About), new(kind, name)];
+        Assert.That(GalleryHost.NeedsWorkspace(cases), Is.EqualTo(expected));
+    }
 
     [OneTimeSetUp]
     public void RegisterThemes()

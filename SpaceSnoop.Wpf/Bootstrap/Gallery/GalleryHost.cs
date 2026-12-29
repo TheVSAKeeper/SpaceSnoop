@@ -75,7 +75,19 @@ internal sealed class GalleryHost : IGalleryHost
 
     public Task ArrangeAsync()
     {
+        if (!NeedsWorkspace(Cases))
+        {
+            PrepareAbout(_services);
+            return Task.CompletedTask;
+        }
+
         return ArrangeAsync(_services, _fixture);
+    }
+
+    internal static bool NeedsWorkspace(IReadOnlyList<GalleryCase> cases)
+    {
+        // Остальные кадры могут показывать результаты сканирования или сравнения, в том числе в фоне диалога.
+        return cases.Any(item => item.Kind != GalleryCase.PageKind || item.Name is not (SectionKey.About or SectionKey.Settings));
     }
 
     public async Task<GalleryShot> CaptureAsync(GalleryCase item, GalleryContext context)
@@ -107,6 +119,11 @@ internal sealed class GalleryHost : IGalleryHost
         await sync.Operations.CompareFromAutomationAsync(CancellationToken.None).ConfigureAwait(true);
         await sync.Rows.PendingRebuild.ConfigureAwait(true);
 
+        PrepareAbout(services);
+    }
+
+    private static void PrepareAbout(IServiceProvider services)
+    {
         services.GetRequiredService<AboutViewModel>().ApplyChangelogForAutomation(GalleryFixtures.Changelog());
     }
 
