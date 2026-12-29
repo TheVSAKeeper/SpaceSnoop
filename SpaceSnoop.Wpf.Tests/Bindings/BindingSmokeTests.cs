@@ -1977,21 +1977,24 @@ public partial class BindingSmokeTests
         var root = Directory.CreateDirectory(Path.Combine(_fixture.Root, "duplicates"));
         var nested = root.CreateSubdirectory("Загрузки");
 
-        var photo = new byte[96 * 1024];
-        var archive = new byte[640 * 1024];
-        Random.Shared.NextBytes(photo);
-        Random.Shared.NextBytes(archive);
-
-        File.WriteAllBytes(Path.Combine(root.FullName, "отпуск.jpg"), photo);
-        File.WriteAllBytes(Path.Combine(root.FullName, "отпуск (1).jpg"), photo);
-        File.WriteAllBytes(Path.Combine(nested.FullName, "отпуск - копия.jpg"), photo);
-        File.WriteAllBytes(Path.Combine(root.FullName, "дистрибутив.zip"), archive);
-        File.WriteAllBytes(Path.Combine(nested.FullName, "дистрибутив.zip"), archive);
+        const int photo = 96 * 1024;
+        const int archive = 640 * 1024;
+        CreateSample(root, "отпуск.jpg", photo);
+        CreateSample(root, "отпуск (1).jpg", photo);
+        CreateSample(nested, "отпуск - копия.jpg", photo);
+        CreateSample(root, "дистрибутив.zip", archive);
+        CreateSample(nested, "дистрибутив.zip", archive);
 
         var tree = new DiskSpaceCalculator().Calculate(root);
         tree.FixAbsolutePath(root);
 
         return new DuplicateFinder().Find(tree, DuplicateOptions.Default, null, CancellationToken.None);
+
+        static void CreateSample(DirectoryInfo directory, string name, int size)
+        {
+            using var file = File.Create(Path.Combine(directory.FullName, name));
+            file.SetLength(size);
+        }
     }
 
     private static T? Ancestor<T>(DependencyObject element)

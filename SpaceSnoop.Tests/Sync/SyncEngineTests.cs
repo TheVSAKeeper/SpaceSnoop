@@ -7,6 +7,9 @@ namespace SpaceSnoop.Tests;
 [TestFixture]
 public class SyncEngineTests
 {
+    private const int LargeFileSize = 64 * 1024 * 1024;
+    private const byte LastByte = 0xA5;
+
     private string _tempDir = null!;
     private string _leftDir = null!;
     private string _rightDir = null!;
@@ -375,18 +378,22 @@ public class SyncEngineTests
     [Test]
     public void CopyToRight_LargeFile_ReportsProgressWhileFileIsStillCopying()
     {
-        var size = WriteLargeFile(Path.Combine(_leftDir, "big.bin"));
+        WriteLargeFile(Path.Combine(_leftDir, "big.bin"));
         var result = OneCopyToRight("big.bin");
         var reports = new List<long>();
 
         new SyncEngine(NullLogger<SyncEngine>.Instance)
             .Execute(result, CancellationToken.None, new InlineProgress(update => reports.Add(update.Bytes)));
 
+        using var copy = File.OpenRead(Path.Combine(_rightDir, "big.bin"));
         using (Assert.EnterMultipleScope())
         {
             Assert.That(reports, Is.Ordered, "шкала байтов не должна уезжать назад");
-            Assert.That(reports, Has.Some.GreaterThan(0).And.Some.LessThan(size), "нет ни одного доклада внутри файла");
-            Assert.That(reports[^1], Is.EqualTo(size));
+            Assert.That(reports, Has.Some.InRange(1L, LargeFileSize - 1L), "нет ни одного доклада внутри файла");
+            Assert.That(reports[^1], Is.EqualTo(LargeFileSize));
+            Assert.That(copy.Length, Is.EqualTo(LargeFileSize));
+            copy.Seek(-1, SeekOrigin.End);
+            Assert.That(copy.ReadByte(), Is.EqualTo(LastByte));
         }
     }
 
@@ -1085,18 +1092,16 @@ public class SyncEngineTests
         return new(_leftDir, _rightDir, root);
     }
 
-    private static long WriteLargeFile(string path)
+    private static void WriteLargeFile(string path)
     {
-        var data = new byte[64 * 1024 * 1024];
-        Random.Shared.NextBytes(data);
-        File.WriteAllBytes(path, data);
-
-        return data.Length;
+        using var file = File.Create(path);
+        file.Position = LargeFileSize - 1;
+        file.WriteByte(LastByte);
     }
 
     private static void CancelOncePartiallyCopied(OperationProgress update, CancellationTokenSource cts)
     {
-        if (update.Bytes > 0)
+        if (update.Bytes is > 0 and < LargeFileSize)
         {
             cts.Cancel();
         }
