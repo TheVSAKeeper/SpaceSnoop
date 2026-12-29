@@ -5,11 +5,13 @@ namespace SpaceSnoop.Wpf.ViewModels.Scan;
 public sealed partial class ScanViewModel : IScanAutomation
 {
     private int _driveLabelsVersion;
-    internal TimeSpan LastScanElapsed { get; private set; }
+    private ScanNodeViewModel.ScanResult? CurrentResult => Roots.FirstOrDefault()?.Result;
 
-    internal int LastScanParallelism { get; private set; } = 1;
+    internal TimeSpan LastScanElapsed => CurrentResult?.Elapsed ?? TimeSpan.Zero;
 
-    internal ScanNotes LastScanNotes { get; private set; }
+    internal int LastScanParallelism => Math.Max(1, LastScanNotes.Parallelism);
+
+    internal ScanNotes LastScanNotes => CurrentResult?.Notes ?? default;
 
     internal Task PendingDriveLabelsReload { get; private set; } = Task.CompletedTask;
     bool IScanAutomation.IsScanning => IsBusy;
@@ -230,6 +232,11 @@ public sealed partial class ScanViewModel : IScanAutomation
             }
         }
 
+        node.Result = new(elapsed, traversal, notes with
+        {
+            UsnLostMarks = usnLostMarks,
+            UsnLostMarksReceipt = default,
+        }, CloseScanCommand);
         Roots.Insert(0, node);
 
         if (ViewMode == ScanViewMode.Treemap)
@@ -240,14 +247,6 @@ public sealed partial class ScanViewModel : IScanAutomation
         {
             Treemap.Reset();
         }
-
-        LastScanElapsed = elapsed;
-        LastScanParallelism = Math.Max(1, notes.Parallelism);
-        LastScanNotes = notes with
-        {
-            UsnLostMarks = usnLostMarks,
-            UsnLostMarksReceipt = default,
-        };
 
         _performance.ReportRun(Summary.Apply(result, elapsed, traversal, node.Drive, notes));
         HasResult = true;

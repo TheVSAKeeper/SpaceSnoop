@@ -1,4 +1,5 @@
 ﻿using KeepShell.Bootstrap;
+using KeepShell.Services.Platform;
 using KeepShell.Testing;
 using KeepShell.Views.Controls;
 using Microsoft.Extensions.DependencyInjection;
@@ -82,6 +83,38 @@ public class ScanTreeLayoutTests
         _scan.ViewMode = ScanViewMode.Tree;
         _scan.Marks.RecountMarked();
         _host.Settle();
+    }
+
+    [Test]
+    public void Меню_корня_убирает_только_его_скан()
+    {
+        _scan.ApplyScanResult(new(@"C:\", null, default, default), TimeSpan.Zero, null, ScanNotes.ForTraversal(1), null);
+        _scan.ApplyScanResult(new(@"C:\Projects", null, default, default), TimeSpan.Zero, null, ScanNotes.ForTraversal(1), null);
+        var disk = _scan.Roots[1];
+        _scan.SelectSingle(disk);
+        _host.Settle();
+        var row = (TreeViewItem)_tree.ItemContainerGenerator.ContainerFromItem(disk);
+        var menu = row.ContextMenu!;
+        menu.PlacementTarget = row;
+        menu.IsOpen = true;
+        try
+        {
+            _host.Settle();
+            var item = menu.Items.OfType<MenuItem>().Single(entry => entry.Command == _scan.CloseScanCommand);
+            Assert.That(item.IsVisible && item.IsEnabled, Is.True);
+            Assert.That(item.CommandParameter, Is.SameAs(disk));
+            if (TestContext.Parameters.Get("ScanCapture") is { } output)
+            {
+                ViewCapture.Save(menu, Path.Combine(output, "scan-menu.png"));
+            }
+
+            item.Command.Execute(item.CommandParameter);
+            Assert.That(_scan.Roots.Single().AbsolutePath, Is.EqualTo(@"C:\Projects"));
+        }
+        finally
+        {
+            menu.IsOpen = false;
+        }
     }
 
     [Test]

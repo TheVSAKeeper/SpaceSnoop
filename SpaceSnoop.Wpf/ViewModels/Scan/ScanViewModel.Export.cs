@@ -7,6 +7,7 @@ public sealed partial class ScanViewModel
 {
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(OpenPickerCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CloseScanCommand))]
     private bool _isExporting;
 
     [ObservableProperty]

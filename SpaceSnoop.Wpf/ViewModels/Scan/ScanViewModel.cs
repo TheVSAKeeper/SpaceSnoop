@@ -43,6 +43,7 @@ public sealed partial class ScanViewModel : ObservableObject, IPageHeader, IPage
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
     [NotifyCanExecuteChangedFor(nameof(BrowseCommand))]
     [NotifyCanExecuteChangedFor(nameof(StopCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CloseScanCommand))]
     [NotifyCanExecuteChangedFor(nameof(RescanCancelledCommand))]
     private bool _isScanning;
 

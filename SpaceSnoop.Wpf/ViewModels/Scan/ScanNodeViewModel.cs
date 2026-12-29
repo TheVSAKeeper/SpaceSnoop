@@ -72,6 +72,12 @@ public sealed partial class ScanNodeViewModel : ObservableObject
 
     public bool IsRoot => Space is not null && ReferenceEquals(Space, Root);
 
+    internal sealed record ScanResult(TimeSpan Elapsed, PerformanceTraversal? Traversal, ScanNotes Notes, IRelayCommand<ScanNodeViewModel> Close);
+
+    internal ScanResult? Result { get; set; }
+
+    public IRelayCommand<ScanNodeViewModel>? CloseScanCommand => Result?.Close;
+
     public double ShareOfRoot => Space is null || Root is null || VisibleSize(Root) <= 0
         ? 0
         : Math.Clamp(Weight / VisibleSize(Root), 0, 1);

@@ -126,6 +126,15 @@ public sealed partial class ScanSummaryViewModel : ObservableObject
         return run;
     }
 
+    internal void Clear()
+    {
+        ResultPath = VolumeNote = LinkNote = DropNote = UnreadNote = string.Empty;
+        ResultSizeText = ResultFileCountText = ResultDirCountText = ResultElapsedText = ResultRateText = NoValue;
+        _drive = null;
+        _notes = default;
+        _unreadDirectories = 0;
+    }
+
     public void Refresh(DirectorySpace result)
     {
         var summary = ScanSummaryData.From(result);

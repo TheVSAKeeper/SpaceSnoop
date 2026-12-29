@@ -81,6 +81,20 @@
         </MenuItem>
 
         <MenuItem
+            Command="{Binding PlacementTarget.DataContext.CloseScanCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+            CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+            Visibility="{Binding PlacementTarget.DataContext.CanShowCloseScan, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BoolToVisibility}}"
+            ToolTip="{x:Static l:Strings.Scan_Ctx_CloseTip}"
+            AutomationProperties.Name="{x:Static l:Strings.Scan_Ctx_Close}">
+            <MenuItem.Header>
+                <StackPanel Orientation="Horizontal">
+                    <icons:VectorIcon Style="{StaticResource MenuGlyph}" Glyph="{x:Static icons:IconKind.X}" />
+                    <TextBlock Text="{x:Static l:Strings.Scan_Ctx_Close}" VerticalAlignment="Center" />
+                </StackPanel>
+            </MenuItem.Header>
+        </MenuItem>
+
+        <MenuItem
             Command="{Binding PlacementTarget.DataContext.IgnoreCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
             Visibility="{Binding PlacementTarget.DataContext.CanIgnoreSelection, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BoolToVisibility}}"
             ToolTip="{x:Static l:Strings.Scan_Ctx_IgnoreTip}">
@@ -139,8 +153,6 @@
             </MenuItem.Header>
         </MenuItem>
 
-        <Separator
-            Visibility="{Binding PlacementTarget.DataContext.CanShowDirectorySingleActions, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BoolToVisibility}}" />
         <MenuItem
             Command="{Binding PlacementTarget.DataContext.MarkContentsDeletedCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
             ToolTip="{x:Static l:Strings.Scan_Common_MarkContentsTip}"

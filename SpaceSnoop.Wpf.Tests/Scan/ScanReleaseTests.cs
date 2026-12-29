@@ -68,6 +68,70 @@ public class ScanReleaseTests
         }
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Закрытие_вложенных_сканов_оставляет_сводку_нужного_корня(bool closeParent)
+    {
+        _scan.ViewMode = ScanViewMode.Treemap;
+        var parent = ArrangeDisplayTree();
+        var path = Path.Combine(_root, "target", "branch");
+        var folder = new DiskSpaceCalculator().Calculate(new(path));
+        _scan.ApplyScanResult(folder, TimeSpan.FromSeconds(7), null, ScanNotes.ForTraversal(4));
+        var child = _scan.Roots[0];
+        var closing = closeParent ? parent : child;
+        var kept = closeParent ? child : parent;
+        _scan.SelectSingle(closing.Children[0]);
+        _scan.CloseScanCommand.Execute(closing);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_scan.Roots.Single(), Is.SameAs(kept));
+            Assert.That(_scan.HasResult, Is.True);
+            Assert.That(_scan.SelectedNode, Is.Null);
+            Assert.That(_scan.Treemap.TreemapRoot, Is.SameAs(kept));
+            Assert.That(_scan.Summary.ResultPath, Is.EqualTo(kept.AbsolutePath));
+            Assert.That(_scan.LastScanElapsed.TotalSeconds, Is.EqualTo(closeParent ? 7 : 1));
+            Assert.That(_scan.LastScanParallelism, Is.EqualTo(closeParent ? 4 : 1));
+            Assert.That(_scan.CloseScanCommand.CanExecute(closing), Is.False);
+            Assert.That(_scan.CloseScanCommand.CanExecute(kept.Children[0]), Is.False);
+            Assert.That(File.Exists(Path.Combine(path, "large.bin")), Is.True);
+        }
+
+        _scan.CloseScanCommand.Execute(kept);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_scan.ShowTargetPicker, Is.True);
+            Assert.That(_scan.Summary.ResultPath, Is.Empty);
+            Assert.That(_scan.Treemap.TreemapRoot, Is.Null);
+            Assert.That(_scan.ExportFullScanCommand.CanExecute(null), Is.False);
+        }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Закрытие_скана_с_пометками_требует_согласия_и_сохраняет_чужие_пометки(bool accept)
+    {
+        var dialogs = new NoopDialogs(confirmResult: accept);
+        _scan = ActivatorUtilities.CreateInstance<ScanViewModel>(_services, dialogs);
+        var first = Arrange("target");
+        var second = Arrange("other");
+        var closing = _scan.Roots[0];
+        _scan.MarkForAutomation([first, second], true);
+        _scan.IsExporting = true;
+        _scan.CloseScanCommand.Execute(closing);
+        Assert.That(dialogs.LastConfirmMessage, Is.Null);
+        _scan.IsExporting = false;
+        _scan.CloseScanCommand.Execute(closing);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(dialogs.LastConfirmMessage, Does.Contain(second.AbsolutePath));
+            Assert.That(_scan.Roots.Count, Is.EqualTo(accept ? 1 : 2));
+            Assert.That(_scan.MarkedCount, Is.EqualTo(accept ? 1 : 2));
+            Assert.That(first.IsDeleted, Is.True);
+            Assert.That(second.IsDeleted, Is.EqualTo(!accept));
+        }
+    }
+
     [Test]
     public void Завершение_кадра_можно_запросить_с_фонового_потока()
     {

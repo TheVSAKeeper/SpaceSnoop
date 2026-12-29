@@ -8,6 +8,7 @@ public sealed partial class ScanNodeViewModel
     [
         new(nameof(IsMultiSelected)),
         new(nameof(IsSingleSelection)),
+        new(nameof(CanShowCloseScan)),
         new(nameof(SelectionSummaryText)),
         new(nameof(CanMarkDeletedSelection)),
         new(nameof(CanUnmarkDeletedSelection)),
@@ -24,6 +25,8 @@ public sealed partial class ScanNodeViewModel
     public bool IsMultiSelected => IsSelected && _factory?.SelectionCount?.Invoke() > 1;
 
     public bool IsSingleSelection => !IsMultiSelected;
+
+    public bool CanShowCloseScan => Result is not null && IsSingleSelection;
 
     public string SelectionSummaryText => _factory?.SelectionSummary?.Invoke() ?? string.Empty;
 
