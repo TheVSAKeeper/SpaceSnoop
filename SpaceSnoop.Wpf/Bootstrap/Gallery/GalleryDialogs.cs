@@ -9,19 +9,20 @@ public static class GalleryDialogs
     public const string Diff = "diff";
     public const string Delete = "delete";
     public const string Archive = "archive";
+    public const string ScanExport = "scan-export";
     public const string Git = "git";
     public const string Batch = "batch";
 
     private const int GitFolderSample = 3;
     private const string TextSample = "notes.md";
 
-    public static IReadOnlyList<string> All { get; } = [Confirm, Diff, Delete, Archive, Git, Batch];
+    public static IReadOnlyList<string> All { get; } = [Confirm, Diff, Delete, Archive, ScanExport, Git, Batch];
 
     public static string Section(string key)
     {
         return key switch
         {
-            Delete or Archive => SectionKey.Scan,
+            Delete or Archive or ScanExport => SectionKey.Scan,
             Batch => SectionKey.Schedule,
             _ => SectionKey.Sync,
         };
@@ -45,6 +46,10 @@ public static class GalleryDialogs
 
             case Archive:
                 OpenArchive(services);
+                break;
+
+            case ScanExport:
+                Run(services.GetRequiredService<ScanViewModel>().ExportFullScanCommand, "The fixture has no scan to export.");
                 break;
 
             case Git:

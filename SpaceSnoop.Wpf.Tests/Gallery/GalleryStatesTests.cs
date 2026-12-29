@@ -36,6 +36,7 @@ public class GalleryStatesTests
     [TestCase(GalleryDialogs.Confirm)]
     [TestCase(GalleryDialogs.Diff)]
     [TestCase(GalleryDialogs.Git)]
+    [TestCase(GalleryDialogs.ScanExport)]
     [TestCase(GalleryDialogs.Batch)]
     public void Диалог_без_операции_снимается_только_в_покое(string dialog)
     {

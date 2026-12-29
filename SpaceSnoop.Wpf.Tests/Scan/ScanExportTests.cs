@@ -1,12 +1,15 @@
 ﻿using KeepShell.Bootstrap;
 using KeepShell.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using SpaceSnoop.Core;
 using SpaceSnoop.Core.Domain;
 using SpaceSnoop.Wpf.Bootstrap;
 using SpaceSnoop.Wpf.Bootstrap.Storage;
 using SpaceSnoop.Wpf.ViewModels;
 using SpaceSnoop.Wpf.ViewModels.Cleanup;
+using SpaceSnoop.Wpf.ViewModels.Dialogs;
 using SpaceSnoop.Wpf.ViewModels.Scan;
+using System.Text.Json;
 
 namespace SpaceSnoop.Wpf.Tests;
 
@@ -65,6 +68,93 @@ public class ScanExportTests
         {
             TestContext.Out.WriteLine($"Не удалось удалить каталог стенда {_root}: {exception.Message}");
         }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Экспорт_выделенных_папок_берёт_только_их_содержимое_и_параметры_их_скана(bool multiple)
+    {
+        _dialogs = new(showResult: true);
+        _scan = ActivatorUtilities.CreateInstance<ScanViewModel>(_services, _dialogs, _picker);
+        var path = Path.Combine(_root, "target");
+        var folder = Directory.CreateDirectory(Path.Combine(path, "reports"));
+        var nested = Directory.CreateDirectory(Path.Combine(folder.FullName, "archive"));
+        await File.WriteAllTextAsync(Path.Combine(nested.FullName, "summary.txt"), "2026");
+        await File.WriteAllTextAsync(Path.Combine(path, "private.txt"), "skip");
+        var disk = new DiskSpaceCalculator().Calculate(new(path));
+        _scan.ApplyScanResult(disk, TimeSpan.Zero, null, ScanNotes.ForTraversal(3));
+        var selected = _scan.Roots[0].Children.Single(child => child.IsDirectory);
+        var other = new DirectorySpace(Path.Combine(_root, "other"), null, default, default);
+        _scan.ApplyScanResult(other, TimeSpan.Zero, null, ScanNotes.ForTraversal(7));
+        _scan.SelectSingle(selected);
+        if (multiple)
+        {
+            _scan.ToggleSelection(_scan.Roots[0]);
+        }
+
+        _picker.SavePath = Path.Combine(_root, "export.json");
+        await _scan.ExportFullScanCommand.ExecuteAsync(null);
+
+        Assert.That(_dialogs.LastErrorMessage, Is.Null);
+        using var document = JsonDocument.Parse(await File.ReadAllTextAsync(_picker.SavePath));
+        var saved = document.RootElement;
+        var report = multiple
+            ? saved.GetProperty("roots").EnumerateArray().Single(item => item.GetProperty("path").GetString() == folder.FullName)
+            : saved;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(report.GetProperty("schema").GetInt32(), Is.EqualTo(2));
+            Assert.That(report.GetProperty("path").GetString(), Is.EqualTo(folder.FullName));
+            Assert.That(report.GetProperty("scan").GetProperty("parallelism").GetInt32(), Is.EqualTo(3));
+            Assert.That(report.GetProperty("files").EnumerateArray().Single().GetProperty("path").GetString(), Is.EqualTo(@"archive\summary.txt"));
+            Assert.That(saved.GetRawText(), Does.Not.Contain("private.txt"));
+            Assert.That(_scan.Roots, Has.Count.EqualTo(2));
+            Assert.That(_scan.ExportProgressPercent, Is.EqualTo(100));
+            if (multiple)
+            {
+                var second = saved.GetProperty("roots").EnumerateArray().Single(item => item.GetProperty("path").GetString() == other.AbsolutePath);
+                Assert.That(second.GetProperty("path").GetString(), Is.EqualTo(other.AbsolutePath));
+                Assert.That(second.GetProperty("scan").GetProperty("parallelism").GetInt32(), Is.EqualTo(7));
+            }
+        }
+    }
+
+    [Test]
+    public void Выбор_родителя_заменяет_вложенные_папки_а_пустой_выбор_не_сохраняется()
+    {
+        var root = new DirectorySpace(_root, null, default, default);
+        var child = new DirectorySpace("target", root, default, default);
+        child.Add(new("nested", child, default, default));
+        root.Add(child);
+        _scan.ApplyScanResult(root, TimeSpan.Zero, null, ScanNotes.ForTraversal(1));
+        var dialog = new ScanExportDialogViewModel(_scan.Roots, []);
+        var parent = dialog.Roots.Single();
+        var branch = parent.Children.Single()!;
+        Assert.That(dialog.TryAccept(), Is.False);
+        branch.IsChecked = true;
+        branch.IsExpanded = true;
+        Assert.That(branch.Children.Single()!.CanSelect, Is.False);
+        Assert.That(parent.IsChecked, Is.Null);
+        parent.IsChecked = true;
+        Assert.That(dialog.SelectedFolders().Single().Root, Is.SameAs(root));
+        parent.IsChecked = false;
+        Assert.That(dialog.ContinueCommand.CanExecute(null), Is.False);
+        Assert.That(branch.CanSelect && branch.IsChecked == false, Is.True);
+    }
+
+    [Test]
+    public async Task Замена_скана_при_выборе_файла_не_перезаписывает_прежний_файл()
+    {
+        ArrangeTree();
+        var path = Path.Combine(_root, "export.json");
+        await File.WriteAllTextAsync(path, "previous");
+        _picker.SaveHandler = _ =>
+        {
+            ArrangeTree();
+            return path;
+        };
+        await _scan.ExportFullScanCommand.ExecuteAsync(null);
+        Assert.That(await File.ReadAllTextAsync(path), Is.EqualTo("previous"));
     }
 
     [Test]
@@ -150,7 +240,7 @@ public class ScanExportTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(statusDuringExport, Does.StartWith("Сохранение полного скана:"));
+            Assert.That(statusDuringExport, Does.StartWith("Сохранение скана:"));
             Assert.That(navBlockedDuringExport, Is.True);
             Assert.That(dockerBlockedDuringExport, Is.True);
             Assert.That(_services.GetRequiredService<CleanupPageViewModel>().IsDockerActive, Is.False);

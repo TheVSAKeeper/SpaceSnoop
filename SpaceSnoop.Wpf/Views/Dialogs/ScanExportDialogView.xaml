@@ -1,0 +1,62 @@
+﻿<UserControl x:Class="SpaceSnoop.Wpf.Views.Dialogs.ScanExportDialogView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:SpaceSnoop.Wpf.Localization"
+             xmlns:icons="https://schemas.keepshell.dev/wpf"
+             Width="{DynamicResource Dialog.Width.Medium}">
+    <Grid Margin="22">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" MaxHeight="340" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Margin="0,0,0,12">
+            <TextBlock Text="{x:Static l:Strings.Scan_Export_SaveTitle}" Style="{StaticResource DialogTitle}" />
+            <TextBlock Text="{x:Static l:Strings.Scan_Export_PickHint}"
+                       Foreground="{DynamicResource Fg.Secondary}"
+                       TextWrapping="Wrap" Margin="0,4,0,0" />
+        </StackPanel>
+
+        <Border Grid.Row="1" Style="{StaticResource Card.Inset}" Padding="6">
+            <TreeView ItemsSource="{Binding Roots}" PreviewKeyDown="OnTreeKeyDown"
+                      AutomationProperties.Name="{x:Static l:Strings.Scan_Export_PickName}">
+                <TreeView.Resources>
+                    <Style TargetType="TreeViewItem" BasedOn="{StaticResource TreeViewItem.Default}">
+                        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                        <Setter Property="AutomationProperties.Name" Value="{Binding Path}" />
+                    </Style>
+                </TreeView.Resources>
+                <TreeView.ItemTemplate>
+                    <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                        <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                                  IsEnabled="{Binding CanSelect}"
+                                  AutomationProperties.Name="{Binding Path}"
+                                  ToolTip="{Binding Path}">
+                            <StackPanel Orientation="Horizontal">
+                                <icons:VectorIcon Glyph="{x:Static icons:IconKind.Folder}"
+                                                  VerticalAlignment="Center"
+                                                  Foreground="{DynamicResource Accent.Text}"
+                                                  Width="15" Height="15" Margin="0,0,6,0" />
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Size}" Foreground="{DynamicResource Fg.Secondary}"
+                                           Margin="12,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </CheckBox>
+                    </HierarchicalDataTemplate>
+                </TreeView.ItemTemplate>
+            </TreeView>
+        </Border>
+
+        <DockPanel Grid.Row="2" Margin="0,14,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Style="{StaticResource Button.Secondary}" Command="{Binding CancelCommand}"
+                        Content="{x:Static l:Strings.Scan_Export_Cancel}" Margin="8,0" />
+                <Button Style="{StaticResource Button.Primary}" Command="{Binding ContinueCommand}"
+                        Content="{x:Static l:Strings.Scan_Export_Continue}" IsDefault="True" />
+            </StackPanel>
+            <TextBlock Text="{Binding Summary}" VerticalAlignment="Center" TextWrapping="Wrap"
+                       Foreground="{DynamicResource Fg.Secondary}" AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+    </Grid>
+</UserControl>

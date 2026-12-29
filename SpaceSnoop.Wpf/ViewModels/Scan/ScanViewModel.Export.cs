@@ -26,29 +26,36 @@ public sealed partial class ScanViewModel
     [RelayCommand(CanExecute = nameof(CanExportFullScan))]
     private async Task ExportFullScanAsync()
     {
-        if (CurrentRoot is not { } root)
+        if (!CanExportFullScan() || CurrentRoot is not { } root)
         {
             return;
         }
-
-        var total = root.TotalFileCount + root.TotalDirectoryCount;
-        var options = new ScanExportOptions(ScanExport.DefaultDepth, LastScanParallelism > 1, LastScanParallelism, LastScanNotes.Engine);
-        var notes = ScanExportNotes.From(
-            LastScanNotes.ExtraNameBytes,
-            LastScanNotes.DroppedObjects,
-            LastScanNotes.DroppedBytes,
-            LastScanNotes.UnknownSizeFiles,
-            LastScanNotes.PartialRecords);
 
         string? path = null;
         CancellationTokenSource? cancellation = null;
         try
         {
+            var picker = new ScanExportDialogViewModel(Roots, SelectionTargets);
+            if (Roots.Count == 1 && root.TotalDirectoryCount == 0)
+            {
+                picker.Roots[0].IsChecked = true;
+            }
+            else if (!await _dialogs.ShowAsync(picker))
+            {
+                return;
+            }
+
+            if (!ValidateSelection(picker))
+            {
+                return;
+            }
+
+            var folders = picker.SelectedFolders();
             path = _filePicker.SaveFile(
-                new(Strings.Scan_Export_SaveTitle, "JSON (*.json)|*.json")
+                new(Strings.Scan_Export_SaveTitle, Strings.Scan_Export_JsonFilter)
                 {
                     DefaultExtension = ".json",
-                    FileName = FullScanExport.CreateFileName(root.AbsolutePath),
+                    FileName = FullScanExport.CreateFileName(folders.Length == 1 ? folders[0].Root.AbsolutePath : "folders"),
                 });
 
             if (string.IsNullOrWhiteSpace(path))
@@ -56,6 +63,14 @@ public sealed partial class ScanViewModel
                 return;
             }
 
+            if (!ValidateSelection(picker))
+            {
+                return;
+            }
+
+            var files = folders.Sum(static folder => (long)folder.Root.TotalFileCount);
+            var directories = folders.Sum(static folder => (long)folder.Root.TotalDirectoryCount);
+            var total = files + directories;
             path = Path.GetFullPath(path);
             var cancellationSource = new CancellationTokenSource();
             cancellation = cancellationSource;
@@ -65,28 +80,31 @@ public sealed partial class ScanViewModel
             StatusCaption = Strings.Format_Scan_Export_StatusWithProgress(ExportProgressText);
             IsExporting = true;
 
-            var progress = new Progress<int>(completed =>
+            var progress = new Progress<long>(completed =>
             {
+                if (!ReferenceEquals(_exportCancellation, cancellationSource))
+                {
+                    return;
+                }
+
                 ExportProgressPercent = total == 0 ? 100 : (int)Math.Min(100L, completed * 100L / total);
                 ExportProgressText = Strings.Format_Scan_Export_Processed(completed.ToString("N0"), total.ToString("N0"));
             });
 
             await Task.Run(
-                () => FullScanExport.SaveFile(
+                () => FullScanExport.SaveFolders(
                     path,
-                    root,
-                    options,
+                    folders,
                     AppInfo.Version,
-                    notes,
                     progress,
                     cancellationSource.Token,
                     (exception, temporary) => _logger.ScanExportTemporaryFileCleanupFailed(exception, temporary)),
                 cancellationSource.Token);
 
             ExportProgressPercent = 100;
-            ExportProgressText = Strings.Format_Scan_Export_SavedSummary(root.TotalFileCount.ToString("N0"), root.TotalDirectoryCount.ToString("N0"));
-            _logger.ScanExportCompleted(path, root.TotalFileCount, root.TotalDirectoryCount);
-            _notifier.Notify(Strings.Format_Scan_Export_SavedToast(Path.GetFileName(path), root.TotalFileCount.ToString("N0")), StatusSeverity.Success);
+            ExportProgressText = Strings.Format_Scan_Export_SavedSummary(files.ToString("N0"), directories.ToString("N0"));
+            _logger.ScanExportCompleted(path, files, directories);
+            _notifier.Notify(Strings.Format_Scan_Export_SavedToast(Path.GetFileName(path), files.ToString("N0")), StatusSeverity.Success);
         }
         catch (OperationCanceledException)
         {
@@ -108,6 +126,17 @@ public sealed partial class ScanViewModel
                 IsExporting = false;
             }
         }
+    }
+
+    private bool ValidateSelection(ScanExportDialogViewModel picker)
+    {
+        if (CanExportFullScan() && picker.IsCurrent(Roots))
+        {
+            return true;
+        }
+
+        _notifier.Notify(Strings.Scan_Export_Changed, StatusSeverity.Warning);
+        return false;
     }
 
     private bool CanCancelFullScanExport()

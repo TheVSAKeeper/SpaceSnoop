@@ -136,7 +136,7 @@ internal static partial class AppLog
     public static partial void ScanMftMemoryReclaimRequested(this ILogger logger, long elapsedMs, long heapBytes, long committedBytes);
 
     [LoggerMessage(EventId = 1019, Level = LogLevel.Information, Message = "Full scan export saved: {Path}, files {Files}, directories {Directories}")]
-    public static partial void ScanExportCompleted(this ILogger logger, string path, int files, int directories);
+    public static partial void ScanExportCompleted(this ILogger logger, string path, long files, long directories);
 
     [LoggerMessage(EventId = 1020, Level = LogLevel.Error, Message = "Failed to save full scan export: {Path}")]
     public static partial void ScanExportFailed(this ILogger logger, Exception exception, string path);

@@ -2,14 +2,17 @@
 using KeepShell.Services.Platform;
 using KeepShell.Testing;
 using KeepShell.ViewModels;
+using KeepShell.Views;
 using Microsoft.Extensions.DependencyInjection;
 using SpaceSnoop.Core;
 using SpaceSnoop.Core.Domain;
 using SpaceSnoop.Wpf.Bootstrap;
 using SpaceSnoop.Wpf.Bootstrap.Storage;
 using SpaceSnoop.Wpf.ViewModels;
+using SpaceSnoop.Wpf.ViewModels.Dialogs;
 using SpaceSnoop.Wpf.ViewModels.Scan;
 using SpaceSnoop.Wpf.Views;
+using SpaceSnoop.Wpf.Views.Dialogs;
 using SpaceSnoop.Wpf.Views.Scan;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
@@ -105,6 +108,72 @@ public class ScanMultiSelectionTests
         _scan.Inspector.IsInspectorCollapsed = false;
         _host.Settle();
         _sink.Clear();
+    }
+
+    [TestCase(AppThemes.LightKey, 1)]
+    [TestCase(AppThemes.DarkKey, 1.6)]
+    public void Выбор_папок_в_окне_сохранения_не_меняет_дерево(string theme, double scale)
+    {
+        VisualTestHost.Run(() => CheckExportDialogAsync(theme, scale));
+    }
+
+    private async Task CheckExportDialogAsync(string theme, double scale)
+    {
+        using var transition = ThemeTransitionOverlay.Suppress();
+        var preferences = _services.GetRequiredService<ShellPreferences>();
+        var originalScale = preferences.FontScale;
+        var disk = new DirectorySpace(@"C:\", null, default, default);
+        foreach (var name in new[] { "Games", "Projects", "Windows" })
+        {
+            var folder = new DirectorySpace(name, disk, default, default);
+            folder.Add(new("Archive", folder, default, default));
+            disk.Add(folder);
+        }
+
+        _scan.ApplyScanResult(new(@"D:\Photos", null, default, default), TimeSpan.Zero, null, ScanNotes.ForTraversal(1), null);
+        _scan.ApplyScanResult(disk, TimeSpan.Zero, null, ScanNotes.ForTraversal(1), null);
+        var selected = _scan.Roots[0].Children.Single(node => node.Name == "Projects");
+        _scan.SelectSingle(selected);
+        var export = Task.CompletedTask;
+        try
+        {
+            preferences.FontScale = scale;
+            ThemeManager.Apply(theme);
+            (_window.Width, _window.Height) = scale > 1 ? (880, 584) : (1280, 800);
+            export = _scan.ExportFullScanCommand.ExecuteAsync(null);
+            _host.Settle();
+            var dialog = (ScanExportDialogViewModel)_modals.Current!;
+            var view = Descendant<ScanExportDialogView>(_window)!;
+            var boxes = Descendants<CheckBox>(view).Where(box => box.IsVisible).ToArray();
+            var projects = boxes.Single(box => AutomationProperties.GetName(box) == @"C:\Projects");
+            Assert.That(projects.IsChecked, Is.True);
+            boxes.Single(box => AutomationProperties.GetName(box) == @"D:\Photos").SetCurrentValue(CheckBox.IsCheckedProperty, true);
+            _host.Settle();
+            Assert.That(dialog.SelectedFolders(), Has.Length.EqualTo(2));
+            TestFrames.Save(_window, $"scan-export-{theme}");
+            var tree = Descendant<TreeView>(view)!;
+            var row = (TreeViewItem)tree.ItemContainerGenerator.ContainerFromIndex(0);
+            var key = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(row), 0, Key.Space)
+            {
+                RoutedEvent = Keyboard.PreviewKeyDownEvent,
+            };
+            row.RaiseEvent(key);
+            Assert.That(dialog.Roots[0].IsChecked, Is.True);
+            Assert.That(projects.IsEnabled, Is.False);
+            var next = Descendants<Button>(view).Single(button => button.Command == dialog.ContinueCommand);
+            Assert.That(next.TranslatePoint(new(0, next.ActualHeight), _window).Y, Is.LessThanOrEqualTo(_window.ActualHeight));
+            Assert.That(_sink.Errors, Is.Empty, () => string.Join(Environment.NewLine, _sink.Errors));
+        }
+        finally
+        {
+            _modals.RequestCancel();
+            await export;
+            preferences.FontScale = originalScale;
+            (_window.Width, _window.Height) = (1280, 800);
+            _host.Settle();
+        }
+
+        Assert.That(_scan.SelectedNodes.Single(), Is.SameAs(selected));
     }
 
     [TestCase(false, TestName = "Визуальные состояния множественного выбора в светлой теме")]
