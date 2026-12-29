@@ -154,28 +154,69 @@ public partial class ScanExportTests
         }
     }
 
-    [Test]
-    public void FullExport_CancellationWhileWritingPreservesPreviousFile()
+    [TestCase(true)]
+    [TestCase(false)]
+    public void FullExport_CancellationWhileWritingPreservesPreviousFile(bool multiple)
     {
         var root = new DiskSpaceCalculator().Calculate(new(_root));
         var destination = Path.Combine(_root, "full.json");
         File.WriteAllText(destination, "previous export");
         using var cancellation = new CancellationTokenSource();
         var sawTemporaryFile = false;
-        var progress = new InlineProgress(_ =>
-        {
-            sawTemporaryFile = Directory.EnumerateFiles(_root, "spacesnoop-*.tmp").Any();
-            cancellation.Cancel();
-        });
 
-        Assert.Throws<OperationCanceledException>(() =>
-            FullScanExport.SaveFile(destination, root, Options, null, null, progress, cancellation.Token));
+        if (multiple)
+        {
+            var folders = root.SubDirectories.Select(x => new FullScanExport.Folder(x, Options, null)).ToArray();
+            Assert.Throws<OperationCanceledException>(() =>
+                FullScanExport.SaveFolders(destination, folders, null, new InlineProgress<long>(Cancel), cancellation.Token));
+        }
+        else
+        {
+            Assert.Throws<OperationCanceledException>(() =>
+                FullScanExport.SaveFile(destination, root, Options, null, null, new InlineProgress<int>(Cancel), cancellation.Token));
+        }
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(sawTemporaryFile, Is.True);
             Assert.That(File.ReadAllText(destination), Is.EqualTo("previous export"));
             Assert.That(Directory.EnumerateFiles(_root, "spacesnoop-*.tmp"), Is.Empty);
+        }
+
+        void Cancel()
+        {
+            sawTemporaryFile = Directory.EnumerateFiles(_root, "spacesnoop-*.tmp").Any();
+            cancellation.Cancel();
+        }
+    }
+
+    [Test]
+    public void FullExport_StoresOnlySelectedFoldersWithTheirOwnScanSettings()
+    {
+        var root = new DiskSpaceCalculator().Calculate(new(_root));
+        var big = root.SubDirectories.Single(x => x.Name == "big");
+        var small = root.SubDirectories.Single(x => x.Name == "данные");
+        var destination = Path.Combine(_root, "folders.json");
+        var mft = new ScanExportOptions(2, true, 4, ScanExportOptions.MftEngine);
+        FullScanExport.SaveFolders(destination, [new(big, Options, null), new(small, mft, new(1, 2, 3, 4, 5))], "3", null, default);
+
+        using var document = JsonDocument.Parse(File.ReadAllText(destination));
+        var saved = document.RootElement;
+        var roots = saved.GetProperty("roots");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(saved.GetProperty("schema").GetInt32(), Is.EqualTo(3));
+            Assert.That(roots.GetArrayLength(), Is.EqualTo(2));
+            Assert.That(roots[0].GetProperty("path").GetString(), Is.EqualTo(big.AbsolutePath));
+            Assert.That(roots[0].GetProperty("totals").GetProperty("bytes").GetInt64(), Is.EqualTo(5700));
+            Assert.That(
+                roots[0].GetProperty("files").EnumerateArray().Select(x => x.GetProperty("path").GetString()),
+                Is.EquivalentTo(new[] { "big.bin", Path.Combine("deep", "deep.bin") }));
+            Assert.That(roots[0].TryGetProperty("notes", out _), Is.False);
+            Assert.That(roots[1].GetProperty("path").GetString(), Is.EqualTo(small.AbsolutePath));
+            Assert.That(roots[1].GetProperty("scan").GetProperty("engine").GetString(), Is.EqualTo("mft"));
+            Assert.That(roots[1].GetProperty("notes").GetProperty("droppedObjects").GetInt64(), Is.EqualTo(2));
+            Assert.That(roots[1].GetProperty("files").GetArrayLength(), Is.EqualTo(1));
         }
     }
 
@@ -265,11 +306,11 @@ public partial class ScanExportTests
         return ScanExport.Build(root, _root, options, "{version}");
     }
 
-    private sealed class InlineProgress(Action<int> report) : IProgress<int>
+    private sealed class InlineProgress<T>(Action report) : IProgress<T>
     {
-        public void Report(int value)
+        public void Report(T value)
         {
-            report(value);
+            report();
         }
     }
 }

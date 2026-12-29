@@ -18,13 +18,94 @@ public static class FullScanExport
         IProgress<int>? progress,
         CancellationToken cancel)
     {
-        using var writer = new Utf8JsonWriter(
-            output,
-            new()
-            {
-                Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-            });
+        using var writer = CreateWriter(output);
+        WriteRoot(writer, root, rootPath, options, version, notes, progress, cancel);
+    }
 
+    internal static void SaveFile(
+        string destination,
+        DirectorySpace root,
+        ScanExportOptions options,
+        string? version,
+        ScanExportNotes? notes,
+        IProgress<int>? progress,
+        CancellationToken cancel,
+        Action<Exception, string>? reportCleanupFailure = null)
+    {
+        AtomicStreamFile.Save(
+            destination,
+            x => WriteJson(x, root, root.AbsolutePath, options, version, notes, progress, cancel),
+            cancel,
+            reportCleanupFailure);
+    }
+
+    internal static void SaveFolders(
+        string destination,
+        IReadOnlyList<Folder> folders,
+        string? version,
+        IProgress<long>? progress,
+        CancellationToken cancel,
+        Action<Exception, string>? reportCleanupFailure = null)
+    {
+        ArgumentOutOfRangeException.ThrowIfZero(folders.Count);
+        AtomicStreamFile.Save(destination, Write, cancel, reportCleanupFailure);
+
+        void Write(Stream stream)
+        {
+            using var writer = CreateWriter(stream);
+            if (folders.Count > 1)
+            {
+                writer.WriteStartObject();
+                writer.WriteString("tool"u8, "SpaceSnoop"u8);
+                writer.WriteNumber("schema"u8, 3);
+                writer.WriteStartArray("roots"u8);
+            }
+
+            long offset = 0;
+            foreach (var (root, options, notes) in folders)
+            {
+                cancel.ThrowIfCancellationRequested();
+                var part = progress is null ? null : new FolderProgress(progress, offset);
+                WriteRoot(writer, root, root.AbsolutePath, options, version, notes, part, cancel);
+                offset += (long)root.TotalFileCount + root.TotalDirectoryCount;
+            }
+
+            if (folders.Count > 1)
+            {
+                writer.WriteEndArray();
+                writer.WriteEndObject();
+            }
+        }
+    }
+
+    internal static string CreateFileName(string rootPath)
+    {
+        var trimmed = Path.TrimEndingDirectorySeparator(rootPath);
+        var name = Path.GetFileName(trimmed);
+        if (name.Length == 0)
+        {
+            name = Path.GetPathRoot(rootPath)?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Replace(":", string.Empty) ?? "root";
+        }
+
+        var safe = string.Join("_", name.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
+        return $"scan-{(safe.Length == 0 ? "root" : safe)}-{DateTime.Now:yyyyMMdd-HHmmss}.json";
+    }
+
+    private static Utf8JsonWriter CreateWriter(Stream output)
+    {
+        return new(output, new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+    }
+
+    private static void WriteRoot(
+        Utf8JsonWriter writer,
+        DirectorySpace root,
+        string rootPath,
+        ScanExportOptions options,
+        string? version,
+        ScanExportNotes? notes,
+        IProgress<int>? progress,
+        CancellationToken cancel)
+    {
         var total = root.TotalFileCount + root.TotalDirectoryCount;
         var completed = 0;
         var errors = root.State == SpaceState.Error ? 1 : 0;
@@ -80,36 +161,6 @@ public static class FullScanExport
         writer.WriteEndObject();
         writer.Flush();
         progress?.Report(total);
-    }
-
-    internal static void SaveFile(
-        string destination,
-        DirectorySpace root,
-        ScanExportOptions options,
-        string? version,
-        ScanExportNotes? notes,
-        IProgress<int>? progress,
-        CancellationToken cancel,
-        Action<Exception, string>? reportCleanupFailure = null)
-    {
-        AtomicStreamFile.Save(
-            destination,
-            x => WriteJson(x, root, root.AbsolutePath, options, version, notes, progress, cancel),
-            cancel,
-            reportCleanupFailure);
-    }
-
-    internal static string CreateFileName(string rootPath)
-    {
-        var trimmed = Path.TrimEndingDirectorySeparator(rootPath);
-        var name = Path.GetFileName(trimmed);
-        if (name.Length == 0)
-        {
-            name = Path.GetPathRoot(rootPath)?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Replace(":", string.Empty) ?? "root";
-        }
-
-        var safe = string.Join("_", name.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
-        return $"scan-{(safe.Length == 0 ? "root" : safe)}-{DateTime.Now:yyyyMMdd-HHmmss}.json";
     }
 
     private static void WriteDirectoriesSection(
@@ -448,6 +499,16 @@ public static class FullScanExport
         if (completed % 4096 == 0 || completed == total)
         {
             progress?.Report(completed);
+        }
+    }
+
+    internal sealed record Folder(DirectorySpace Root, ScanExportOptions Options, ScanExportNotes? Notes);
+
+    private sealed class FolderProgress(IProgress<long> progress, long offset) : IProgress<int>
+    {
+        public void Report(int value)
+        {
+            progress.Report(offset + value);
         }
     }
 
