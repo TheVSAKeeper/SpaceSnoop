@@ -214,6 +214,42 @@ public class GalleryOptionsTests
     }
 
     [Test]
+    public void Новый_запуск_убирает_только_свободное_дерево_со_своим_маркером()
+    {
+        var temporary = Directory.CreateTempSubdirectory();
+        try
+        {
+            using var active = new GalleryFixture(temporary.FullName);
+            var parent = temporary.CreateSubdirectory(GalleryFixtures.FolderName);
+            var unknown = parent.CreateSubdirectory($"run-{Guid.NewGuid():N}");
+            var neighbor = Path.Combine(unknown.FullName, "keep.txt");
+            File.WriteAllText(neighbor, "keep");
+            File.WriteAllBytes(Path.Combine(unknown.FullName, ".lease"), Guid.NewGuid().ToByteArray());
+
+            var previous = new GalleryFixture(temporary.FullName);
+            var payload = Path.Combine(previous.Root, "locked.bin");
+            using (File.Create(payload))
+            {
+                previous.Dispose();
+                using var concurrent = new GalleryFixture(temporary.FullName);
+                Assert.That(File.Exists(payload), Is.True);
+            }
+
+            using var next = new GalleryFixture(temporary.FullName);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(Directory.Exists(previous.Root), Is.False);
+                Assert.That(Directory.Exists(active.Root), Is.True);
+                Assert.That(File.ReadAllText(neighbor), Is.EqualTo("keep"));
+            }
+        }
+        finally
+        {
+            temporary.Delete(true);
+        }
+    }
+
+    [Test]
     public void Подсказки_разбираются_отдельно_от_диалогов()
     {
         var picked = GalleryOptions.Parse(["--tips", "treemap-corner,treemap-corner"], Default);
