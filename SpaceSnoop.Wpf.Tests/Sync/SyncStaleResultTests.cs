@@ -344,6 +344,7 @@ public class SyncStaleResultTests
             new(TestDiagnostics.Monitor()),
             new FakeFilePicker(),
             new FakeUiDispatcher(),
-            new FakeAppNavigator());
+            new FakeAppNavigator(),
+            git: new NoGitRepository());
     }
 }

@@ -4,7 +4,7 @@ using System.Text;
 
 namespace SpaceSnoop.Core.Git;
 
-public sealed class GitService
+public sealed class GitService : IGitService
 {
     private static readonly string Executable = ResolveExecutable();
 

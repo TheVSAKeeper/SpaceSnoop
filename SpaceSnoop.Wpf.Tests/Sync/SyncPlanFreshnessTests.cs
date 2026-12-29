@@ -776,7 +776,8 @@ public class SyncPlanFreshnessTests
             new(TestDiagnostics.Monitor()),
             picker ?? new FakeFilePicker(),
             new FakeUiDispatcher(),
-            new FakeAppNavigator());
+            new FakeAppNavigator(),
+            git: new NoGitRepository());
     }
 
     private sealed class SyncAppliedLogger(Action onApplied) : ILogger<SyncEngine>

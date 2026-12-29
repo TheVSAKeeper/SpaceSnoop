@@ -1,4 +1,5 @@
 ﻿using KeepShell.Services;
+using SpaceSnoop.Core.Git;
 using System.ComponentModel;
 using System.Windows.Input;
 
@@ -60,7 +61,8 @@ public sealed partial class SyncViewModel : ObservableObject, IPageHeader, IPage
         IUiDispatcher uiDispatcher,
         IAppNavigator navigator,
         Action<SyncProfileRun>? onProfileRunCompleted = null,
-        IScheduleRunner? scheduler = null)
+        IScheduleRunner? scheduler = null,
+        IGitService? git = null)
     {
         _settings = settings;
         _navigator = navigator;
@@ -69,7 +71,7 @@ public sealed partial class SyncViewModel : ObservableObject, IPageHeader, IPage
         Session = new(dialogs, logger, notifier, performance, uiDispatcher, summary => SummaryText = summary);
         Session.PropertyChanged += OnSessionPropertyChanged;
 
-        Git = new(settings, dialogs, logger);
+        Git = new(settings, dialogs, logger, git);
 
         Setup = new(settings, dialogs, operations, filePicker, () => !IsBusy, message => Session.StatusCaption = message, uiDispatcher, scheduler);
         Setup.ProfileSelected += ApplyProfile;

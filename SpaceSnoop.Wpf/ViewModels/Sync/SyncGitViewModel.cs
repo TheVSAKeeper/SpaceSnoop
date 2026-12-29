@@ -20,7 +20,7 @@ public sealed partial class SyncGitViewModel : ObservableObject
     private readonly ISettingsStore _settings;
     private readonly IDialogService _dialogs;
     private readonly ILogger _logger;
-    private readonly GitService _git = new();
+    private readonly IGitService _git;
 
     private string? _leftPath;
     private string? _rightPath;
@@ -184,8 +184,9 @@ public sealed partial class SyncGitViewModel : ObservableObject
         }
     }
 
-    public SyncGitViewModel(ISettingsStore settings, IDialogService dialogs, ILogger logger)
+    public SyncGitViewModel(ISettingsStore settings, IDialogService dialogs, ILogger logger, IGitService? git = null)
     {
+        _git = git ?? new GitService();
         _settings = settings;
         _dialogs = dialogs;
         _logger = logger;
