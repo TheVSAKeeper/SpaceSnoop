@@ -14,7 +14,6 @@ public class ArchiveServiceTests
     private string _tempDir = null!;
     private string _sourceDir = null!;
     private string _zipPath = null!;
-    private long _sizeAtCancel;
 
     [SetUp]
     public void SetUp()
@@ -673,23 +672,32 @@ public class ArchiveServiceTests
     }
 
     [Test]
-    public void Zip_CancelledInsideLargeFileLeavesNoOrphanArchive()
+    public async Task Zip_CancelledInsideLargeFileLeavesNoOrphanArchive()
     {
         var service = new ArchiveService();
         var bigFile = Path.Combine(_sourceDir, "big.bin");
         WriteIncompressible(bigFile, 32 * 1024 * 1024);
 
         using var cts = new CancellationTokenSource();
-        var poller = Task.Run(() => CancelOnceArchiveGrows(cts));
+        var completed = 0;
+        var progress = new InlineProgress(x => completed = x.Completed);
+        var packing = Task.Run(() =>
+            service.ZipFiles(_sourceDir, Content(bigFile), _zipPath, CompressionLevel.SmallestSize, progress, cts.Token));
+        var archive = new FileInfo(_zipPath);
+        while (!packing.IsCompleted && archive is not { Exists: true, Length: > 0 })
+        {
+            await Task.Delay(1);
+            archive.Refresh();
+        }
 
-        Assert.Throws<OperationCanceledException>(() =>
-            service.ZipFiles(_sourceDir, Content(bigFile), _zipPath, CompressionLevel.SmallestSize, null, cts.Token));
-
-        poller.Wait();
+        var sizeAtCancel = archive.Exists ? archive.Length : 0;
+        await cts.CancelAsync();
+        await Assert.ThrowsAsync<OperationCanceledException>(() => packing);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(_sizeAtCancel, Is.GreaterThan(0), "отмена пришла раньше, чем упаковка успела что-то записать");
+            Assert.That(sizeAtCancel, Is.Positive, "отмена пришла раньше, чем упаковка успела что-то записать");
+            Assert.That(completed, Is.Zero, "упаковка файла успела завершиться до отмены");
             Assert.That(File.Exists(_zipPath), Is.False);
         }
     }
@@ -840,23 +848,18 @@ public class ArchiveServiceTests
         File.WriteAllBytes(_zipPath, data);
     }
 
-    private void CancelOnceArchiveGrows(CancellationTokenSource cts)
-    {
-        for (var attempt = 0; attempt < 500 && !File.Exists(_zipPath); attempt++)
-        {
-            Thread.Sleep(1);
-        }
-
-        Thread.Sleep(100);
-        _sizeAtCancel = File.Exists(_zipPath) ? new FileInfo(_zipPath).Length : 0;
-        cts.Cancel();
-    }
-
     private static void WriteIncompressible(string path, int bytes)
     {
-        var data = new byte[bytes];
-        Random.Shared.NextBytes(data);
-        File.WriteAllBytes(path, data);
+        // Повторы блока лежат за пределами окна DEFLATE (32 КиБ).
+        var block = new byte[1024 * 1024];
+        Random.Shared.NextBytes(block);
+        using var file = File.Create(path);
+        while (bytes > 0)
+        {
+            var count = Math.Min(block.Length, bytes);
+            file.Write(block, 0, count);
+            bytes -= count;
+        }
     }
 
     private static void RemoveTree(string path)
