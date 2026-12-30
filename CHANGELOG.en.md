@@ -1,5 +1,12 @@
 ﻿# What's new
 
+## 2.9.2
+
+### Scanning and export
+
+- You can remove an individual scan from the tree through the context menu and keep the other results.
+- When saving a scan, you can select multiple drives or folders and export them to a single JSON file.
+
 ## 2.9.1
 
 ### Deleting files and folders
